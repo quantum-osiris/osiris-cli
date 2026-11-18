@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Documentation - Configuration DNS</title>
+    <link rel="stylesheet" href="./documentation.css" />
+    <script src="./documentation-header.js" defer></script>
+  </head>
+  <body>
+    <header class="doc-topbar">
+      <div class="doc-topbar__title">
+        <span>Documentation E5</span>
+        <strong>Configuration DNS</strong>
+      </div>
+      <button class="doc-download" type="button" data-download-document>Télécharger</button>
+    </header>
+
+    <main class="doc-page">
+      <article class="doc-paper">
+        <header class="doc-hero">
+          <p class="doc-kicker">Réalisation professionnelle</p>
+          <h1>Configuration d’un serveur DNS</h1>
+          <p class="doc-summary">
+            Configuration des enregistrements DNS d’un nom de domaine afin de rendre un site web
+            accessible en ligne via une adresse personnalisée.
+          </p>
+          <div class="doc-meta">
+            <span>Période : 02/09/25 au 31/08/26</span>
+            <span>Contexte : Bravestar</span>
+            <span>Option : SISR</span>
+          </div>
+        </header>
+
+        <div class="doc-content">
+          <section class="doc-section">
+            <h2>Contexte</h2>
+            <p>
+              Dans le cadre du déploiement d’un site web, il était nécessaire de relier un nom de
+              domaine à l’hébergement du site. Sans configuration DNS correcte, les utilisateurs ne
+              peuvent pas accéder au site avec son adresse personnalisée.
+            </p>
+          </section>
+
+          <section class="doc-section">
+            <h2>Objectif</h2>
+            <p>
+              L’objectif était de configurer les enregistrements DNS nécessaires pour que le nom de
+              domaine pointe vers la bonne destination et que le site soit accessible depuis Internet.
+            </p>
+          </section>
+
+          <section class="doc-section">
+            <h2>Actions réalisées</h2>
+            <ul>
+              <li>Accès à l’interface de gestion DNS du fournisseur de nom de domaine ou de l’hébergeur.</li>
+              <li>Analyse des informations fournies par la plateforme d’hébergement.</li>
+              <li>Configuration des enregistrements DNS nécessaires.</li>
+              <li>Ajout ou modification d’un enregistrement A pour pointer vers une adresse IPv4.</li>
+              <li>Ajout ou modification d’un CNAME pour un sous-domaine.</li>
+              <li>Attente de la propagation DNS.</li>
+            </ul>
+          </section>
+
+          <section class="doc-grid">
+            <div class="doc-card">
+              <h2>Tests et vérifications</h2>
+              <ul>
+                <li>Test d’accès au site depuis un navigateur.</li>
+                <li>Vérification avec <code>nslookup</code> ou <code>ping</code>.</li>
+                <li>Contrôle du domaine principal et du sous-domaine <code>www</code>.</li>
+                <li>Vérification que le site est bien accessible publiquement.</li>
+              </ul>
+            </div>
+            <div class="doc-card">
+              <h2>Compétences SISR mobilisées</h2>
+              <ul>
+                <li>Compréhension du fonctionnement DNS.</li>
+                <li>Déploiement d’un service web.</li>
+                <li>Configuration réseau liée à un nom de domaine.</li>
+                <li>Diagnostic de résolution de noms.</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="doc-callout">
+            <strong>Conclusion</strong>
+            <p>
+              Cette réalisation m’a permis de mieux comprendre le rôle du DNS dans l’accessibilité
+              d’un service web. Elle m’a aussi appris à distinguer la configuration d’enregistrements
+              DNS de l’administration complète d’un serveur DNS.
+            </p>
+          </section>
+        </div>
+      </article>
+    </main>
+  </body>
+</html>
