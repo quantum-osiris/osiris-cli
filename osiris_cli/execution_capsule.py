@@ -1079,18 +1079,7 @@ def execute_capsule_bundle(
         },
         "source_sha256": req["source_sha256"],
         "qasm_sha256": req["qasm_sha256"],
-        "compiler_passes": req.get(
-            "compiler_passes",
-            [
-                {
-                    "name": "lower-to-openqasm3",
-                    "order": 0,
-                    "input_sha256": req["source_sha256"],
-                    "output_sha256": req["qasm_sha256"],
-                    "equivalence_status": "IDENTITY",
-                }
-            ],
-        ),
+        "compiler_passes": req.get("compiler_passes", []),
         "execution_parameters": {
             "num_qubits": num_qubits,
             "shots": shots,
