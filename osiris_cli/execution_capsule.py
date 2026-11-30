@@ -103,6 +103,8 @@ def jcs_format_string(s: str) -> str:
 def jcs_format_number(val: int | float) -> str:
     if isinstance(val, bool) or not isinstance(val, (int, float)):
         raise TypeError(f"RFC 8785 JCS expected finite number, got {type(val).__name__}")
+    if isinstance(val, int) and not -(2**53 - 1) <= val <= 2**53 - 1:
+        raise TypeError("RFC 8785 JCS rejects integers outside the safe IEEE-754 range.")
     f = float(val)
     if math.isnan(f) or math.isinf(f):
         raise TypeError(f"RFC 8785 JCS rejects non-finite number: {val}")
