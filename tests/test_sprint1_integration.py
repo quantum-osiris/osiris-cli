@@ -124,7 +124,8 @@ def test_adb_and_ssh_use_the_helper_and_do_not_overwrite_a_newer_chain(tmp_path:
         if argv[0] == "adb":
             # Every device command is pinned to the verified serial.
             assert argv[:3] == ["adb", "-s", "RFGLA2L296N"], argv
-        if (len(argv) > 3 and argv[3] == "pull") or (argv and argv[0] == "scp" and "incoming" in argv[-1]):
+        # Only the ledger pull stages a file; the alpha-key pull may carry a wslpath-translated destination.
+        if ((len(argv) > 3 and argv[3] == "pull") or argv[0] == "scp") and "incoming" in argv[-1]:
             dest = Path(argv[-1])
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(older_only, encoding="utf-8")
