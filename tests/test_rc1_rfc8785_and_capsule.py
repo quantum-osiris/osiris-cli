@@ -228,7 +228,7 @@ def test_subprocess_execution_and_capsule_roundtrip_outside_repo(
     assert verify_rec_out["ok"] is True
     assert verify_rec_out["dimensions"]["payload_integrity"] == "INTEGRITY_VERIFIED"
     assert verify_rec_out["dimensions"]["signature_validity"] == "SIGNATURE_VALID"
-    assert verify_rec_out["dimensions"]["ledger_inclusion"] == "INCLUDED_VERIFIED"
+    assert verify_rec_out["dimensions"]["ledger_inclusion"] == "INCLUSION_UNVERIFIED"
 
     replay = subprocess.run(
         [sys.executable, "-m", "osiris_cli.osiris_repl", "run", "--capsule", str(cap_path)],
@@ -295,10 +295,12 @@ def test_six_dimension_receipt_verification_matrix(
     }
     ledger_path = tmp_path / ".osiris" / "capsule_ledger.jsonl"
     ledger = execution_capsule.PersistentCapsuleLedger(ledger_path)
+    monkeypatch.setattr(
+        execution_capsule, "_utc_now_iso", lambda: "2026-11-30T12:01:00.000Z"
+    )
     outcome = execution_capsule.execute_capsule_bundle(
         capsule,
         now_iso="2026-11-30T12:01:00.000Z",
-        created_at="2026-11-30T12:01:00.000Z",
         sign_private_key_pem=priv_pem,
         sign_public_key_pem=pub_pem,
         sign_key_id="osiris-rc1-matrix-key",
@@ -307,6 +309,7 @@ def test_six_dimension_receipt_verification_matrix(
     )
     assert outcome["ok"] is True
     bundle = outcome["receipt_bundle"]
+    assert bundle["receipt"]["created_at"] == "2026-11-30T12:01:00.000Z"
     entries = ledger.entries
     checkpoint = {
         "ledger_id": ledger.ledger_id,

@@ -598,7 +598,11 @@ def verify_evidence_receipt_bundle(
                 expected_previous_entry_sha256=proof.get("previous_entry_sha256"),
                 expected_checkpoint=expected_ledger_checkpoint,
             ):
-                ledger_inclusion = "INCLUDED_VERIFIED"
+                ledger_inclusion = (
+                    "INCLUDED_VERIFIED"
+                    if expected_ledger_checkpoint is not None
+                    else "INCLUSION_UNVERIFIED"
+                )
             else:
                 ledger_inclusion = "INCLUSION_MISMATCH"
                 errors.append("Ledger inclusion proof did not match the active Evidence Ledger hash chain.")
@@ -1279,6 +1283,8 @@ class PersistentCapsuleLedger:
             ):
                 found = True
         if expected_checkpoint is not None:
+            if expected_checkpoint.get("ledger_id") != ledger_id:
+                return False
             cp_count = expected_checkpoint.get("entry_count")
             cp_seq = expected_checkpoint.get("head_sequence")
             cp_head = expected_checkpoint.get("head_entry_sha256")
@@ -1340,7 +1346,7 @@ def execute_capsule_bundle(
     ):
         return _refusal(ver, "HARDWARE_EXECUTOR_UNAVAILABLE", "Hardware execution is not supported by the local capsule executor.")
 
-    ts = created_at or now_iso or str(capsule.get("issued_at") or _utc_now_iso())
+    ts = created_at or now_iso or _utc_now_iso()
     active_ledger = ledger or PersistentCapsuleLedger()
     try:
         active_ledger.consume_nonce(str(capsule.get("nonce", "")), req_id, c_sha, ts)
