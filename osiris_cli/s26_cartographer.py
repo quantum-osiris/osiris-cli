@@ -1,12 +1,12 @@
 """
-OSIRIS Governed Workspace AST Cartographer & Ledger Utility (Node Alpha / S26 Ultra & Node Beta)
-================================================================================================
+OSIRIS Governed Workspace AST Cartographer & Ledger Utility (Node Alpha Fold 8 / S26 Ultra & Node Beta)
+========================================================================================================
 
 Replaces legacy un-governed mobile cartographer prototypes with a deterministic,
 Claims-Firewall-compliant (SYS-024) workspace auditor:
   1. Zero refuted CRSM numerology (no theta_lock 51.843 deg or fake SU(2) 1.7975 density targets).
-  2. Dynamic Snapdragon 8 Elite / ARM64 Prime-core discovery via Linux cpufreq sysfs
-     (correctly resolving the 2+6 Oryon topology on Galaxy S26 Ultra rather than hardcoded 4..7).
+  2. Dynamic Snapdragon 8 Elite / Gen 5 (SM8850) ARM64 Prime-core discovery via Linux cpufreq sysfs
+     (correctly resolving the 2+6 Oryon topology on Galaxy Z Fold 8 SM-F971U1 & S26 Ultra rather than hardcoded 4..7).
   3. Accurate AST execution-hazard gating (flags eval/exec/__import__/os.system/shell=True
      without falsely rejecting standard read-only file open() or ast.parse()).
   4. Append-only SHA-256 hash-chained JSONL ledger (`semantic_ledger.jsonl`) with full
@@ -37,9 +37,10 @@ FORBIDDEN_ATTR_CALLS = frozenset({("os", "system"), ("os", "popen"), ("pty", "sp
 def detect_prime_cores(sysfs_cpu_root: str = "/sys/devices/system/cpu") -> List[int]:
     """Discover highest-frequency Prime CPU cores via cpufreq sysfs.
 
-    On Snapdragon 8 Elite / Gen 5 (Galaxy S26 Ultra, 2+6 Oryon topology), cores 6-7
-    operate at the Prime clock ceiling (~4.32-4.74 GHz) while cores 0-5 form the
-    Performance cluster. Falls back to [6, 7] on 8-core ARM64 when SELinux masks cpufreq.
+    On Snapdragon 8 Elite / Gen 5 (SM8850 — Galaxy Z Fold 8 SM-F971U1 & S26 Ultra,
+    2+6 Oryon topology), cores 6-7 operate at the Prime clock ceiling (~4.32-4.74 GHz)
+    while cores 0-5 form the Performance cluster. Falls back to [6, 7] on 8-core ARM64
+    when SELinux masks cpufreq.
     """
     freqs: Dict[int, int] = {}
     root = Path(sysfs_cpu_root)
