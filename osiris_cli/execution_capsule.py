@@ -1204,6 +1204,8 @@ def dispatch_capsule_cli(argv: list[str]) -> int:
     p_vc.add_argument("capsule", help="Path to execution capsule JSON file")
 
     args = parser.parse_args(argv)
+    if args.subcmd == "run" and bool(args.sign_key) != bool(args.pub_key):
+        parser.error("--sign-key and --pub-key must be supplied together")
     if args.subcmd == "verify-receipt":
         raw = Path(args.bundle).read_text(encoding="utf-8")
         rep = verify_evidence_receipt_bundle(raw)
