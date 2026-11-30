@@ -598,11 +598,7 @@ def verify_evidence_receipt_bundle(
                 expected_previous_entry_sha256=proof.get("previous_entry_sha256"),
                 expected_checkpoint=expected_ledger_checkpoint,
             ):
-                ledger_inclusion = (
-                    "INCLUDED_VERIFIED"
-                    if expected_ledger_checkpoint is not None
-                    else "INCLUSION_UNVERIFIED"
-                )
+                ledger_inclusion = "INCLUSION_UNVERIFIED"
             else:
                 ledger_inclusion = "INCLUSION_MISMATCH"
                 errors.append("Ledger inclusion proof did not match the active Evidence Ledger hash chain.")
