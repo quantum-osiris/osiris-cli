@@ -1293,6 +1293,9 @@ class PersistentCapsuleLedger:
         return found
 
 
+_CREATED_AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$")
+
+
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -1579,6 +1582,13 @@ def dispatch_capsule_cli(argv: list[str]) -> int:
     p_run.add_argument("--sign-key", help="Optional Ed25519 PKCS#8 private key PEM path")
     p_run.add_argument("--pub-key", help="Optional Ed25519 SPKI public key PEM path")
     p_run.add_argument("--key-id", default="osiris-cli-node-beta", help="Signer key ID")
+    p_run.add_argument(
+        "--created-at",
+        help=(
+            "Optional UTC timestamp (YYYY-MM-DDTHH:MM:SS[.fff]Z) recorded as the receipt created_at, "
+            "for deterministic cross-implementation replay. Defaults to the current UTC time."
+        ),
+    )
 
     p_vr = sub.add_parser("verify-receipt")
     p_vr.add_argument("bundle", help="Path to receipt bundle JSON file")
@@ -1592,6 +1602,8 @@ def dispatch_capsule_cli(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if args.subcmd == "run" and bool(args.sign_key) != bool(args.pub_key):
         parser.error("--sign-key and --pub-key must be supplied together")
+    if args.subcmd == "run" and args.created_at is not None and not _CREATED_AT_RE.fullmatch(args.created_at):
+        parser.error("--created-at must be a UTC timestamp like 2026-11-30T00:00:00.000Z")
     if args.subcmd == "verify-receipt":
         raw = Path(args.bundle).read_text(encoding="utf-8")
         trust_obj = (
@@ -1633,6 +1645,7 @@ def dispatch_capsule_cli(argv: list[str]) -> int:
             sign_private_key_pem=priv_pem,
             sign_public_key_pem=pub_pem,
             sign_key_id=args.key_id,
+            created_at=args.created_at,
         )
         if args.out and outcome["ok"] and outcome["receipt_bundle"]:
             Path(args.out).write_text(json.dumps(outcome["receipt_bundle"], indent=2), encoding="utf-8")
