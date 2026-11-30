@@ -53,6 +53,7 @@ FORBIDDEN_SECRET_RE = re.compile(
     r"ledger[^/]*\.(db|sqlite3?)$|"
     r"^id_(?:rsa|ed25519|ecdsa|dsa|xmss)(?:\.pub)?$|\.pem$|\.key$|\.p12$|\.pfx$|"
     r"^\.netrc$|^\.npmrc$|^\.pypirc$|^\.git-credentials$|^\.ssh$|^\.gnupg$|^\.aws$|^keyrings$|^authorized_keys$|"
+    r"apikey[^/]*\.json$|\.age$|^\.?(?:bash|zsh|sh|python|psql|mysql|node_repl|sqlite)_history$|^fish_history$|"
     r"(?!.*\.(?:py|md|rst)$)(?:credentials|secret|token|passw|api_key))",
     re.IGNORECASE,
 )

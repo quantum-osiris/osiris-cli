@@ -71,10 +71,11 @@ _RIGOR_FLAGS: Tuple[str, ...] = (
 
 
 def jcs_bytes(payload: Mapping[str, Any]) -> bytes:
-    """Canonicalize a JSON mapping under RFC 8785 JCS (falls back to sorted compact UTF-8)."""
+    """Canonicalize a JSON mapping under RFC 8785 JCS (UTF-16 key order + ECMA-262 float formatting)."""
     if _rfc8785 is not None:
-        return _rfc8785.dumps(dict(payload))
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        return bytes(_rfc8785.dumps(dict(payload)))
+    import rfc8785 as _local_jcs
+    return bytes(_local_jcs.dumps(dict(payload)))
 
 
 def jcs_sha256(payload: Mapping[str, Any]) -> str:

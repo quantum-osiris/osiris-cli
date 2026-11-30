@@ -2809,6 +2809,12 @@ def main(argv: Optional[List[str]] = None) -> None:
     """Main entry point for 'osiris' universal command line."""
     if argv is None:
         argv = sys.argv[1:]
+    if argv and (
+        (argv[0] == "run" and "--capsule" in argv)
+        or argv[0] in ("verify-receipt", "verify-capsule")
+    ):
+        from osiris_cli.execution_capsule import dispatch_capsule_cli
+        sys.exit(dispatch_capsule_cli(list(argv)))
     if argv and argv[0] == "sync" and len(argv) > 1 and argv[1] in ("pull", "push", "-h", "--help"):
         from osiris_cli import cli as osiris_exec_cli
         sys.exit(osiris_exec_cli.main(argv))
