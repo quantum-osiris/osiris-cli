@@ -178,7 +178,10 @@ def test_polyqubit_provenance_rejects_shared_ancilla_carrier_and_invalid_receipt
 def test_rep7_subchain_decoder_and_preregistration_lock_integrity() -> None:
     """Verify REP7 sub-chain no-reset detector extraction and sealed RFC 8785 preregistration lock files."""
     import importlib.util
-    import rfc8785
+    try:
+        import rfc8785 as _rfc8785
+    except ImportError:
+        _rfc8785 = None
 
     script_path = Path(__file__).resolve().parents[1] / "scripts" / "rep7_preregister_and_stage.py"
     spec = importlib.util.spec_from_file_location("rep7_preregister_and_stage", script_path)
@@ -209,5 +212,11 @@ def test_rep7_subchain_decoder_and_preregistration_lock_integrity() -> None:
         assert lock_obj["simulated_precheck"]["lambda_3_to_5"] > 1.0
         assert lock_obj["simulated_precheck"]["lambda_5_to_7"] > 1.0
         claimed_sha = lock_obj.pop("preregistration_rfc8785_sha256")
-        computed_sha = hashlib.sha256(rfc8785.dumps(lock_obj)).hexdigest()
+        jcs_bytes = (
+            _rfc8785.dumps(lock_obj)
+            if _rfc8785 is not None
+            else execution_capsule.jcs_canonicalize(lock_obj).encode("utf-8")
+        )
+        computed_sha = hashlib.sha256(jcs_bytes).hexdigest()
         assert claimed_sha == computed_sha
+        assert execution_capsule.jcs_sha256_hex(lock_obj) == claimed_sha

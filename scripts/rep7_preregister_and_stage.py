@@ -24,8 +24,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import rfc8785
-from qiskit import QuantumCircuit, ClassicalRegister, QuantumRegister, qpy, transpile
+try:
+    import rfc8785
+except ImportError:  # pragma: no cover - fallback when rfc8785 wheel is absent
+    rfc8785 = None  # type: ignore[assignment]
+
+try:
+    from qiskit import QuantumCircuit, ClassicalRegister, QuantumRegister, qpy, transpile
+except ImportError:  # pragma: no cover - Python 3.9 CI environment without qiskit
+    QuantumCircuit = ClassicalRegister = QuantumRegister = qpy = transpile = None  # type: ignore[assignment,misc]
 
 OPEN_INSTANCE_CRN = (
     "crn:v1:bluemix:public:quantum-computing:us-east:"
