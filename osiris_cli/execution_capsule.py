@@ -996,6 +996,13 @@ def execute_capsule_bundle(
     c_sha = capsule["capsule_sha256"]
     req_id = req["request_id"]
     ts = created_at or now_iso or "2026-11-30T00:00:00.000Z"
+    capabilities = req.get("requested_capabilities", [])
+    if (
+        ver["hardware"]
+        or ver["scope"] == "privileged:hardware-submit"
+        or (isinstance(capabilities, list) and "hardware:submit" in capabilities)
+    ):
+        raise ValueError("Hardware execution is not supported by the local capsule executor.")
     active_ledger = ledger or PersistentCapsuleLedger()
 
     active_ledger.append("EXECUTION_INTENT", req_id, c_sha, {"capsule_sha256": c_sha}, ts)
