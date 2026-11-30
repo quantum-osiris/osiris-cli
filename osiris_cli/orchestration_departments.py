@@ -74,8 +74,9 @@ def jcs_bytes(payload: Mapping[str, Any]) -> bytes:
     """Canonicalize a JSON mapping under RFC 8785 JCS (UTF-16 key order + ECMA-262 float formatting)."""
     if _rfc8785 is not None:
         return bytes(_rfc8785.dumps(dict(payload)))
-    import rfc8785 as _local_jcs
-    return bytes(_local_jcs.dumps(dict(payload)))
+    from .execution_capsule import jcs_canonicalize
+
+    return jcs_canonicalize(dict(payload)).encode("utf-8")
 
 
 def jcs_sha256(payload: Mapping[str, Any]) -> str:

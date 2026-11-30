@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -105,6 +106,10 @@ def test_subprocess_execution_and_capsule_roundtrip_outside_repo(
     """Verify subprocess execution and CLI capsule/receipt roundtrip from an isolated working directory."""
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("OSIRIS_HOME", str(tmp_path / ".osiris"))
+    pythonpath = os.pathsep.join(
+        path for path in (str(REPO_ROOT), os.environ.get("PYTHONPATH", "")) if path
+    )
+    monkeypatch.setenv("PYTHONPATH", pythonpath)
     pub_pem, priv_pem = execution_capsule.generate_ed25519_keypair_pem(
         hashlib.sha256(b"osiris-rc1-pytest-seed").digest()
     )
