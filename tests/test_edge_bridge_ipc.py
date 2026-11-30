@@ -19,7 +19,15 @@ from osiris_cli.edge_ipc_client import (
     verify_payload_signature,
 )
 from osiris_cli.edge_router import OSIRISCommandRouter
-from osiris_cli.key_sync import DualSubstrateKeySync
+from osiris_cli.key_sync import (
+    AdbDeviceRecord,
+    DualSubstrateKeySync,
+    describe_alpha_device,
+    find_adb_binary,
+    parse_adb_devices_output,
+    resolve_alpha_device_identity,
+    select_verified_adb_target,
+)
 
 
 class _MockEdgeBridgeState:
@@ -181,3 +189,124 @@ def test_ed25519_enroll_healthz_readyz_and_signed_sse(tmp_path: Path):
         assert (tmp_path / "node_beta_sync_receipt.json").exists()
     finally:
         srv.shutdown()
+
+
+def test_fold8_device_identity_resolution_and_adb_discovery(tmp_path: Path, monkeypatch):
+    # Fold 8 model & codename mapping (informational only; never trust anchor)
+    assert resolve_alpha_device_identity("SM-F971U1", "h8q") == (
+        "node_alpha_fold8",
+        "Node Alpha (Samsung Galaxy Z Fold 8 - SM-F971U1)",
+    )
+    assert resolve_alpha_device_identity("", "h8quew") == (
+        "node_alpha_fold8",
+        "Node Alpha (Samsung Galaxy Z Fold 8 - SM-F971U1)",
+    )
+    # Legacy S26 Ultra mapping preserved
+    assert resolve_alpha_device_identity("SM-S948U1", "canoe") == (
+        "node_alpha_s26_ultra",
+        "Node Alpha (Samsung Galaxy S26 Ultra - SM-S948U1)",
+    )
+    # Generic device mapping
+    nid, label = resolve_alpha_device_identity("Pixel 10 Pro Fold", "mustang")
+    assert nid == "node_alpha_pixel_10_pro_fold"
+    assert "Pixel 10 Pro Fold" in label
+    # Absent / blank device reports OFFLINE / UNKNOWN rather than fabricating Fold 8
+    assert resolve_alpha_device_identity("", "") == (
+        "node_alpha_unknown",
+        "Node Alpha (OFFLINE / UNKNOWN)",
+    )
+
+    desc = describe_alpha_device("SM-F971U1", "h8q", physical_serial="RFGLA2L296N")
+    assert desc["stable_device_id"] == "android:RFGLA2L296N"
+    assert desc["device_class_id"] == "node_alpha_fold8"
+    assert desc["trust_model"] == "ed25519_key_binding_only"
+    assert describe_alpha_device("", "", physical_serial=None)["stable_device_id"] is None
+
+    # Dynamic ANDROID_SDK_ROOT discovery (without hardcoded /mnt/c/Users/there)
+    fake_adb = tmp_path / "platform-tools" / "adb"
+    fake_adb.parent.mkdir(parents=True)
+    fake_adb.write_text("#!/bin/sh\n", encoding="utf-8")
+    monkeypatch.setattr("osiris_cli.key_sync.shutil.which", lambda _name: None)
+    monkeypatch.setenv("ANDROID_SDK_ROOT", str(tmp_path))
+    assert find_adb_binary() == str(fake_adb)
+
+
+def test_adb_target_selection_fail_closed_and_usb_wireless_reconciliation():
+    # 1. Absent device -> OFFLINE
+    sel_empty = select_verified_adb_target([])
+    assert not sel_empty.ok and sel_empty.state == "OFFLINE"
+
+    # 2. Unauthorized device -> UNAUTHORIZED
+    unauth = parse_adb_devices_output(
+        "List of devices attached\nRFGLA2L296N            unauthorized transport_id:1\n"
+    )
+    sel_unauth = select_verified_adb_target(unauth)
+    assert not sel_unauth.ok and sel_unauth.state == "UNAUTHORIZED"
+
+    # 3. Offline device -> OFFLINE
+    offline = parse_adb_devices_output(
+        "List of devices attached\nadb-RFGLA2L296N-B5mE2G._adb-tls-connect._tcp offline transport_id:2\n"
+    )
+    sel_off = select_verified_adb_target(offline)
+    assert not sel_off.ok and sel_off.state == "OFFLINE"
+
+    # 4. USB + wireless mDNS belonging to the SAME physical Fold 8 -> reconciled safely (USB preferred)
+    dual_same = parse_adb_devices_output(
+        "List of devices attached\n"
+        "RFGLA2L296N            device product:h8quew model:SM_F971U1 device:h8q transport_id:1\n"
+        "adb-RFGLA2L296N-B5mE2G._adb-tls-connect._tcp device product:h8quew model:SM_F971U1 device:h8q transport_id:2\n"
+    )
+    sel_same = select_verified_adb_target(dual_same)
+    assert sel_same.ok and sel_same.state == "ONLINE"
+    assert sel_same.serial == "RFGLA2L296N"
+    assert sel_same.physical_id == "RFGLA2L296N"
+    assert sel_same.transport == "usb"
+    assert len(sel_same.reconciled_transports) == 2
+
+    # 5. Two distinct physical devices without explicit selection -> AMBIGUOUS_MULTIPLE_DEVICES
+    two_phones = [
+        AdbDeviceRecord("RFGLA2L296N", "device", "usb", "RFGLA2L296N", "SM-F971U1", "h8q"),
+        AdbDeviceRecord("R5CX999999Z", "device", "usb", "R5CX999999Z", "SM-S948U1", "canoe"),
+    ]
+    sel_ambig = select_verified_adb_target(two_phones)
+    assert not sel_ambig.ok and sel_ambig.state == "AMBIGUOUS_MULTIPLE_DEVICES"
+
+    # 6. Explicit serial selects one of two devices; unknown serial fails closed
+    sel_explicit = select_verified_adb_target(two_phones, requested_serial="RFGLA2L296N")
+    assert sel_explicit.ok and sel_explicit.serial == "RFGLA2L296N"
+    sel_missing = select_verified_adb_target(two_phones, requested_serial="DOES_NOT_EXIST")
+    assert not sel_missing.ok and sel_missing.state == "REQUESTED_DEVICE_UNAVAILABLE"
+
+    # 7. Unexpected physical device mismatch fails closed
+    sel_wrong = select_verified_adb_target(dual_same, expected_physical_id="R5CX999999Z")
+    assert not sel_wrong.ok and sel_wrong.state == "UNEXPECTED_DEVICE"
+
+
+def test_sync_via_adb_fails_closed_when_offline_or_adb_command_fails(tmp_path: Path, monkeypatch):
+    # When no ADB devices are attached and no explicit bridge_url is set, sync fails closed as OFFLINE
+    monkeypatch.setattr("osiris_cli.key_sync.find_adb_binary", lambda: "/usr/bin/adb")
+    monkeypatch.setattr("osiris_cli.key_sync.discover_adb_devices", lambda _bin: (True, [], None))
+    syncer = DualSubstrateKeySync(osiris_home=tmp_path)
+    receipt = syncer.sync_via_adb(node_id="node_beta_test")
+    assert receipt["status"] == "OFFLINE"
+    assert receipt["adb_target_state"] == "OFFLINE"
+    assert receipt["stable_device_id"] is None
+    assert receipt["target_node"] == "Node Alpha (OFFLINE / UNKNOWN)"
+    assert receipt["edge_bridge_enrollment"]["status"] == "SKIPPED_UNVERIFIED_TARGET"
+
+    # When ADB push fails (nonzero exit) and bridge enrollment fails, status is NOT SYNCHRONIZED_AND_VERIFIED
+    rec = [AdbDeviceRecord("RFGLA2L296N", "device", "usb", "RFGLA2L296N", "SM-F971U1", "h8q")]
+    monkeypatch.setattr("osiris_cli.key_sync.discover_adb_devices", lambda _bin: (True, rec, None))
+    monkeypatch.setattr("osiris_cli.key_sync.probe_connected_alpha_device", lambda _bin, serial=None: ("SM-F971U1", "h8q"))
+
+    class _FailProc:
+        returncode = 1
+        stdout = ""
+        stderr = "device disconnected"
+
+    monkeypatch.setattr("osiris_cli.key_sync.subprocess.run", lambda *a, **kw: _FailProc())
+    monkeypatch.setattr("osiris_cli.key_sync.enroll_edge_key", lambda **kw: {"status": "ERROR", "error": "offline"})
+    receipt2 = syncer.sync_via_adb(node_id="node_beta_test")
+    assert receipt2["status"] == "ADB_SYNC_FAILED"
+    assert not receipt2["adb_staged_sdcard"]
+    assert receipt2["stable_device_id"] == "android:RFGLA2L296N"

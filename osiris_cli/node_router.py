@@ -34,7 +34,8 @@ CAPABILITY_NODES: Dict[str, Tuple[str, ...]] = {
 
 _ALPHA_TERMS = re.compile(
     r"\b(mobile (?:edge|node|device)|phone|handset|on[- ]device|edge (?:node|model|bridge|device)|"
-    r"node alpha|alpha node|s26)\b", re.I)
+    r"node alpha|alpha node|galaxy z[- ]?fold(?:[- ]?\d+)?|z[- ]?fold(?:[- ]?\d+)?|"
+    r"fold[- ]?[78]|sm-f971\w*|h8q\w*|s26)\b", re.I)
 _BETA_TERMS = re.compile(r"\b(workstation|laptop|desktop|wsl2?|node beta|beta node)\b", re.I)
 _INFERENCE = re.compile(
     r"\b(explain|answer|summari[sz]e|summary|classify|translate|chat|describe|infer(?:ence)?|"
