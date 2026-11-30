@@ -99,8 +99,12 @@ def test_rfc8785_duplicate_key_and_invalid_input_rejection() -> None:
         execution_capsule.jcs_canonicalize({"s": unpaired_surrogate})
 
 
-def test_subprocess_execution_and_capsule_roundtrip_outside_repo(tmp_path: Path) -> None:
+def test_subprocess_execution_and_capsule_roundtrip_outside_repo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Verify subprocess execution and CLI capsule/receipt roundtrip from an isolated working directory."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("OSIRIS_HOME", str(tmp_path / ".osiris"))
     pub_pem, priv_pem = execution_capsule.generate_ed25519_keypair_pem(
         hashlib.sha256(b"osiris-rc1-pytest-seed").digest()
     )
