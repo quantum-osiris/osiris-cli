@@ -93,6 +93,7 @@ def test_bootstrap_is_deterministic():
 
 def test_pilot_window_p1_reproduces_against_frozen_calibration():
     """Re-analysing pilot P1 raw counts with the frozen comparator must reproduce the published -0.060606."""
+    pytest.importorskip("qiskit")
     parent = rc._load_parent()
     m = rc.load_parent_manifest()
     raw_gz = PARENT / "physical_echo_fez_raw_counts.json.gz"
