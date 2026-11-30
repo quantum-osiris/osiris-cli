@@ -533,6 +533,33 @@ def verify_evidence_receipt_bundle(
         }
     total_shots = sum(counts.values())
     shots_match = total_shots == shots
+    phys_carriers = exec_params.get("physical_carrier_count")
+    num_q = exec_params.get("num_qubits")
+    if phys_carriers is not None:
+        valid_c = (
+            not isinstance(phys_carriers, bool)
+            and isinstance(phys_carriers, int)
+            and isinstance(num_q, int)
+            and 1 <= phys_carriers <= num_q
+        )
+        checks.append({
+            "field": "execution_parameters.physical_carrier_count",
+            "expected": f"1..{num_q}",
+            "computed": str(phys_carriers),
+            "match": valid_c,
+        })
+        if not valid_c:
+            errors.append(f"Invalid physical_carrier_count ({phys_carriers}) for logical num_qubits ({num_q}).")
+    if exec_params.get("ancilla_carrier_isolation_verified") is False:
+        checks.append({
+            "field": "execution_parameters.ancilla_carrier_isolation_verified",
+            "expected": "true",
+            "computed": "false",
+            "match": False,
+        })
+        errors.append(
+            "Polyqubit QEC provenance violation: syndrome ancillas must reside on dedicated monoqubit carriers to prevent sequential fluorescence readout collapse."
+        )
     checks.append({"field": "counts_shot_sum", "expected": str(shots), "computed": str(total_shots), "match": shots_match})
     if not shots_match:
         errors.append(f"Shot count sum mismatch: counts sum to {total_shots}, expected {shots}.")
@@ -598,7 +625,7 @@ def verify_evidence_receipt_bundle(
                 expected_previous_entry_sha256=proof.get("previous_entry_sha256"),
                 expected_checkpoint=expected_ledger_checkpoint,
             ):
-                ledger_inclusion = "INCLUSION_UNVERIFIED"
+                ledger_inclusion = "INCLUDED_VERIFIED" if expected_ledger_checkpoint is not None else "INCLUSION_UNVERIFIED"
             else:
                 ledger_inclusion = "INCLUSION_MISMATCH"
                 errors.append("Ledger inclusion proof did not match the active Evidence Ledger hash chain.")
@@ -1345,7 +1372,7 @@ def execute_capsule_bundle(
     ):
         return _refusal(ver, "HARDWARE_EXECUTOR_UNAVAILABLE", "Hardware execution is not supported by the local capsule executor.")
 
-    ts = created_at or now_iso or _utc_now_iso()
+    ts = created_at or os.environ.get("OSIRIS_RECEIPT_CREATED_AT") or now_iso or _utc_now_iso()
     active_ledger = ledger or PersistentCapsuleLedger()
     try:
         active_ledger.consume_nonce(str(capsule.get("nonce", "")), req_id, c_sha, ts)

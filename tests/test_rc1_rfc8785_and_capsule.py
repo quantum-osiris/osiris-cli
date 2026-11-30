@@ -330,7 +330,7 @@ def test_six_dimension_receipt_verification_matrix(
         "payload_integrity": "INTEGRITY_VERIFIED",
         "signature_validity": "SIGNATURE_VALID",
         "signer_trust": "SIGNER_TRUSTED",
-        "ledger_inclusion": "INCLUSION_UNVERIFIED",
+        "ledger_inclusion": "INCLUDED_VERIFIED",
         "execution_provenance": "SIMULATED",
         "hardware_provenance": "SIMULATION_ONLY",
     }
@@ -345,7 +345,7 @@ def test_six_dimension_receipt_verification_matrix(
     assert rep_untrusted["ok"] is True
     assert rep_untrusted["dimensions"]["signature_validity"] == "SIGNATURE_VALID"
     assert rep_untrusted["dimensions"]["signer_trust"] == "SIGNER_UNTRUSTED"
-    assert rep_untrusted["dimensions"]["ledger_inclusion"] == "INCLUSION_UNVERIFIED"
+    assert rep_untrusted["dimensions"]["ledger_inclusion"] == "INCLUDED_VERIFIED"
 
     # 3. Revoked signer
     rep_revoked = execution_capsule.verify_evidence_receipt_bundle(
@@ -357,7 +357,7 @@ def test_six_dimension_receipt_verification_matrix(
     assert rep_revoked["ok"] is True
     assert rep_revoked["dimensions"]["signature_validity"] == "SIGNATURE_VALID"
     assert rep_revoked["dimensions"]["signer_trust"] == "SIGNER_UNTRUSTED"
-    assert rep_revoked["dimensions"]["ledger_inclusion"] == "INCLUSION_UNVERIFIED"
+    assert rep_revoked["dimensions"]["ledger_inclusion"] == "INCLUDED_VERIFIED"
 
     # 4. Missing ledger
     missing_ledger = execution_capsule.PersistentCapsuleLedger(tmp_path / "nonexistent_ledger.jsonl")
