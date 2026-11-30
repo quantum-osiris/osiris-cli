@@ -215,6 +215,7 @@ def test_subprocess_execution_and_capsule_roundtrip_outside_repo(
     )
     run_out = json.loads(proc_run.stdout)
     assert run_out["ok"] is True
+    assert run_out["receipt_bundle"]["receipt"]["compiler_passes"] == []
 
     proc_verify_rec = subprocess.run(
         [sys.executable, "-m", "osiris_cli.osiris_repl", "verify-receipt", str(out_path)],
