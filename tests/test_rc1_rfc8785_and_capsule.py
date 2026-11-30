@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -99,8 +100,28 @@ def test_rfc8785_duplicate_key_and_invalid_input_rejection() -> None:
         execution_capsule.jcs_canonicalize({"s": unpaired_surrogate})
 
 
-def test_subprocess_execution_and_capsule_roundtrip_outside_repo(tmp_path: Path) -> None:
+def test_openqasm_subset_rejects_unsupported_programs() -> None:
+    assert execution_capsule.parse_openqasm3_subset("OPENQASM 3.0;\nqubit[1] q; x q[0];")[1] == ["x q[0]"]
+    for bad in (
+        "OPENQASM 3.0;\nqubit[2] q;\nccx q[0], q[1], q[0];",
+        "OPENQASM 3.0;\nqubit[17] q;",
+        "OPENQASM 3.0;\nqubit[2] q;\nh q[2];",
+        "OPENQASM 3.0;\nqubit[2] q;\nfoo q[0];",
+    ):
+        with pytest.raises(ValueError):
+            execution_capsule.parse_openqasm3_subset(bad)
+
+
+def test_subprocess_execution_and_capsule_roundtrip_outside_repo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Verify subprocess execution and CLI capsule/receipt roundtrip from an isolated working directory."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("OSIRIS_HOME", str(tmp_path / ".osiris"))
+    pythonpath = os.pathsep.join(
+        path for path in (str(Path(__file__).resolve().parents[1]), os.environ.get("PYTHONPATH", "")) if path
+    )
+    monkeypatch.setenv("PYTHONPATH", pythonpath)
     pub_pem, priv_pem = execution_capsule.generate_ed25519_keypair_pem(
         hashlib.sha256(b"osiris-rc1-pytest-seed").digest()
     )
@@ -206,3 +227,166 @@ def test_subprocess_execution_and_capsule_roundtrip_outside_repo(tmp_path: Path)
     assert verify_rec_out["ok"] is True
     assert verify_rec_out["dimensions"]["payload_integrity"] == "INTEGRITY_VERIFIED"
     assert verify_rec_out["dimensions"]["signature_validity"] == "SIGNATURE_VALID"
+    assert verify_rec_out["dimensions"]["ledger_inclusion"] == "INCLUDED_VERIFIED"
+
+    replay = subprocess.run(
+        [sys.executable, "-m", "osiris_cli.osiris_repl", "run", "--capsule", str(cap_path)],
+        cwd=str(tmp_path),
+        capture_output=True,
+        text=True,
+    )
+    assert replay.returncode == 1
+    assert json.loads(replay.stdout)["replayed"] is True
+
+
+def test_six_dimension_receipt_verification_matrix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify all 6 Stage 7 scenarios: trusted, untrusted, revoked, missing-ledger, tampered, truncated-ledger."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("OSIRIS_HOME", str(tmp_path / ".osiris"))
+    pub_pem, priv_pem = execution_capsule.generate_ed25519_keypair_pem(
+        hashlib.sha256(b"osiris-rc1-stage7-matrix-seed").digest()
+    )
+    qasm = 'OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[2] q;\nbit[2] c;\nh q[0];\ncx q[0], q[1];\nc = measure q;'
+    source = "organism RC1_Bell { qreg q[2]; h q[0]; cx q[0], q[1]; }"
+    req = {
+        "schema_version": "osiris.execution-request.v1",
+        "request_id": "req-stage7-matrix-001",
+        "template_id": "bell-2q",
+        "source": source,
+        "source_sha256": execution_capsule.sha256_hex(source),
+        "qasm": qasm,
+        "qasm_sha256": execution_capsule.sha256_hex(qasm),
+        "num_qubits": 2,
+        "shots": 1024,
+        "seed": 42,
+        "hardware": False,
+        "requested_capabilities": ["sim:local"],
+        "noise": {"depolarizing": 0, "dephasing": 0, "readout": 0},
+    }
+    preimage = {
+        "schema_version": "osiris.execution-capsule.v1",
+        "canonicalization": "RFC-8785-JCS",
+        "issuer": "quantum-ide-rc1",
+        "issued_at": "2026-11-30T12:00:00.000Z",
+        "expires_at": "2027-11-30T12:00:00.000Z",
+        "nonce": "nonce-stage7-matrix-0001",
+        "scope": "local:cli-sim",
+        "handoff_reason": "USER_REQUESTED_CLI",
+        "request": req,
+    }
+    preimage_json = execution_capsule.jcs_canonicalize(preimage)
+    cap_sha = execution_capsule.sha256_hex(preimage_json)
+    sig_hex = execution_capsule.sign_ed25519_pem_message(preimage_json, priv_pem)
+    capsule = {
+        **preimage,
+        "capsule_id": cap_sha,
+        "capsule_sha256": cap_sha,
+        "signature": {
+            "status": "SIGNED",
+            "algorithm": "Ed25519",
+            "key_id": "osiris-rc1-matrix-key",
+            "public_key_pem": pub_pem,
+            "signature_hex": sig_hex,
+        },
+        "cli_command": f"osiris run --capsule {cap_sha}",
+    }
+    ledger_path = tmp_path / ".osiris" / "capsule_ledger.jsonl"
+    ledger = execution_capsule.PersistentCapsuleLedger(ledger_path)
+    outcome = execution_capsule.execute_capsule_bundle(
+        capsule,
+        now_iso="2026-11-30T12:01:00.000Z",
+        created_at="2026-11-30T12:01:00.000Z",
+        sign_private_key_pem=priv_pem,
+        sign_public_key_pem=pub_pem,
+        sign_key_id="osiris-rc1-matrix-key",
+        trusted_signers={"osiris-rc1-matrix-key": pub_pem},
+        ledger=ledger,
+    )
+    assert outcome["ok"] is True
+    bundle = outcome["receipt_bundle"]
+    entries = ledger.entries
+    checkpoint = {
+        "ledger_id": ledger.ledger_id,
+        "head_sequence": entries[-1]["sequence"],
+        "head_entry_sha256": entries[-1]["entry_sha256"],
+        "entry_count": len(entries),
+    }
+
+    # 1. Trusted signer + intact ledger
+    rep_trusted = execution_capsule.verify_evidence_receipt_bundle(
+        bundle,
+        trusted_signers={"signers": {"osiris-rc1-matrix-key": {"public_key_pem": pub_pem, "status": "ACTIVE"}}},
+        ledger=ledger,
+        expected_ledger_checkpoint=checkpoint,
+    )
+    assert rep_trusted["ok"] is True
+    assert rep_trusted["dimensions"] == {
+        "payload_integrity": "INTEGRITY_VERIFIED",
+        "signature_validity": "SIGNATURE_VALID",
+        "signer_trust": "SIGNER_TRUSTED",
+        "ledger_inclusion": "INCLUDED_VERIFIED",
+        "execution_provenance": "SIMULATED",
+        "hardware_provenance": "SIMULATION_ONLY",
+    }
+
+    # 2. Untrusted signer (embedded key present in receipt, but not in trust store)
+    rep_untrusted = execution_capsule.verify_evidence_receipt_bundle(
+        bundle,
+        trusted_signers={"signers": {}},
+        ledger=ledger,
+        expected_ledger_checkpoint=checkpoint,
+    )
+    assert rep_untrusted["ok"] is True
+    assert rep_untrusted["dimensions"]["signature_validity"] == "SIGNATURE_VALID"
+    assert rep_untrusted["dimensions"]["signer_trust"] == "SIGNER_UNTRUSTED"
+    assert rep_untrusted["dimensions"]["ledger_inclusion"] == "INCLUDED_VERIFIED"
+
+    # 3. Revoked signer
+    rep_revoked = execution_capsule.verify_evidence_receipt_bundle(
+        bundle,
+        trusted_signers={"signers": {"osiris-rc1-matrix-key": {"public_key_pem": pub_pem, "status": "REVOKED"}}},
+        ledger=ledger,
+        expected_ledger_checkpoint=checkpoint,
+    )
+    assert rep_revoked["ok"] is True
+    assert rep_revoked["dimensions"]["signature_validity"] == "SIGNATURE_VALID"
+    assert rep_revoked["dimensions"]["signer_trust"] == "SIGNER_UNTRUSTED"
+    assert rep_revoked["dimensions"]["ledger_inclusion"] == "INCLUDED_VERIFIED"
+
+    # 4. Missing ledger
+    missing_ledger = execution_capsule.PersistentCapsuleLedger(tmp_path / "nonexistent_ledger.jsonl")
+    rep_missing = execution_capsule.verify_evidence_receipt_bundle(
+        bundle,
+        trusted_signers={"osiris-rc1-matrix-key": pub_pem},
+        ledger=missing_ledger,
+    )
+    assert rep_missing["ok"] is True
+    assert rep_missing["dimensions"]["signer_trust"] == "SIGNER_TRUSTED"
+    assert rep_missing["dimensions"]["ledger_inclusion"] == "NOT_IN_LEDGER"
+
+    # 5. Tampered receipt payload
+    tampered_bundle = json.loads(json.dumps(bundle))
+    tampered_bundle["receipt"]["output_digest"]["counts"]["00"] += 1
+    tampered_bundle["receipt"]["output_digest"]["counts"]["11"] -= 1
+    rep_tampered = execution_capsule.verify_evidence_receipt_bundle(
+        tampered_bundle,
+        trusted_signers={"osiris-rc1-matrix-key": pub_pem},
+        ledger=ledger,
+    )
+    assert rep_tampered["ok"] is False
+    assert rep_tampered["dimensions"]["payload_integrity"] == "DIGEST_MISMATCH"
+
+    # 6. Truncated ledger (tail entry removed relative to checkpoint / missing RECEIPT_INCLUDED)
+    trunc_path = tmp_path / "truncated_ledger.jsonl"
+    trunc_path.write_text("\n".join(json.dumps(e) for e in entries[:-1]) + "\n", encoding="utf-8")
+    trunc_ledger = execution_capsule.PersistentCapsuleLedger(trunc_path)
+    rep_truncated = execution_capsule.verify_evidence_receipt_bundle(
+        bundle,
+        trusted_signers={"osiris-rc1-matrix-key": pub_pem},
+        ledger=trunc_ledger,
+        expected_ledger_checkpoint=checkpoint,
+    )
+    assert rep_truncated["ok"] is False
+    assert rep_truncated["dimensions"]["ledger_inclusion"] == "INCLUSION_MISMATCH"
