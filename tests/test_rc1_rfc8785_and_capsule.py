@@ -215,6 +215,7 @@ def test_subprocess_execution_and_capsule_roundtrip_outside_repo(
     )
     run_out = json.loads(proc_run.stdout)
     assert run_out["ok"] is True
+    assert run_out["receipt_bundle"]["receipt"]["compiler_passes"] == []
 
     proc_verify_rec = subprocess.run(
         [sys.executable, "-m", "osiris_cli.osiris_repl", "verify-receipt", str(out_path)],
@@ -227,7 +228,7 @@ def test_subprocess_execution_and_capsule_roundtrip_outside_repo(
     assert verify_rec_out["ok"] is True
     assert verify_rec_out["dimensions"]["payload_integrity"] == "INTEGRITY_VERIFIED"
     assert verify_rec_out["dimensions"]["signature_validity"] == "SIGNATURE_VALID"
-    assert verify_rec_out["dimensions"]["ledger_inclusion"] == "INCLUDED_VERIFIED"
+    assert verify_rec_out["dimensions"]["ledger_inclusion"] == "INCLUSION_UNVERIFIED"
 
     replay = subprocess.run(
         [sys.executable, "-m", "osiris_cli.osiris_repl", "run", "--capsule", str(cap_path)],
@@ -294,10 +295,12 @@ def test_six_dimension_receipt_verification_matrix(
     }
     ledger_path = tmp_path / ".osiris" / "capsule_ledger.jsonl"
     ledger = execution_capsule.PersistentCapsuleLedger(ledger_path)
+    monkeypatch.setattr(
+        execution_capsule, "_utc_now_iso", lambda: "2026-11-30T12:01:00.000Z"
+    )
     outcome = execution_capsule.execute_capsule_bundle(
         capsule,
         now_iso="2026-11-30T12:01:00.000Z",
-        created_at="2026-11-30T12:01:00.000Z",
         sign_private_key_pem=priv_pem,
         sign_public_key_pem=pub_pem,
         sign_key_id="osiris-rc1-matrix-key",
@@ -306,6 +309,7 @@ def test_six_dimension_receipt_verification_matrix(
     )
     assert outcome["ok"] is True
     bundle = outcome["receipt_bundle"]
+    assert bundle["receipt"]["created_at"] == "2026-11-30T12:01:00.000Z"
     entries = ledger.entries
     checkpoint = {
         "ledger_id": ledger.ledger_id,
@@ -326,7 +330,7 @@ def test_six_dimension_receipt_verification_matrix(
         "payload_integrity": "INTEGRITY_VERIFIED",
         "signature_validity": "SIGNATURE_VALID",
         "signer_trust": "SIGNER_TRUSTED",
-        "ledger_inclusion": "INCLUDED_VERIFIED",
+        "ledger_inclusion": "INCLUSION_UNVERIFIED",
         "execution_provenance": "SIMULATED",
         "hardware_provenance": "SIMULATION_ONLY",
     }
@@ -341,7 +345,7 @@ def test_six_dimension_receipt_verification_matrix(
     assert rep_untrusted["ok"] is True
     assert rep_untrusted["dimensions"]["signature_validity"] == "SIGNATURE_VALID"
     assert rep_untrusted["dimensions"]["signer_trust"] == "SIGNER_UNTRUSTED"
-    assert rep_untrusted["dimensions"]["ledger_inclusion"] == "INCLUDED_VERIFIED"
+    assert rep_untrusted["dimensions"]["ledger_inclusion"] == "INCLUSION_UNVERIFIED"
 
     # 3. Revoked signer
     rep_revoked = execution_capsule.verify_evidence_receipt_bundle(
@@ -353,7 +357,7 @@ def test_six_dimension_receipt_verification_matrix(
     assert rep_revoked["ok"] is True
     assert rep_revoked["dimensions"]["signature_validity"] == "SIGNATURE_VALID"
     assert rep_revoked["dimensions"]["signer_trust"] == "SIGNER_UNTRUSTED"
-    assert rep_revoked["dimensions"]["ledger_inclusion"] == "INCLUDED_VERIFIED"
+    assert rep_revoked["dimensions"]["ledger_inclusion"] == "INCLUSION_UNVERIFIED"
 
     # 4. Missing ledger
     missing_ledger = execution_capsule.PersistentCapsuleLedger(tmp_path / "nonexistent_ledger.jsonl")
@@ -390,3 +394,95 @@ def test_six_dimension_receipt_verification_matrix(
     )
     assert rep_truncated["ok"] is False
     assert rep_truncated["dimensions"]["ledger_inclusion"] == "INCLUSION_MISMATCH"
+
+
+def test_run_cli_created_at_flag_is_recorded_and_validated(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`run --created-at` pins the receipt timestamp explicitly (for cross-implementation replay)
+    and rejects malformed values before anything executes; without it the clock is used."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("OSIRIS_HOME", str(tmp_path / ".osiris"))
+    pub_pem, priv_pem = execution_capsule.generate_ed25519_keypair_pem(
+        hashlib.sha256(b"osiris-created-at-flag-seed").digest()
+    )
+    qasm = 'OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[2] q;\nbit[2] c;\nh q[0];\ncx q[0], q[1];\nc = measure q;'
+    source = "organism CreatedAt_Bell { qreg q[2]; h q[0]; cx q[0], q[1]; }"
+    req = {
+        "schema_version": "osiris.execution-request.v1",
+        "request_id": "req-created-at-001",
+        "template_id": "bell-2q",
+        "source": source,
+        "source_sha256": execution_capsule.sha256_hex(source),
+        "qasm": qasm,
+        "qasm_sha256": execution_capsule.sha256_hex(qasm),
+        "num_qubits": 2,
+        "shots": 1024,
+        "seed": 42,
+        "hardware": False,
+        "requested_capabilities": ["sim:local"],
+        "noise": {"depolarizing": 0, "dephasing": 0, "readout": 0},
+    }
+    preimage = {
+        "schema_version": "osiris.execution-capsule.v1",
+        "canonicalization": "RFC-8785-JCS",
+        "issuer": "quantum-ide-rc1",
+        "issued_at": "2026-11-01T00:00:00.000Z",
+        "expires_at": "2027-11-01T00:00:00.000Z",
+        "nonce": "created-at-nonce-0001",
+        "scope": "local:cli-sim",
+        "handoff_reason": "USER_REQUESTED_CLI",
+        "request": req,
+    }
+    preimage_json = execution_capsule.jcs_canonicalize(preimage)
+    cap_sha = execution_capsule.sha256_hex(preimage_json)
+    cap = {
+        **preimage,
+        "capsule_id": cap_sha,
+        "capsule_sha256": cap_sha,
+        "signature": {
+            "status": "SIGNED",
+            "algorithm": "Ed25519",
+            "key_id": "osiris-created-at-key",
+            "public_key_pem": pub_pem,
+            "signature_hex": execution_capsule.sign_ed25519_pem_message(preimage_json, priv_pem),
+        },
+    }
+    cap_path = tmp_path / "capsule.json"
+    out_path = tmp_path / "bundle.json"
+    key_path = tmp_path / "signer.pem"
+    pub_path = tmp_path / "signer.pub.pem"
+    cap_path.write_text(json.dumps(cap, indent=2), encoding="utf-8")
+    key_path.write_text(priv_pem, encoding="utf-8")
+    pub_path.write_text(pub_pem, encoding="utf-8")
+
+    with pytest.raises(SystemExit) as bad:
+        execution_capsule.dispatch_capsule_cli(
+            ["run", "--capsule", str(cap_path), "--created-at", "2026-11-30 00:00:00"]
+        )
+    assert bad.value.code == 2
+    assert not out_path.exists()
+
+    rc = execution_capsule.dispatch_capsule_cli(
+        [
+            "run",
+            "--capsule",
+            str(cap_path),
+            "--out",
+            str(out_path),
+            "--sign-key",
+            str(key_path),
+            "--pub-key",
+            str(pub_path),
+            "--key-id",
+            "osiris-created-at-key",
+            "--created-at",
+            "2026-11-30T00:00:00.000Z",
+        ]
+    )
+    capsys.readouterr()
+    assert rc == 0
+    receipt = json.loads(out_path.read_text(encoding="utf-8"))["receipt"]
+    assert receipt["created_at"] == "2026-11-30T00:00:00.000Z"
+    # No compiler evidence was supplied, so none is recorded (no invented lowering pass).
+    assert receipt["compiler_passes"] == []

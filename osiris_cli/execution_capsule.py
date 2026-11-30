@@ -598,7 +598,7 @@ def verify_evidence_receipt_bundle(
                 expected_previous_entry_sha256=proof.get("previous_entry_sha256"),
                 expected_checkpoint=expected_ledger_checkpoint,
             ):
-                ledger_inclusion = "INCLUDED_VERIFIED"
+                ledger_inclusion = "INCLUSION_UNVERIFIED"
             else:
                 ledger_inclusion = "INCLUSION_MISMATCH"
                 errors.append("Ledger inclusion proof did not match the active Evidence Ledger hash chain.")
@@ -1279,6 +1279,8 @@ class PersistentCapsuleLedger:
             ):
                 found = True
         if expected_checkpoint is not None:
+            if expected_checkpoint.get("ledger_id") != ledger_id:
+                return False
             cp_count = expected_checkpoint.get("entry_count")
             cp_seq = expected_checkpoint.get("head_sequence")
             cp_head = expected_checkpoint.get("head_entry_sha256")
@@ -1289,6 +1291,9 @@ class PersistentCapsuleLedger:
             if isinstance(cp_head, str) and entries[-1].get("entry_sha256") != cp_head:
                 return False
         return found
+
+
+_CREATED_AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$")
 
 
 def _utc_now_iso() -> str:
@@ -1340,7 +1345,7 @@ def execute_capsule_bundle(
     ):
         return _refusal(ver, "HARDWARE_EXECUTOR_UNAVAILABLE", "Hardware execution is not supported by the local capsule executor.")
 
-    ts = created_at or now_iso or str(capsule.get("issued_at") or _utc_now_iso())
+    ts = created_at or now_iso or _utc_now_iso()
     active_ledger = ledger or PersistentCapsuleLedger()
     try:
         active_ledger.consume_nonce(str(capsule.get("nonce", "")), req_id, c_sha, ts)
@@ -1459,15 +1464,7 @@ def _execute_after_start(
         },
         "source_sha256": req["source_sha256"],
         "qasm_sha256": req["qasm_sha256"],
-        "compiler_passes": req.get("compiler_passes") or [
-            {
-                "name": "lower-to-openqasm3",
-                "order": 0,
-                "input_sha256": req["source_sha256"],
-                "output_sha256": req["qasm_sha256"],
-                "equivalence_status": "IDENTITY",
-            }
-        ],
+        "compiler_passes": req.get("compiler_passes", []),
         "execution_parameters": {
             "num_qubits": num_qubits,
             "shots": shots,
@@ -1585,6 +1582,13 @@ def dispatch_capsule_cli(argv: list[str]) -> int:
     p_run.add_argument("--sign-key", help="Optional Ed25519 PKCS#8 private key PEM path")
     p_run.add_argument("--pub-key", help="Optional Ed25519 SPKI public key PEM path")
     p_run.add_argument("--key-id", default="osiris-cli-node-beta", help="Signer key ID")
+    p_run.add_argument(
+        "--created-at",
+        help=(
+            "Optional UTC timestamp (YYYY-MM-DDTHH:MM:SS[.fff]Z) recorded as the receipt created_at, "
+            "for deterministic cross-implementation replay. Defaults to the current UTC time."
+        ),
+    )
 
     p_vr = sub.add_parser("verify-receipt")
     p_vr.add_argument("bundle", help="Path to receipt bundle JSON file")
@@ -1598,6 +1602,8 @@ def dispatch_capsule_cli(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if args.subcmd == "run" and bool(args.sign_key) != bool(args.pub_key):
         parser.error("--sign-key and --pub-key must be supplied together")
+    if args.subcmd == "run" and args.created_at is not None and not _CREATED_AT_RE.fullmatch(args.created_at):
+        parser.error("--created-at must be a UTC timestamp like 2026-11-30T00:00:00.000Z")
     if args.subcmd == "verify-receipt":
         raw = Path(args.bundle).read_text(encoding="utf-8")
         trust_obj = (
@@ -1639,6 +1645,7 @@ def dispatch_capsule_cli(argv: list[str]) -> int:
             sign_private_key_pem=priv_pem,
             sign_public_key_pem=pub_pem,
             sign_key_id=args.key_id,
+            created_at=args.created_at,
         )
         if args.out and outcome["ok"] and outcome["receipt_bundle"]:
             Path(args.out).write_text(json.dumps(outcome["receipt_bundle"], indent=2), encoding="utf-8")
