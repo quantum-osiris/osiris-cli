@@ -961,13 +961,12 @@ class PersistentCapsuleLedger:
         }
         entry_sha = jcs_sha256_hex(preimage)
         entry = {**preimage, "entry_sha256": entry_sha}
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a", encoding="utf-8", newline="\n") as fh:
+            fh.write(jcs_canonicalize(entry) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
         self.entries.append(entry)
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a", encoding="utf-8") as fh:
-                fh.write(jcs_canonicalize(entry) + "\n")
-        except OSError:
-            pass
         return entry
 
 
