@@ -1005,6 +1005,12 @@ def execute_capsule_bundle(
         raise ValueError("Hardware execution is not supported by the local capsule executor.")
     active_ledger = ledger or PersistentCapsuleLedger()
 
+    noise = req.get("noise", {})
+    if not isinstance(noise, dict) or any(
+        noise.get(name, 0) != 0 for name in ("depolarizing", "dephasing", "readout")
+    ):
+        raise ValueError("Local capsule simulation supports only zero noise.")
+
     active_ledger.append("EXECUTION_INTENT", req_id, c_sha, {"capsule_sha256": c_sha}, ts)
     active_ledger.append("AUTH_DISPOSITION", req_id, c_sha, {"allowed": True, "scope": capsule["scope"]}, ts)
     active_ledger.append("EXECUTION_START", req_id, c_sha, {"executor": "osiris-cli-python"}, ts)
