@@ -145,7 +145,10 @@ def test_console_endpoints_are_in_the_contract():
     assert used and used <= set(CONTRACT["routes"]), used - set(CONTRACT["routes"])
     assert re.search(r"const API_MAJOR = (\d+);", js).group(1) == ide_api.API_VERSION.split(".")[0]
     html = open(os.path.join(console, "index.html")).read()
-    assert ide_api.TOKEN_PLACEHOLDER in html and "<script>" not in html and " style=" not in html
+    assert "<script>" not in html and " style=" not in html
+    # The console asks the operator for the session token; it must not expect the server to put it in the page.
+    assert "__OSIRIS_SESSION_TOKEN__" not in html and 'name="osiris-api-token"' not in html
+    assert 'id="token-form"' in html and "osiris-api-token" not in js
 
 
 @pytest.mark.parametrize("route,body", [
@@ -244,7 +247,8 @@ def test_unknown_route_and_method(server):
 
 def test_static_serving_is_confined(server):
     status, page, r = call(server, "GET", "/", token=False)
-    assert status == 200 and server["token"].encode() in page and b"__OSIRIS" not in page
+    # Served verbatim: the fixture's legacy placeholder is not filled in, and the token is nowhere in the page.
+    assert status == 200 and server["token"].encode() not in page and b"__OSIRIS_SESSION_TOKEN__" in page
     assert "frame-ancestors 'none'" in r.getheader("Content-Security-Policy")
     assert call(server, "GET", "/secret.txt", token=False)[0] == 404
     assert call(server, "GET", "/../../etc/passwd", token=False)[0] == 404
