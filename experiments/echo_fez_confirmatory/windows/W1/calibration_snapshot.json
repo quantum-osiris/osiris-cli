@@ -1,0 +1,167 @@
+{
+  "backend": "ibm_fez",
+  "captured_utc": "2026-11-30T14:48:57.013426+00:00",
+  "placements": [
+    {
+      "calibration_rank_score": -0.064266,
+      "cz_error_sum": 0.006894,
+      "physical_qubits": [
+        21,
+        22,
+        23,
+        16,
+        24
+      ],
+      "placement_id": 0,
+      "readout_error_max": 0.011719,
+      "readout_error_mean": 0.006348,
+      "sx_error_mean": 0.000248,
+      "topology_degree_score": -4.65232384
+    },
+    {
+      "calibration_rank_score": -0.097356,
+      "cz_error_sum": 0.011804,
+      "physical_qubits": [
+        5,
+        6,
+        7,
+        8,
+        17
+      ],
+      "placement_id": 1,
+      "readout_error_max": 0.016235,
+      "readout_error_mean": 0.008521,
+      "sx_error_mean": 0.000377,
+      "topology_degree_score": -3.57948803
+    },
+    {
+      "calibration_rank_score": -0.234574,
+      "cz_error_sum": 0.038851,
+      "physical_qubits": [
+        9,
+        10,
+        11,
+        12,
+        18
+      ],
+      "placement_id": 2,
+      "readout_error_max": 0.034058,
+      "readout_error_mean": 0.013208,
+      "sx_error_mean": 0.000656,
+      "topology_degree_score": -3.55918664
+    },
+    {
+      "calibration_rank_score": -0.528906,
+      "cz_error_sum": 0.113576,
+      "physical_qubits": [
+        27,
+        28,
+        29,
+        30,
+        38
+      ],
+      "placement_id": 3,
+      "readout_error_max": 0.015259,
+      "readout_error_mean": 0.011255,
+      "sx_error_mean": 0.000916,
+      "topology_degree_score": -4.77219063
+    },
+    {
+      "calibration_rank_score": -4.118808,
+      "cz_error_sum": 1.009865,
+      "physical_qubits": [
+        31,
+        32,
+        33,
+        34,
+        39
+      ],
+      "placement_id": 4,
+      "readout_error_max": 0.021973,
+      "readout_error_mean": 0.014111,
+      "sx_error_mean": 0.000439,
+      "topology_degree_score": -4.68690839
+    },
+    {
+      "calibration_rank_score": -0.208043,
+      "cz_error_sum": 0.008574,
+      "physical_qubits": [
+        43,
+        42,
+        41,
+        36,
+        40
+      ],
+      "placement_id": 5,
+      "readout_error_max": 0.078979,
+      "readout_error_mean": 0.033545,
+      "sx_error_mean": 0.000301,
+      "topology_degree_score": -3.68093516
+    },
+    {
+      "calibration_rank_score": -0.140271,
+      "cz_error_sum": 0.010132,
+      "physical_qubits": [
+        25,
+        37,
+        45,
+        44,
+        46
+      ],
+      "placement_id": 6,
+      "readout_error_max": 0.036377,
+      "readout_error_mean": 0.017969,
+      "sx_error_mean": 0.000495,
+      "topology_degree_score": -4.82481937
+    },
+    {
+      "calibration_rank_score": -0.147989,
+      "cz_error_sum": 0.009829,
+      "physical_qubits": [
+        49,
+        50,
+        51,
+        52,
+        58
+      ],
+      "placement_id": 7,
+      "readout_error_max": 0.034912,
+      "readout_error_mean": 0.02002,
+      "sx_error_mean": 0.000429,
+      "topology_degree_score": -4.85369392
+    },
+    {
+      "calibration_rank_score": -0.207784,
+      "cz_error_sum": 0.011831,
+      "physical_qubits": [
+        63,
+        62,
+        61,
+        60,
+        76
+      ],
+      "placement_id": 8,
+      "readout_error_max": 0.039795,
+      "readout_error_mean": 0.03064,
+      "sx_error_mean": 0.000363,
+      "topology_degree_score": -3.73681721
+    },
+    {
+      "calibration_rank_score": -0.252407,
+      "cz_error_sum": 0.009639,
+      "physical_qubits": [
+        67,
+        66,
+        65,
+        64,
+        77
+      ],
+      "placement_id": 9,
+      "readout_error_max": 0.091187,
+      "readout_error_mean": 0.041309,
+      "sx_error_mean": 0.000365,
+      "topology_degree_score": -4.93102585
+    }
+  ],
+  "properties_last_update": "2026-11-30T09:01:20-05:00"
+}
