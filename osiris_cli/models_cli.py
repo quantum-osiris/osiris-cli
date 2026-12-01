@@ -556,6 +556,18 @@ def _parser() -> argparse.ArgumentParser:
     doc = sub.add_parser("doctor", help="comprehensive environment, provider, substrate, and ledger diagnostics")
     common(doc)
 
+    # 1b. env
+    ev = sub.add_parser("env", help="credential/environment audit and read-only provider auth checks").add_subparsers(dest="action", required=True)
+    for name, hlp in (("check", "names-only audit: presence, typos, browser-exposure risks"),
+                      ("verify", "read-only live authentication check per provider"),
+                      ("plan-vercel", "names-only plan for Vercel project variables (pushes nothing)")):
+        sp = ev.add_parser(name, help=hlp)
+        common(sp)
+        sp.add_argument("--env-file", default=None, help="env file to parse (default: $OSIRIS_ENV_FILE or ~/.env.local)")
+    ev_v = ev.choices["verify"]
+    ev_v.add_argument("--provider", action="append", help="limit to a provider (repeatable)")
+    ev_v.add_argument("--quantum", action="store_true", help="include read-only BlueQubit/IBM SDK auth checks")
+
     # 2. models
     m = sub.add_parser("models", help="discover and benchmark models").add_subparsers(dest="action", required=True)
     for name in ("list", "discover", "health"):
@@ -681,12 +693,41 @@ def main(argv: Optional[List[str]] = None) -> int:
         return int(exc.code or 0)
     j = getattr(args, "json", False)
 
+    if args.group == "env":
+        from osiris_cli import env_check as ec
+        values = ec.parse_env_file(args.env_file or os.environ.get("OSIRIS_ENV_FILE") or ec.DEFAULT_ENV_FILE)
+        if not values:
+            print("error: env file missing or has no assignments", file=sys.stderr)
+            return EXIT_UNAVAILABLE
+        if args.action == "check":
+            rep = ec.audit(values)
+            rep["missing_providers"] = ec.missing_for_providers(values)
+            _emit(rep, j, f"{rep['count']} variables | issues={len(rep['issues'])} | missing providers: {', '.join(rep['missing_providers']) or 'none'}")
+            return EXIT_OK if not rep["issues"] else EXIT_UNAVAILABLE
+        if args.action == "verify":
+            res = ec.verify_live(values, args.provider, args.quantum)
+            _emit(res, j, "\n".join(f"{r['provider']:<12} {r['status']}" for r in res))
+            bad = [r for r in res if r["status"] in ("auth_failure", "auth_failure_or_error")]
+            return EXIT_UNAVAILABLE if bad else (EXIT_NETWORK if any(r["status"] == "unreachable" for r in res) else EXIT_OK)
+        if args.action == "plan-vercel":
+            plan = ec.vercel_sync_plan(values)
+            _emit(plan, j, "\n".join(f"{p['action']:<5} {p['name']}" for p in plan["plan"]))
+            return EXIT_OK
+
     if args.group == "doctor":
         sub_info = probe_substrate()
+        from osiris_cli import env_check as ec
+        env_values = ec.parse_env_file(os.environ.get("OSIRIS_ENV_FILE") or ec.DEFAULT_ENV_FILE)
+        env_audit = ec.audit(env_values) if env_values else None
         from osiris_cli.quantinuum_cli import verify_all_quantum_ledgers
         ledgers = verify_all_quantum_ledgers()
         report = {
             "schema": "osiris.doctor.v1",
+            "credentials": None if env_audit is None else {
+                "variables": env_audit["count"],
+                "issues": env_audit["issues"],
+                "missing_providers": ec.missing_for_providers(env_values),
+            },
             "healthy": bool(ledgers.get("valid", True)),
             "substrate": sub_info,
             "ledgers_valid": bool(ledgers.get("valid", True)),

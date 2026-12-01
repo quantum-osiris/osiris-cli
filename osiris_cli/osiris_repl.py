@@ -2834,6 +2834,7 @@ def main(argv: Optional[List[str]] = None) -> None:
         return
     if argv and argv[0] in (
         "doctor",
+        "env",
         "models",
         "providers",
         "route",
