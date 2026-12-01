@@ -119,6 +119,27 @@ class SkillExecutionResult:
     grounding_passed: bool
     probe_count: int
     detail: str = ""
+    route: Optional[Dict[str, Any]] = None
+
+
+_ROUTE_FLAG_RE = re.compile(r"^\s*(?:(--local-only)(?=\s|$)|(--provider|--model)(?:=|\s+)(\S+))")
+
+
+def split_skill_route_flags(tail: str) -> Tuple[Dict[str, Any], str]:
+    """Leading ``--provider X``, ``--model M`` and ``--local-only`` of ``/skill <name> [flags] [task]``.
+    Only flags directly after the skill name are consumed; the task text is returned unchanged."""
+    opts: Dict[str, Any] = {"provider": None, "model": None, "local_only": False}
+    rest = tail or ""
+    while True:
+        m = _ROUTE_FLAG_RE.match(rest)
+        if not m:
+            break
+        if m.group(1):
+            opts["local_only"] = True
+        else:
+            opts[m.group(2)[2:]] = m.group(3)
+        rest = rest[m.end():]
+    return opts, rest.strip()
 
 
 def resolve_viewport_width(columns: Optional[int] = None) -> int:
@@ -693,12 +714,16 @@ def execute_skill_command(
     confirm_fn: Optional[Callable[[str], bool]] = None,
     width: Optional[int] = None,
     out: Optional[Callable[[str], None]] = None,
+    discovery: Any = None,
+    client: Any = None,
 ) -> SkillExecutionResult:
-    """Execute `/skill <name> [task]` under EXEC_GATE, SYS-024, probes, grounding audit, and ledger chain."""
+    """Execute `/skill <name> [--provider P] [--model M] [--local-only] [task]` under EXEC_GATE, SYS-024,
+    probes, grounding audit, and ledger chain. The model is chosen by osiris_cli.skill_router."""
     write = out or (lambda s: sys.stdout.write(s) and None)
     tokens = (raw_args or "").strip().split(None, 1)
     if not tokens:
-        msg = "Usage: /skill <skill-name> [task]  (run /skills to list installed skills)"
+        msg = ("Usage: /skill <skill-name> [--provider P] [--model M] [--local-only] [task]  "
+               "(run /skills to list installed skills)")
         write(f"\n[OSIRIS] {msg}\n\n")
         return SkillExecutionResult(
             status="INVALID_USAGE",
@@ -712,7 +737,7 @@ def execute_skill_command(
         )
 
     skill_name = tokens[0].strip()
-    user_task = tokens[1].strip() if len(tokens) > 1 else ""
+    route_opts, user_task = split_skill_route_flags(tokens[1] if len(tokens) > 1 else "")
 
     ws_root = Path(workspace_root).expanduser().resolve() if workspace_root else Path.cwd().resolve()
     osiris_home = resolve_osiris_home(
@@ -784,11 +809,10 @@ def execute_skill_command(
         if rec.probe == "read_file" and not rec.blocked and rec.target:
             retrieved_files.add(rec.target)
 
-    if living is None or getattr(living, "mentor", None) is None:
-        msg = "[OSIRIS::SKILL] No mentor runtime is connected; skill not executed."
+    def _not_run(status: str, msg: str, route: Optional[Dict[str, Any]] = None) -> SkillExecutionResult:
         write(f"\n{msg}\n\n")
         return SkillExecutionResult(
-            status="OFFLINE",
+            status=status,
             skill_name=bundle.name,
             reply="",
             ledger_hash=None,
@@ -796,25 +820,43 @@ def execute_skill_command(
             grounding_passed=False,
             probe_count=len(probe_receipts),
             detail=msg,
+            route=route,
         )
 
-    model_name = living.mentor.model()
-    if not model_name:
-        msg = (
-            "[OSIRIS::SKILL] No reachable local mentor model; cannot run skill "
-            f"'{bundle.name}'. Start Ollama or check installed models."
-        )
-        write(f"\n{msg}\n\n")
-        return SkillExecutionResult(
-            status="OFFLINE",
-            skill_name=bundle.name,
-            reply="",
-            ledger_hash=None,
-            skill_receipt=dict(bundle.ledger_receipt),
-            grounding_passed=False,
-            probe_count=len(probe_receipts),
-            detail=msg,
-        )
+    if living is None:
+        return _not_run("OFFLINE", "[OSIRIS::SKILL] No living runtime is connected; skill not executed.")
+
+    # Model routing (osiris_cli.skill_router): deterministic, sealed, per skill.
+    from osiris_cli import skill_router
+    decision = skill_router.resolve(bundle.name, provider=route_opts["provider"], model=route_opts["model"],
+                                    local_only=route_opts["local_only"], discovery=discovery)
+    route_info: Dict[str, Any] = {
+        "decision_sha256": decision["decision_sha256"], "status": decision["status"],
+        "rationale": decision["rationale"], "selected": decision["selected"],
+        "fallbacks": decision["fallbacks"], "left_device": decision["left_device"],
+        "constraints": decision["constraints"],
+    }
+    if decision["status"] == "REFUSED":
+        return _not_run("BLOCKED", f"[OSIRIS::SKILL BLOCKED] route refused: {decision['rationale']}", route_info)
+
+    targets = skill_router.targets_of(decision)
+    mentor = getattr(living, "mentor", None)
+    mentor_model = mentor.model() if mentor is not None else None
+    explicit = bool(route_opts["provider"] or route_opts["model"])
+    if not targets:
+        if not (mentor_model and not explicit):
+            return _not_run(
+                "OFFLINE",
+                f"[OSIRIS::SKILL] No reachable model for skill '{bundle.name}' ({decision['rationale']}). "
+                "Start Ollama, configure a provider (osiris providers env), or check --provider/--model.",
+                route_info,
+            )
+        executor, model_name = "mentor", mentor_model  # offline fallback: the mentor's own local model
+        route_info["fallback"] = "mentor_default (no routed model was available)"
+    elif targets[0].provider == "ollama" and mentor is not None:
+        executor, model_name = "mentor", targets[0].model
+    else:
+        executor, model_name = "unified", f"{targets[0].provider}:{targets[0].model}"
 
     user_parts = [bundle.user_prompt]
     if claims_context:
@@ -831,8 +873,21 @@ def execute_skill_command(
     write(f"\n[SKILL:{bundle.name} · {model_name} · sha256:{bundle.skill_sha256[:12]}]\n")
     reply_chunks: List[str] = []
     interrupted = False
+    run = None
+    voice = f"mentor:{model_name}"
     try:
-        for piece in living.mentor.stream(messages, model=model_name):
+        if executor == "mentor":
+            pieces = mentor.stream(messages, model=model_name)
+        else:
+            from osiris_cli.providers.base import Message, ProviderRequest
+            from osiris_cli.providers.unified import UnifiedClient
+            run = (client or UnifiedClient()).stream(
+                ProviderRequest(system=bundle.system_prompt, messages=[Message("user", assembled_user)],
+                                max_tokens=2048, temperature=0.2, timeout=180.0),
+                targets,
+            )
+            pieces = iter(run)
+        for piece in pieces:
             reply_chunks.append(piece)
             write(piece)
     except KeyboardInterrupt:
@@ -840,7 +895,20 @@ def execute_skill_command(
         write(" ...(interrupted)")
     except (OSError, ConnectionError, ValueError) as exc:
         interrupted = True
-        write(f"\n[OSIRIS::SKILL ERROR] mentor {model_name} failed: {exc}\n")
+        write(f"\n[OSIRIS::SKILL ERROR] {model_name} failed: {exc}\n")
+    if run is not None:
+        route_info["attempts"] = [a.to_dict() for a in run.attempts]
+        if run.target is not None:
+            voice = f"mentor:{run.target.provider}:{run.target.model}"
+            route_info["answered_by"] = run.target.to_dict()
+            route_info["left_device"] = run.target.placement == "cloud"
+            if run.target != targets[0]:
+                write(f"\n[OSIRIS::SKILL] fell back to {run.target.provider}:{run.target.model}; "
+                      f"failed before it: {', '.join(a.provider + ':' + a.model for a in run.attempts if not a.ok)}")
+        if run.error:
+            interrupted = True
+            write(f"\n[OSIRIS::SKILL ERROR] {run.error}: "
+                  + "; ".join(f"{a.provider}:{a.model}: {a.error}" for a in run.attempts if not a.ok)[:400])
     write("\n")
 
     reply = "".join(reply_chunks)
@@ -862,7 +930,8 @@ def execute_skill_command(
     living.stats["exchanges"] = idx + 1
     rec_data: Dict[str, Any] = {
         "t": time.strftime("%Y-%m-%dT%H:%M:%S"),
-        "voice": f"mentor:{model_name}",
+        "voice": voice,
+        "route": route_info,
         "heldout": False,
         "learnable": False,
         "distill_eligible": False,
@@ -897,6 +966,7 @@ def execute_skill_command(
         skill_receipt=dict(bundle.ledger_receipt),
         grounding_passed=audit.passed,
         probe_count=len(probe_receipts),
+        route=route_info,
     )
 
 

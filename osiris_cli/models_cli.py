@@ -588,6 +588,8 @@ def _parser() -> argparse.ArgumentParser:
     pv = sub.add_parser("providers", help="provider status").add_subparsers(dest="action", required=True)
     for name in ("list", "health"):
         common(pv.add_parser(name))
+    common(pv.add_parser("env", help="names-only discovery of provider keys and endpoints (GEMINI_API_KEY, "
+                                     "MISTRAL_API_KEY, DASHSCOPE_API_KEY, OLLAMA_HOST, ...); no network"))
 
     # 4. route
     r = sub.add_parser("route", help="routing decisions and benchmarks").add_subparsers(dest="action", required=True)
@@ -699,7 +701,72 @@ def _parser() -> argparse.ArgumentParser:
     ide_p = sub.add_parser("ide", help="Quantum IDE worker contract and connection status").add_subparsers(dest="action", required=True)
     common(ide_p.add_parser("status", help="verify IDE API contract version (1.8.0) and worker availability"))
 
+    # 13. skills: per-skill model routing (osiris_cli.skill_router)
+    from osiris_cli import skill_router as sr
+    sk = sub.add_parser("skills", help="per-skill model routing").add_subparsers(dest="action", required=True)
+    common(sk.add_parser("list", help="route table: tier, model families and cloud policy for every skill"))
+    skr = sk.add_parser("route", help="which provider and model a skill would run on, and why (sealed decision)")
+    skr.add_argument("skill")
+    sr.add_route_flags(skr)
+    common(skr)
+
+    # 14. deploy: governed deployments (osiris_cli.vercel_deploy)
+    dp = sub.add_parser("deploy", help="governed deployments").add_subparsers(dest="action", required=True)
+    dv = dp.add_parser("vercel", help="routed model proposes a plan -> schema + policy validation -> dry run, "
+                                      "or --execute through exec_kernel (every step asks [y/N])")
+    dv.add_argument("--project-dir", default=".", help="project to deploy (must be inside the current directory)")
+    dv.add_argument("--task", default="", help="what to deploy, in the operator's words")
+    sr.add_route_flags(dv)
+    dv.add_argument("--prod", action="store_true", help="allow a production target (default: preview only)")
+    dv.add_argument("--execute", action="store_true", help="run the validated commands (otherwise dry run)")
+    common(dv)
+
     return p
+
+
+def _deploy_vercel(args: argparse.Namespace, as_json: bool) -> int:
+    from osiris_cli import skill_router as sr
+    from osiris_cli import vercel_deploy as vd
+    from osiris_cli.providers.unified import UnifiedClient
+    try:
+        project = vd.resolve_project_dir(args.project_dir)
+    except vd.DeployError as exc:
+        _emit({"status": "REFUSED", "error": str(exc)}, as_json, f"refused: {exc}")
+        return EXIT_UNAVAILABLE
+    decision = sr.resolve(vd.SKILL, provider=args.provider, model=args.model, local_only=args.local_only)
+    out: Dict[str, Any] = {"schema": "osiris.vercel-deploy-run.v1", "project_dir": str(project),
+                           "route_decision": decision}
+    if decision["status"] != "SELECTED":
+        out["status"] = "NO_MODEL"
+        _emit(out, as_json, sr.summary(decision))
+        return EXIT_UNAVAILABLE
+    planned = vd.plan_deployment(project, client=UnifiedClient(), targets=sr.targets_of(decision), task=args.task)
+    out["attempts"] = [a.to_dict() for a in planned.attempts]
+    out["tool_calls"] = planned.tool_calls
+    if not planned.ok or planned.plan is None or planned.target is None:
+        out.update(status="NO_PLAN", error=planned.error)
+        _emit(out, as_json, f"no valid plan: {planned.error}\n" + "\n".join(
+            f"  {a.provider}:{a.model}: {a.error}" for a in planned.attempts if not a.ok))
+        return EXIT_UNAVAILABLE
+    facts = vd.inspect_project(project)
+    errors = vd.validate_plan(planned.plan, allow_production=args.prod, linked=facts["linked"])
+    out.update(plan=planned.plan, plan_sha256=vd.plan_sha256(planned.plan), planned_by=planned.target.to_dict(),
+               facts=facts)
+    if errors:
+        out.update(status="REFUSED", errors=errors)
+        _emit(out, as_json, "plan refused:\n" + "\n".join(f"  - {e}" for e in errors))
+        return EXIT_UNAVAILABLE
+    commands = vd.commands_for(planned.plan)
+    out["commands"] = [list(c) for c in commands]
+    out["results"] = vd.execute(planned.plan, project, dry_run=not args.execute)
+    finished = len(out["results"]) == len(commands) and all(
+        r["decision"] in ("ALLOW", "ASK_APPROVED") and r["exit_code"] == 0 for r in out["results"])
+    out["status"] = "DRY_RUN" if not args.execute else ("DEPLOYED" if finished else "STOPPED")
+    text = [f"plan by {planned.target.provider}:{planned.target.model} (sha256 {out['plan_sha256'][:16]})",
+            *[f"  {r['decision']:<12} {' '.join(r['argv'])}" for r in out["results"]],
+            f"status: {out['status']}" + ("  (add --execute to run; each step asks [y/N])" if not args.execute else "")]
+    _emit(out, as_json, "\n".join(text))
+    return EXIT_OK if out["status"] in ("DRY_RUN", "DEPLOYED") else EXIT_UNAVAILABLE
 
 
 def _provider_status(disc: pr.Discovery) -> list:
@@ -712,6 +779,43 @@ def main(argv: Optional[List[str]] = None) -> int:
     except SystemExit as exc:
         return int(exc.code or 0)
     j = getattr(args, "json", False)
+
+    if args.group == "providers" and args.action == "env":
+        from osiris_cli.providers.unified import env_discovery
+        rep = env_discovery()
+
+        def state(info: Dict[str, Any]) -> str:
+            if not info["configured"]:
+                return "not set"
+            if not info["permitted"]:
+                return "set (blocked)"
+            return "default" if info.get("via") == "default" else "set"
+
+        lines = [f"{name:<8} {state(info):<14} {info['placement'] or '-':<6} "
+                 f"{info.get('endpoint') or info.get('key_env') or info.get('base_url_env') or ''}"
+                 for name, info in sorted(rep["providers"].items())]
+        if rep["cloud_disabled"]:
+            lines.append("cloud is disabled (OSIRIS_NO_CLOUD or OSIRIS_LOCAL_ONLY)")
+        lines.append("names only, no network check; `osiris providers health` probes reachability")
+        _emit(rep, j, "\n".join(lines))
+        return EXIT_OK
+    if args.group == "skills":
+        from osiris_cli import skill_router as sr
+        if args.action == "list":
+            from osiris_cli import skills_runtime
+            installed = skills_runtime.discover_skills(workspace_root=Path.cwd())
+            rows = [{"skill": name, "installed": name in installed, **route.to_dict()}
+                    for name, route in sorted(sr.SKILL_ROUTES.items())]
+            rows += [{"skill": name, "installed": True, "default_route": True, **sr.DEFAULT_ROUTE.to_dict()}
+                     for name in sorted(installed) if name not in sr.SKILL_ROUTES]
+            _emit(rows, j, "\n".join(f"{r['skill']:<30} {r['tier']:<11} {'cloud ok' if r['cloud_by_default'] else 'local only':<10} "
+                                     f"{','.join(r['families'])}{'' if r['installed'] else '  (not installed here)'}" for r in rows))
+            return EXIT_OK
+        decision = sr.resolve(args.skill, provider=args.provider, model=args.model, local_only=args.local_only)
+        _emit(decision, j, sr.summary(decision))
+        return EXIT_OK if decision["status"] == "SELECTED" else EXIT_UNAVAILABLE
+    if args.group == "deploy":
+        return _deploy_vercel(args, j)
 
     if args.group == "env":
         from osiris_cli import env_check as ec

@@ -21,6 +21,10 @@ DEFAULT_ENV_FILE = "~/.env.local"
 KNOWN: Dict[str, Dict[str, Any]] = {
     "OPENAI_API_KEY": {"provider": "openai", "secret": True, "scope": "server"},
     "MISTRAL_API_KEY": {"provider": "mistral", "secret": True, "scope": "server"},
+    "DASHSCOPE_API_KEY": {"provider": "qwen", "secret": True, "scope": "server"},
+    "OLLAMA_HOST": {"provider": "ollama", "secret": False, "scope": "server"},
+    "OSIRIS_LOCAL_BASE_URL": {"provider": "local", "secret": False, "scope": "server"},
+    "OSIRIS_GEMMA_ENDPOINT": {"provider": "gemma", "secret": False, "scope": "server"},
     "GEMINI_API_KEY": {"provider": "gemini", "secret": True, "scope": "server"},
     "GOOGLE_API_KEY": {"provider": "gemini", "secret": True, "scope": "server"},
     "ZENODO_TOKEN": {"provider": "zenodo", "secret": True, "scope": "server"},
@@ -113,7 +117,7 @@ def audit(values: Mapping[str, str]) -> Dict[str, Any]:
 
 def missing_for_providers(values: Mapping[str, str]) -> List[str]:
     have = {KNOWN[k]["provider"] for k, v in values.items() if k in KNOWN and v.strip()}
-    return sorted({"openai", "mistral", "gemini", "zenodo", "ibm_quantum", "bluequbit"} - have)
+    return sorted({"openai", "mistral", "qwen", "gemini", "zenodo", "ibm_quantum", "bluequbit"} - have)
 
 
 def _http_status(url: str, headers: Dict[str, str], timeout: float = 12.0) -> Dict[str, Any]:
@@ -157,6 +161,16 @@ def verify_live(values: Mapping[str, str], providers: Optional[List[str]] = None
     add("openai", _classify(_http_status("https://api.openai.com/v1/models", {"Authorization": f"Bearer {k}"})) if k else "not_configured")
     k = val("MISTRAL_API_KEY")
     add("mistral", _classify(_http_status("https://api.mistral.ai/v1/models", {"Authorization": f"Bearer {k}"})) if k else "not_configured")
+    k = val("DASHSCOPE_API_KEY")
+    if k:
+        from osiris_cli.providers.openai_compat import KNOWN_ENDPOINTS
+        base = (values.get("OSIRIS_QWEN_BASE_URL") or KNOWN_ENDPOINTS["qwen"]["base_url"]).rstrip("/")
+        status = _classify(_http_status(base + "/models", {"Authorization": f"Bearer {k}"}))
+        # A 404 means the endpoint has no /models listing, not a bad key: say so instead of guessing.
+        add("qwen", "listing_unavailable" if status == "http_404" else status, endpoint=base,
+            note="if /models is unavailable, pin a model with OSIRIS_QWEN_MODEL")
+    else:
+        add("qwen", "not_configured")
     k = val("GEMINI_API_KEY", "GOOGLE_API_KEY")
     if not k:
         add("gemini", "not_configured")

@@ -284,7 +284,7 @@ def test_dynamic_autocomplete_osiris_home_and_termux_compact_table(
     assert all(len(line) <= 76 for line in lines)
 
 
-def test_repo_local_bootstrap_and_five_starter_skills_verified(tmp_path: Path) -> None:
+def test_repo_local_bootstrap_and_starter_skills_verified(tmp_path: Path) -> None:
     proc = subprocess.run(
         [sys.executable, str(REPO_ROOT / "scripts" / "bootstrap_osiris_agents.py"), "--repo-root", str(REPO_ROOT), "--verify-only"],
         capture_output=True,
@@ -297,12 +297,44 @@ def test_repo_local_bootstrap_and_five_starter_skills_verified(tmp_path: Path) -
     discovered = discover_skills(workspace_root=REPO_ROOT, home_dir=tmp_path / "isolated_home")
     assert set(discovered.keys()) == {
         "deep-research",
+        "deploy-to-vercel",
         "osiris-claims-grounding-audit",
         "osiris-dual-node-sync",
         "osiris-preflight-check",
         "osiris-sandbox-patch",
     }
     assert all(rec.valid and rec.scope == "project" for rec in discovered.values())
+
+
+def test_bootstrap_manifest_embeds_the_skills_on_disk_byte_for_byte() -> None:
+    """Running the bootstrap in write mode must not revert a skill. AGENTS.md is not checked here:
+    the embedded copy already differed from the repo file before skill routing was added."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("osiris_bootstrap_manifest", REPO_ROOT / "scripts" / "bootstrap_osiris_agents.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    skill_files = {rel for rel in module.MANIFEST if rel.startswith(".agents/skills/")}
+    on_disk = {str(p.relative_to(REPO_ROOT)) for p in (REPO_ROOT / ".agents" / "skills").rglob("*.md")}
+    assert skill_files == on_disk
+    drifted = [rel for rel in sorted(skill_files) if module.MANIFEST[rel] != (REPO_ROOT / rel).read_text(encoding="utf-8")]
+    assert drifted == [], f"bootstrap MANIFEST differs from disk: {drifted}"
+
+
+def test_every_installed_skill_has_a_route_and_a_routing_section() -> None:
+    from osiris_cli import skill_router
+
+    discovered = discover_skills(workspace_root=REPO_ROOT, home_dir=REPO_ROOT / "nonexistent_home")
+    assert set(discovered) <= set(skill_router.SKILL_ROUTES)
+    for name, rec in discovered.items():
+        body = rec.skill_file.read_text(encoding="utf-8")
+        assert "## Model Routing" in body and f"osiris skills route {name}" in body, name
+        # A model tag may appear only as the preflight check's tag-normalization example
+        # (`gemma-3-1b` vs `gemma3:1b`), never as the model a skill runs on.
+        assert "qwen2.5-coder:7b" not in body, f"{name} still hardcodes a model tag"
+        if name != "osiris-preflight-check":
+            assert "gemma3:1b" not in body, f"{name} still hardcodes a model tag"
 
 
 def test_module_passes_sys025_zero_stub_and_lf_gate() -> None:

@@ -2846,6 +2846,8 @@ def main(argv: Optional[List[str]] = None) -> None:
         "quantum",
         "experiment",
         "ide",
+        "skills",
+        "deploy",
     ):
         from osiris_cli import models_cli
         sys.exit(models_cli.main(list(argv)))

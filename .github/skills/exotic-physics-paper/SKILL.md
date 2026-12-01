@@ -158,3 +158,11 @@ Key comparison:
 7. User reviews → Oracle revises
 8. Oracle prepares Zenodo archive + generates CITATION.cff
 ```
+
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (writing). Frontier tier: a configured cloud model is tried first in the family order gemini, mistral, qwen, only when its key is set and neither `--local-only` nor `OSIRIS_NO_CLOUD` is in force. Installed local models follow as the offline fallback, in the order qwen, gemma, llama, mistral, deepseek, phi. Within a cloud family the operator's `OSIRIS_<PROVIDER>_MODEL` pin wins, then the vendor's tier naming, which is a naming convention and not a measured quality ranking.
+- Inspect the sealed decision before running: `osiris skills route exotic-physics-paper --json`.
+- Override for one run: `/skill exotic-physics-paper --provider <provider> --model <model> [task]`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
+- The SYS-024 claims firewall and the post-generation grounding audit run whichever model is selected.

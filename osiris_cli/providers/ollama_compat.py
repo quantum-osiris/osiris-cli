@@ -290,6 +290,8 @@ class OllamaCompatibilityProvider(BaseModelProvider):
         }
         if request.tools:
             payload["tools"] = request.tools
+        if request.response_schema:
+            payload["format"] = request.response_schema
         if request.think is not None:
             payload["think"] = request.think
         if request.num_ctx:
@@ -308,8 +310,16 @@ class OllamaCompatibilityProvider(BaseModelProvider):
                 total_duration_ms=(time.monotonic() - t0) * 1000.0,
             )
         message = data.get("message") or {}
+        content = message.get("content", "") or ""
+        structured = None
+        if request.response_schema and content:
+            try:
+                structured = json.loads(content)
+            except ValueError:
+                structured = None
+        tool_calls = message.get("tool_calls") or None
         return ProviderResponse(
-            content=message.get("content", "") or "",
+            content=content,
             model=data.get("model") or model,
             provider="ollama_compat",
             request_id=request.request_id,
@@ -317,8 +327,52 @@ class OllamaCompatibilityProvider(BaseModelProvider):
             eval_count=data.get("eval_count", 0),
             prompt_eval_count=data.get("prompt_eval_count", 0),
             total_duration_ms=(time.monotonic() - t0) * 1000.0,
-            tool_calls=message.get("tool_calls") or None,
+            structured_output=structured,
+            tool_calls=tool_calls,
         )
+
+    def stream_chat(self, request: ProviderRequest) -> Iterator[ProviderStreamChunk]:
+        """Incremental /api/chat streaming (NDJSON). Errors arrive as a final ERROR chunk; never raises."""
+        model = request.model or self.selected_model
+        messages = [{"role": "system", "content": request.system}] if request.system else []
+        for m in request.messages:
+            entry = {"role": m.role, "content": m.content}
+            entry.update({k: v for k, v in (m.metadata or {}).items() if k in ("tool_calls", "name")})
+            messages.append(entry)
+        if not request.messages:
+            messages.append({"role": "user", "content": request.prompt})
+        payload = {"model": model, "messages": messages, "stream": True,
+                   "options": {"num_predict": request.max_tokens, "temperature": request.temperature}}
+        if request.think is not None:
+            payload["think"] = request.think
+        if request.num_ctx:
+            payload["options"]["num_ctx"] = int(request.num_ctx)
+        req = urllib.request.Request(f"{self.host}/api/chat", data=json.dumps(payload).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        idx = 0
+        try:
+            with urllib.request.urlopen(req, timeout=request.timeout) as resp:
+                for raw in resp:
+                    if request.request_id in self.cancelled_requests:
+                        self.cancelled_requests.discard(request.request_id)
+                        yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.CANCELLED)
+                        return
+                    line = raw.decode("utf-8", "replace").strip()
+                    if not line:
+                        continue
+                    data = json.loads(line)
+                    text = (data.get("message") or {}).get("content") or ""
+                    if text:
+                        yield ProviderStreamChunk(text, False, idx, request.request_id)
+                        idx += 1
+                    if data.get("done"):
+                        yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.STOP)
+                        return
+        except Exception as exc:  # noqa: BLE001 - surfaced as an ERROR chunk
+            yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.ERROR,
+                                      {"error": _diagnose_ollama_exception("Ollama stream failed", self.host, model, exc)})
+            return
+        yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.LENGTH)
 
     def stream(self, request: ProviderRequest) -> Iterator[ProviderStreamChunk]:
         resp = self.generate(request)

@@ -1,17 +1,25 @@
-"""OpenAI-compatible chat provider (OpenAI, Mistral AI, and other authorized compatible endpoints).
+"""OpenAI-compatible chat provider (OpenAI, Mistral AI, Qwen via DashScope, and local servers).
 
 Credentials are read from the environment only and are never logged or returned. Model ids come
-from the provider's live ``/models`` listing; nothing is hard-coded or invented here.
+from the provider's live ``/models`` listing or an explicit operator pin; nothing is hard-coded or
+invented here.
+
+Keyless local servers (llama.cpp ``llama-server``, LM Studio, vLLM, a Gemma endpoint) are
+``LOCAL_ENDPOINTS``. Such an endpoint only counts as on-device (``placement == "local"``) when its
+host is loopback or a private/link-local address; any other host is treated as cloud, so a remote
+URL can never be passed off as local.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Mapping, Optional
 
 from .base import (
     BaseModelProvider,
@@ -26,29 +34,76 @@ from .base import (
 )
 
 # name -> (base_url, api-key env var). Only well-known public endpoints; others need an explicit base_url.
+# Every base_url can be overridden with OSIRIS_<NAME>_BASE_URL (e.g. a DashScope region other than
+# Singapore: https://dashscope.aliyuncs.com/compatible-mode/v1 for Beijing). ``json_mode`` is the
+# response_format a provider is asked for when a schema is requested; the schema itself is always
+# enforced locally by schema_guard.
 KNOWN_ENDPOINTS: Dict[str, Dict[str, str]] = {
     "openai": {"base_url": "https://api.openai.com/v1", "key_env": "OPENAI_API_KEY"},
     "mistral": {"base_url": "https://api.mistral.ai/v1", "key_env": "MISTRAL_API_KEY"},
+    "qwen": {"base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "key_env": "DASHSCOPE_API_KEY",
+             "json_mode": "json_object"},
 }
+
+# Keyless OpenAI-compatible servers the operator runs. base_url comes only from the environment.
+LOCAL_ENDPOINTS: Dict[str, Dict[str, str]] = {
+    "local": {"base_url_env": "OSIRIS_LOCAL_BASE_URL", "key_env": "OSIRIS_LOCAL_API_KEY", "suffix": ""},
+    "gemma": {"base_url_env": "OSIRIS_GEMMA_ENDPOINT", "key_env": "OSIRIS_GEMMA_API_KEY", "suffix": "/v1"},
+}
+
+
+def local_base_url(name: str, env: Optional[Mapping[str, str]] = None) -> str:
+    """The configured base URL of a LOCAL_ENDPOINTS server, or "" when none is set."""
+    spec = LOCAL_ENDPOINTS[name]
+    raw = ((env if env is not None else os.environ).get(spec["base_url_env"]) or "").strip().rstrip("/")
+    if not raw:
+        return ""
+    if not raw.startswith(("http://", "https://")):
+        raw = "http://" + raw
+    if spec["suffix"] and not raw.endswith(spec["suffix"]):
+        raw += spec["suffix"]
+    return raw
+
+
+def is_on_device_url(url: str) -> bool:
+    """True only for loopback, private or link-local hosts (and the name 'localhost')."""
+    host = (urllib.parse.urlsplit(url).hostname or "").strip("[]").lower()
+    if host == "localhost":
+        return True
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return addr.is_loopback or addr.is_private or addr.is_link_local
 
 
 class OpenAICompatProvider(BaseModelProvider):
     def __init__(self, name: str = "openai", base_url: Optional[str] = None, key_env: Optional[str] = None,
-                 model: Optional[str] = None, **_ignored: Any) -> None:
+                 model: Optional[str] = None, key_required: Optional[bool] = None, **_ignored: Any) -> None:
         known = KNOWN_ENDPOINTS.get(name, {})
+        local = LOCAL_ENDPOINTS.get(name)
         self.name = name
-        self.base_url = (base_url or os.environ.get(f"OSIRIS_{name.upper()}_BASE_URL") or known.get("base_url", "")).rstrip("/")
-        self.key_env = key_env or known.get("key_env", f"{name.upper()}_API_KEY")
+        default_url = local_base_url(name) if local else known.get("base_url", "")
+        self.base_url = (base_url or os.environ.get(f"OSIRIS_{name.upper()}_BASE_URL") or default_url).rstrip("/")
+        self.key_env = key_env or (local or known).get("key_env", f"{name.upper()}_API_KEY")
+        self.key_required = (local is None) if key_required is None else key_required
+        self.json_mode = known.get("json_mode", "json_schema")
         self.model = model or os.environ.get(f"OSIRIS_{name.upper()}_MODEL") or ""
         self._cancelled: set = set()
 
     @property
+    def placement(self) -> str:
+        return "local" if self.base_url and is_on_device_url(self.base_url) else "cloud"
+
+    @property
     def configured(self) -> bool:
-        return bool(self.base_url and os.environ.get(self.key_env, "").strip())
+        return bool(self.base_url and (os.environ.get(self.key_env, "").strip() or not self.key_required))
 
     def _request(self, path: str, body: Optional[dict] = None, timeout: float = 30.0):
-        headers = {"Authorization": f"Bearer {os.environ.get(self.key_env, '').strip()}",
-                   "Content-Type": "application/json", "User-Agent": "osiris-cli"}
+        headers = {"Content-Type": "application/json", "User-Agent": "osiris-cli"}
+        key = os.environ.get(self.key_env, "").strip()
+        if key:
+            headers["Authorization"] = f"Bearer {key}"
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.base_url + path, data=data, headers=headers,
                                      method="POST" if body is not None else "GET")
@@ -63,7 +118,7 @@ class OpenAICompatProvider(BaseModelProvider):
     def health(self) -> ProviderHealth:
         if not self.base_url:
             return ProviderHealth(HealthStatus.NOT_CONFIGURED, False, self.name, message="no base_url")
-        if not os.environ.get(self.key_env, "").strip():
+        if self.key_required and not os.environ.get(self.key_env, "").strip():
             return ProviderHealth(HealthStatus.NOT_CONFIGURED, False, self.name,
                                   message=f"{self.key_env} is not set")
         t0 = time.monotonic()
@@ -80,10 +135,11 @@ class OpenAICompatProvider(BaseModelProvider):
                               details={"model_count": len(models)}, latency_ms=(time.monotonic() - t0) * 1000)
 
     def capabilities(self) -> ProviderCapabilities:
+        placement = ExecutionPlacement.WORKSTATION if self.placement == "local" else ExecutionPlacement.CLOUD
         return ProviderCapabilities(
             provider_name=self.name, supports_streaming=True, supports_structured_output=True,
             supports_tool_calling=True, supports_token_count=False, supported_models=[],
-            max_context_length=0, default_placement=ExecutionPlacement.CLOUD,
+            max_context_length=0, default_placement=placement,
             metadata={"base_url": self.base_url, "context_length": "per-model; query list_models()"},
         )
 
@@ -92,8 +148,12 @@ class OpenAICompatProvider(BaseModelProvider):
         if not model:
             raise ValueError("model is required; choose one from `osiris models discover`")
         msgs = [{"role": "system", "content": request.system}] if request.system else []
-        msgs += [{"role": m.role, "content": m.content} for m in request.messages] or \
-                [{"role": "user", "content": request.prompt}]
+        for m in request.messages:
+            entry: Dict[str, Any] = {"role": m.role, "content": m.content}
+            entry.update({k: v for k, v in (m.metadata or {}).items() if k in ("tool_calls", "tool_call_id", "name")})
+            msgs.append(entry)
+        if not request.messages:
+            msgs.append({"role": "user", "content": request.prompt})
         body: Dict[str, Any] = {"model": model, "messages": msgs, "temperature": request.temperature,
                                 "max_tokens": request.max_tokens, "stream": stream}
         if request.stop_sequences:
@@ -101,8 +161,11 @@ class OpenAICompatProvider(BaseModelProvider):
         if request.tools:
             body["tools"] = request.tools
         if request.response_schema:
-            body["response_format"] = {"type": "json_schema", "json_schema": {
-                "name": "osiris_output", "schema": request.response_schema}}
+            if self.json_mode == "json_object":
+                body["response_format"] = {"type": "json_object"}
+            else:
+                body["response_format"] = {"type": "json_schema", "json_schema": {
+                    "name": "osiris_output", "schema": request.response_schema}}
         return body
 
     def generate(self, request: ProviderRequest) -> ProviderResponse:
