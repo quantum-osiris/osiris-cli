@@ -36,6 +36,24 @@ def test_inspect_project_reports_facts_and_never_reads_env_files(tmp_path):
     assert "SECRET" not in json.dumps(facts)
 
 
+def test_inspect_project_does_not_read_a_package_json_symlinked_out_of_the_project(tmp_path):
+    outside = tmp_path / "elsewhere" / "package.json"
+    outside.parent.mkdir()
+    outside.write_text(json.dumps({"dependencies": {"next": "15.0.0", "private-dep-outside": "1.0.0"},
+                                   "scripts": {"leak-me": "x"}}))
+    project = tmp_path / "site"
+    project.mkdir()
+    (project / "package.json").symlink_to(outside)
+    facts = vd.inspect_project(project)
+    assert facts["package_json"] is False and facts["framework"] is None and facts["scripts"] == []
+    # a package.json that resolves inside the project is still read
+    (project / "package.json").unlink()
+    (project / "pkg").mkdir()
+    (project / "pkg" / "package.json").write_text(json.dumps({"scripts": {"build": "x"}}))
+    (project / "package.json").symlink_to(project / "pkg" / "package.json")
+    assert vd.inspect_project(project)["scripts"] == ["build"]
+
+
 def test_valid_preview_plan_and_its_fixed_commands():
     assert vd.validate_plan(PREVIEW, allow_production=False, linked=True) == []
     assert vd.commands_for(PREVIEW) == [("vercel", "pull", "--yes", "--environment=preview"), ("vercel", "build"),

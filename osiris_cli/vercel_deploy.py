@@ -80,13 +80,23 @@ class DeployError(RuntimeError):
     pass
 
 
+def _inside(path: Path, root: Path) -> bool:
+    """SafePathGuard for a file about to be read: once symlinks are resolved it must still be inside root."""
+    try:
+        resolved, base = path.resolve(), root.resolve()
+    except (OSError, RuntimeError):  # symlink loop
+        return False
+    return base in resolved.parents
+
+
 def inspect_project(project_dir: Path) -> Dict[str, Any]:
-    """Facts for planning. Reads package.json only (dependency and script names); never reads,
-    lists or opens .env files or anything under .vercel besides checking project.json exists."""
+    """Facts for planning. Reads package.json only (dependency and script names), and only when it
+    resolves inside the project; never reads, lists or opens .env files or anything under .vercel
+    besides checking project.json exists."""
     facts: Dict[str, Any] = {"package_json": False, "framework": None, "scripts": [], "vercel_json": False,
                              "linked": (project_dir / ".vercel" / "project.json").is_file(), "lockfile": None}
     pkg = project_dir / "package.json"
-    if pkg.is_file() and pkg.stat().st_size <= MAX_PACKAGE_JSON_BYTES:
+    if _inside(pkg, project_dir) and pkg.is_file() and pkg.stat().st_size <= MAX_PACKAGE_JSON_BYTES:
         try:
             data = json.loads(pkg.read_text(encoding="utf-8"))
         except (OSError, ValueError):
