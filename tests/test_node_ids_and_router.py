@@ -91,7 +91,10 @@ def test_harness_task_routes_to_alpha_without_a_harness_rule():
     ("simulate a 5-qubit GHZ circuit", NODE_BETA, "workstation_compute"),
     ("fix the edge cases in parser.py", NODE_BETA, "workstation_task"),
     ("rename the variable in calc.py", NODE_BETA, "workstation_task"),
+    ("fold the list into a dict in parser.py", NODE_BETA, "workstation_task"),
     ("Ask the phone to summarise this paragraph", NODE_ALPHA, "edge_llm_inference"),
+    ("Ask the Galaxy Z Fold 8 to explain Bell states", NODE_ALPHA, "edge_llm_inference"),
+    ("Use the fold8 on-device model to summarise this note", NODE_ALPHA, "edge_llm_inference"),
     ("translate 'hello' with the edge model", NODE_ALPHA, "edge_llm_inference"),
 ])
 def test_routes(task, node, cap):
@@ -103,8 +106,10 @@ def test_routes(task, node, cap):
     ("", "N0-empty"),
     ("explain Bell states on the phone and on the workstation", "N1-both-nodes-named"),
     ("run pytest on the phone", "N2-compute-not-on-alpha"),
+    ("run pytest on the fold8", "N2-compute-not-on-alpha"),
     ("submit the qiskit job from the mobile device", "N2-compute-not-on-alpha"),
     ("open the settings on the phone", "N3-alpha-without-inference"),
+    ("open the settings on SM-F971U1", "N3-alpha-without-inference"),
 ])
 def test_refusals_are_explicit(task, rule):
     d = route_task(task)

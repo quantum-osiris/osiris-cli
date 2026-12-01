@@ -38,6 +38,13 @@ Design and verify surgical, production-ready Python changes inside `osiris-cli` 
 4. **Present Diffs Clearly for Human Sign-Off:**
    - When the operator requests review-only mode or `EXEC_GATE` is `STRICT`, output a minimal unified diff, summarize ledger/schema impact (ensuring backward compatibility with `verify_chain` and `verify_chain_tail`), and wait for explicit authorization before mutating files or committing.
 
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (code). Workstation tier, local only: the router picks the largest installed model that fits free RAM/VRAM, in the family order qwen, deepseek, llama, gemma, mistral. Source code leaves the device only if the operator names a cloud provider with `--provider`.
+- Inspect the sealed decision before running: `osiris skills route osiris-sandbox-patch --json`.
+- Override for one run: `/skill osiris-sandbox-patch --provider <provider> --model <model> [task]`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
+
 ## Gotchas
 
 - **Breaking `verify_chain_tail` backward compatibility:** When adding metadata fields (such as `routing`, `probe_receipts`, or `grounding_audit`) to `exchanges.jsonl`, ensure existing ledger entries verify against their original recorded payload format while new entries include the added fields deterministically.

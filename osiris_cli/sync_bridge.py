@@ -2,7 +2,7 @@
 OSIRIS Dual-Node Mobile Dev Synchronization Subsystem
 =====================================================
 Runbook and status inspector for synchronizing OSIRIS repositories between:
-  - Node Alpha: Mobile Edge (Samsung Galaxy S26 Ultra / Fold7 / Termux / PRoot debian, aarch64)
+  - Node Alpha: Mobile Edge (Samsung Galaxy Z Fold 8 SM-F971U1 / S26 Ultra / Termux / PRoot debian, aarch64)
   - Node Beta:  Workstation / WSL (x86_64 / arm64)
 
 Navigates Android UID Sandboxing, Scoped Storage noexec, and FUSE latency via:
@@ -77,7 +77,9 @@ class DualNodeSyncBridge:
     @classmethod
     def check_adb_status(cls) -> Dict[str, Any]:
         """Inspect local ADB availability and forwarded ports."""
-        adb_bin = shutil.which("adb") or ("/mnt/c/Users/there/AppData/Local/Android/Sdk/platform-tools/adb.exe" if os.path.exists("/mnt/c/Users/there/AppData/Local/Android/Sdk/platform-tools/adb.exe") else None)
+        from osiris_cli.key_sync import find_adb_binary
+
+        adb_bin = find_adb_binary()
         if not adb_bin:
             return {"installed": False, "devices": [], "forwards": []}
 
@@ -127,8 +129,8 @@ Transferring git commits preserves cryptographic digests without granting execut
      • Never add --delete; it can remove destination-only files.
 
 \033[1;37m[CHANNEL B: Bluetooth PAN (Direct Mobile Tethering)]\033[0m
-  1. Pair Galaxy S26 Ultra (Node Alpha) and Workstation via Bluetooth.
-  2. Enable "Bluetooth Tethering" on S26 Ultra (creates local network interface, e.g. bnep0).
+  1. Pair Galaxy Z Fold 8 (Node Alpha) and Workstation via Bluetooth.
+  2. Enable "Bluetooth Tethering" on Fold 8 (creates local network interface, e.g. bnep0).
   3. Workstation connects via Bluetooth Network Connection (obtains local subnet IP, e.g. 192.168.44.X).
   4. Create a fresh staging directory, then preview and review the transfer:
      • ssh -p 8022 <Phone_PAN_IP> 'mkdir -p ~/src/staging && mkdir ~/src/staging/osiris-cli'

@@ -37,9 +37,17 @@ Execute deterministic, read-only health checks across active state directories, 
 3. **Reconcile Installed Ollama Tags Against Configured Roles:**
    - Query the local Ollama `/api/tags` endpoint via `osiris_cli.providers.router.normalize_ollama_tag` before dispatching `/bench`, `[N]`, `[G]`, `/trial`, or `/suggest`.
    - Flag canonical tag mismatches (for example `gemma-3-1b` vs `gemma3:1b`) and block benchmarks targeting uninstalled 7B models on mobile edge nodes before a run entry is opened.
+   - Confirm each skill still resolves to an installed tag: `osiris skills route <skill> --local-only --json` must report status `SELECTED`.
 
 4. **Audit Git Cleanliness and Secret Isolation:**
    - Run `git status --short` and `git diff --check` and confirm zero credential files (`.env`, `apikey.json`, `*.pem`, `*.key`, `*token*`) are staged or modified.
+
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (validation). Edge tier, local only: the router picks the smallest installed model in the family order gemma, qwen, llama, phi, smollm. This skill's context is never sent to a cloud provider unless the operator names one with `--provider`.
+- Inspect the sealed decision before running: `osiris skills route osiris-preflight-check --json`.
+- Override for one run: `/skill osiris-preflight-check --provider <provider> --model <model> [task]`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
 
 ## Gotchas
 

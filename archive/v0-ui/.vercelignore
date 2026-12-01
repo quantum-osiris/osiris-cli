@@ -1,0 +1,8 @@
+.git
+.vercel
+node_modules
+dist
+dist-ssr
+.codex-logs
+/docs
+*.log

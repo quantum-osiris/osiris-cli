@@ -6,8 +6,11 @@ Contract: docs/api/osiris-ide-api-v1.json (every response is validated against i
 
 Exposure rules, all enforced here:
   * binds to 127.0.0.1 / ::1 only; any other address is refused at startup;
-  * every /api/ request must carry X-OSIRIS-Token, a per-process secret injected into the console page
-    and written to ~/.osiris/ide_session.token (0600); it never appears in logs or responses;
+  * every /api/ request must carry X-OSIRIS-Token, a per-process secret written only to
+    $OSIRIS_HOME/ide_session.token (default ~/.osiris/; mode 0600, and startup fails if the file would be
+    readable by anyone else). It never appears in logs or responses, including the console page:
+    static files are served without a token, and on Android every app shares the loopback interface,
+    so the console asks the operator to paste the token from that file;
   * the Host header must be the loopback address the server is bound to (DNS-rebinding defence);
     a present Origin header must match it;
   * POST bodies must be application/json and at most 256 KiB;
@@ -18,24 +21,26 @@ Exposure rules, all enforced here:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import re
 import hmac
 import ipaddress
 import json
 import os
 import secrets
+import stat
 import subprocess
 import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 from urllib.parse import urlparse
 
-API_VERSION = "1.7.0"
+API_VERSION = "1.8.0"
 MAX_BODY = 256 * 1024
 TOKEN_HEADER = "X-OSIRIS-Token"
-TOKEN_PLACEHOLDER = "__OSIRIS_SESSION_TOKEN__"
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 CONTRACT_PATH = os.path.join(REPO_ROOT, "docs", "api", "osiris-ide-api-v1.json")
@@ -727,6 +732,37 @@ class Backend:
     def tasks_events(self) -> Dict[str, Any]:
         return self._task_call(lambda: self.task_engine.events())
 
+    # ── API 1.8.0: multi-provider model discovery, policy routing, read-only Zenodo ──
+    def models(self) -> Dict[str, Any]:
+        from osiris_cli.providers import policy_router as pr
+        disc = pr.discover()
+        return {"providers": [{"provider": n, **i} for n, i in sorted(disc.providers.items())],
+                "models": [{"provider": m.provider, "model": m.model_id, "family": m.family,
+                            "placement": m.placement, "chat": m.chat} for m in disc.models]}
+
+    def route_explain(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        from osiris_cli.providers import policy_router as pr
+        try:
+            policy = pr.Policy(body.get("policy"))
+        except ValueError:
+            raise ApiError(400, "INVALID_INPUT", f"policy must be one of {[p.value for p in pr.Policy]}")
+        privacy = body.get("privacy", "normal")
+        if privacy not in ("normal", "restricted"):
+            raise ApiError(400, "INVALID_INPUT", "privacy must be 'normal' or 'restricted'")
+        return pr.route(policy, pr.discover(), task=str(body.get("task", "")), allow_cloud=bool(body.get("allow_cloud")),
+                        privacy=privacy, requested_model=body.get("model"))
+
+    def zenodo_search(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        from osiris_cli import zenodo_client
+        query = body.get("query")
+        if not isinstance(query, str) or not query.strip():
+            raise ApiError(400, "INVALID_INPUT", "query must be a non-empty string")
+        try:
+            hits = zenodo_client.search(query, int(body.get("size", 10)))
+        except OSError as e:
+            raise ApiError(502, "UPSTREAM_UNAVAILABLE", f"Zenodo unreachable: {type(e).__name__}")
+        return {"read_only": True, "hits": hits}
+
 
 ROUTES = {
     ("GET", "/api/v1/meta"): "meta",
@@ -772,6 +808,9 @@ ROUTES = {
     ("POST", "/api/v1/tasks/node/run"): "tasks_node_execute",
     ("POST", "/api/v1/tasks/node/cancel"): "tasks_node_cancel",
     ("GET", "/api/v1/tasks/events"): "tasks_events",
+    ("GET", "/api/v1/models"): "models",
+    ("POST", "/api/v1/route/explain"): "route_explain",
+    ("POST", "/api/v1/zenodo/search"): "zenodo_search",
 }
 
 
@@ -912,9 +951,9 @@ def make_handler(backend: Backend, token: str, console_dir: Optional[str], allow
             ext = os.path.splitext(full)[1]
             if ext not in STATIC_TYPES:
                 raise ApiError(404, "NOT_FOUND", "unsupported file type")
+            # Static files are served without a token (the console loads before the operator pastes one),
+            # so nothing secret is ever added to them.
             data = open(full, "rb").read()
-            if rel == "index.html":
-                data = data.replace(TOKEN_PLACEHOLDER.encode(), token.encode())
             self._send(200, data, STATIC_TYPES[ext])
 
         def do_GET(self):
@@ -931,6 +970,42 @@ def make_handler(backend: Backend, token: str, console_dir: Optional[str], allow
     return Handler
 
 
+def default_token_file() -> str:
+    """``$OSIRIS_HOME/ide_session.token``; ``$OSIRIS_HOME`` falls back to ``~/.osiris`` (AGENTS.md section 3)."""
+    home = (os.environ.get("OSIRIS_HOME") or "").strip()
+    root = Path(home).expanduser() if home else Path.home() / ".osiris"
+    return str(root.resolve() / "ide_session.token")
+
+
+def _write_private_token(path: str, token: str) -> None:
+    """Write the session token so only this user can read it, or raise PermissionError.
+
+    This file is the only place the console's operator can get the token from, so it must stay private.
+    Some filesystems accept the 0600 request and ignore it (Android shared storage, a Windows drive under
+    WSL). The new file is therefore checked before the token is written into it. Native Windows has no
+    mode bits to check, and it is not one of the AGENTS.md section 3 substrates.
+    """
+    os.makedirs(os.path.dirname(os.path.abspath(path)), mode=0o700, exist_ok=True)
+    tmp = f"{path}.{secrets.token_hex(8)}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # O_EXCL: never reuse or follow a planted file
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            st = os.fstat(fh.fileno())
+            if os.name == "posix" and (st.st_mode & 0o077 or st.st_uid != os.getuid()):
+                raise PermissionError(
+                    f"refusing to start: the session token file {path} would be readable by other users or apps "
+                    f"(the filesystem reports mode {stat.S_IMODE(st.st_mode):04o}); "
+                    f"point OSIRIS_HOME or --token-file at a private directory")
+            fh.write(token)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
 def serve(backend: Backend, *, host: str = "127.0.0.1", port: int = 8765, console_dir: Optional[str] = None,
           token: Optional[str] = None, token_file: Optional[str] = None) -> Tuple[ThreadingHTTPServer, str]:
     """Create (not start) the server. Refuses any non-loopback bind address."""
@@ -942,15 +1017,7 @@ def serve(backend: Backend, *, host: str = "127.0.0.1", port: int = 8765, consol
         raise ValueError(f"refusing to bind {host}: the OSIRIS IDE API is loopback-only")
     token = token or secrets.token_urlsafe(32)
     if token_file:
-        tdir = os.path.dirname(os.path.abspath(token_file))
-        os.makedirs(tdir, mode=0o700, exist_ok=True)
-        tmp_tok = f"{token_file}.{os.getpid()}.tmp"
-        fd = os.open(tmp_tok, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(token)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp_tok, token_file)
+        _write_private_token(token_file, token)
     httpd = ThreadingHTTPServer((host, port), None)
     bound_port = httpd.server_address[1]
     hostpart = f"[{host}]" if ":" in host else host
@@ -989,13 +1056,21 @@ def main(argv=None) -> int:
     ap.add_argument("--agent-receipts", help="receipt chain for AURA/AIDEN/IRIS tasks (default: beside --slice-receipts)")
     ap.add_argument("--code-runs-dir", help="governed /code run records (default ~/.osiris/code/runs)")
     ap.add_argument("--code-receipts", help="receipt chain for /code runs (default ~/.osiris/code/receipts.jsonl)")
-    ap.add_argument("--token-file", default=os.path.join(os.path.expanduser("~"), ".osiris", "ide_session.token"))
+    ap.add_argument("--token-file", default=default_token_file(),
+                    help="where the session token is written, readable by this user only "
+                         "(default $OSIRIS_HOME/ide_session.token, $OSIRIS_HOME defaulting to ~/.osiris)")
     a = ap.parse_args(argv)
+    if not a.token_file:
+        ap.error("--token-file must name a file: it is the only place the console's session token can come from")
     backend = default_backend(a.examples_dir, tuple(a.workspace), a.slice_receipts, a.github_receipts,
                               a.agent_receipts, a.code_runs_dir, a.code_receipts)
-    httpd, _ = serve(backend, host=a.host, port=a.port, console_dir=a.console_dir, token_file=a.token_file)
+    try:
+        httpd, _ = serve(backend, host=a.host, port=a.port, console_dir=a.console_dir, token_file=a.token_file)
+    except PermissionError as e:
+        print(f"[ide-api] {e}", file=sys.stderr, flush=True)
+        return 2
     print(f"OSIRIS IDE API v{API_VERSION} on http://{a.host}:{httpd.server_address[1]}/  "
-          f"(session token in {a.token_file})", flush=True)
+          f"(paste the session token from {a.token_file} into the console)", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

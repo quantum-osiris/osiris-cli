@@ -1180,7 +1180,8 @@ def _refuse_untrusted_home_module(module_name: str) -> Dict[str, Any]:
 def execute_tetra1d(state: Optional[OsirisReplState] = None, verbose: bool = True) -> Dict[str, Any]:
     """Execute TETRA-1D SWAP_01 analytical phase-lock & Strang compilation benchmark."""
     try:
-        from osiris_tetra1d_benchmark import run_tetra1d_benchmark
+        from osiris_cli.paths import import_trusted_attr
+        run_tetra1d_benchmark = import_trusted_attr("osiris_tetra1d_benchmark", "run_tetra1d_benchmark")
     except ImportError:
         return _refuse_untrusted_home_module("osiris_tetra1d_benchmark")
 
@@ -1199,7 +1200,8 @@ def execute_tetra1d(state: Optional[OsirisReplState] = None, verbose: bool = Tru
 def execute_closure_verify(state: Optional[OsirisReplState] = None, target_dir: str = ".") -> Dict[str, Any]:
     """Verify claim pack closure.json and artifact hashes against disk artifacts."""
     try:
-        from osiris_claim_closure import ClaimPackClosureVerifier
+        from osiris_cli.paths import import_trusted_attr
+        ClaimPackClosureVerifier = import_trusted_attr("osiris_claim_closure", "ClaimPackClosureVerifier")
     except ImportError:
         return _refuse_untrusted_home_module("osiris_claim_closure")
 
@@ -1214,15 +1216,15 @@ def execute_closure_verify(state: Optional[OsirisReplState] = None, target_dir: 
     if not (p / "closure.json").exists():
         if "tetra1d_swap01_phase_lock" in str(p):
             try:
-                from osiris_tetra1d_benchmark import run_tetra1d_benchmark
-                run_tetra1d_benchmark(verbose=False)
-            except Exception:
+                from osiris_cli.paths import import_trusted_attr
+                import_trusted_attr("osiris_tetra1d_benchmark", "run_tetra1d_benchmark")(verbose=False)
+            except ImportError:
                 pass
         elif "crsm_11d_wdw_xy4_closure" in str(p):
             try:
-                from osiris_autonomous_mutation import run_autonomous_mutation_loop
-                run_autonomous_mutation_loop(verbose=False)
-            except Exception:
+                from osiris_cli.paths import import_trusted_attr
+                import_trusted_attr("osiris_autonomous_mutation", "run_autonomous_mutation_loop")(verbose=False)
+            except ImportError:
                 pass
 
     if not p.exists():
@@ -1254,7 +1256,9 @@ def execute_closure_verify(state: Optional[OsirisReplState] = None, target_dir: 
 def execute_mutate(state: Optional[OsirisReplState] = None, verbose: bool = True) -> Dict[str, Any]:
     """Execute autonomous W2 mutation, Wheeler-DeWitt/XY4 injection, and claim pack closure."""
     try:
-        from osiris_autonomous_mutation import run_autonomous_mutation_loop
+        from osiris_cli.paths import import_trusted_attr
+        run_autonomous_mutation_loop = import_trusted_attr(
+            "osiris_autonomous_mutation", "run_autonomous_mutation_loop")
     except ImportError:
         return _refuse_untrusted_home_module("osiris_autonomous_mutation")
 
@@ -2805,6 +2809,12 @@ def main(argv: Optional[List[str]] = None) -> None:
     """Main entry point for 'osiris' universal command line."""
     if argv is None:
         argv = sys.argv[1:]
+    if argv and (
+        (argv[0] == "run" and "--capsule" in argv)
+        or argv[0] in ("verify-receipt", "verify-capsule")
+    ):
+        from osiris_cli.execution_capsule import dispatch_capsule_cli
+        sys.exit(dispatch_capsule_cli(list(argv)))
     if argv and argv[0] == "sync" and len(argv) > 1 and argv[1] in ("pull", "push", "-h", "--help"):
         from osiris_cli import cli as osiris_exec_cli
         sys.exit(osiris_exec_cli.main(argv))
@@ -2822,6 +2832,25 @@ def main(argv: Optional[List[str]] = None) -> None:
         from osiris_cli import train as osiris_train
         osiris_train.main(argv[1:])
         return
+    if argv and argv[0] in (
+        "doctor",
+        "env",
+        "models",
+        "providers",
+        "route",
+        "zenodo",
+        "agents",
+        "council",
+        "substrate",
+        "research",
+        "quantum",
+        "experiment",
+        "ide",
+        "skills",
+        "deploy",
+    ):
+        from osiris_cli import models_cli
+        sys.exit(models_cli.main(list(argv)))
     if argv and argv[0] in ("retrieval", "/retrieval"):
         from osiris_cli import retrieval
         sys.exit(retrieval.main(argv[1:]))

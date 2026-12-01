@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# OSIRIS Samsung Galaxy S26 Ultra (Snapdragon 8 Elite / Oryon) Workspace Sync
+# OSIRIS Samsung Galaxy Z Fold 8 / S26 Ultra (Snapdragon 8 Elite Gen 5) Sync
 # =============================================================================
 # Navigates Android UID sandboxing and Scoped Storage noexec cleanly:
 #   - Uses `adb forward tcp:8022 tcp:8022` + Termux OpenSSH (`sshd -p 8022`)
@@ -15,13 +15,21 @@ SSH_PORT="${OSIRIS_TERMUX_SSH_PORT:-8022}"
 LOCAL_REPO="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 REMOTE_DIR="${2:-~/src/osiris-cli}"
 
-ADB_BIN="$(command -v adb || true)"
-if [[ -z "$ADB_BIN" && -x "/mnt/c/Users/there/AppData/Local/Android/Sdk/platform-tools/adb.exe" ]]; then
-    ADB_BIN="/mnt/c/Users/there/AppData/Local/Android/Sdk/platform-tools/adb.exe"
+ADB_BIN="$(command -v adb || command -v adb.exe || true)"
+if [[ -z "$ADB_BIN" ]]; then
+    for cand in \
+        /mnt/c/Users/*/AppData/Local/Microsoft/WinGet/Packages/Google.PlatformTools_*/platform-tools/adb.exe \
+        /mnt/c/Users/*/AppData/Local/Microsoft/WinGet/Links/adb.exe \
+        /mnt/c/Users/*/AppData/Local/Android/Sdk/platform-tools/adb.exe; do
+        if [[ -x "$cand" ]]; then
+            ADB_BIN="$cand"
+            break
+        fi
+    done
 fi
 
 echo "================================================================="
-echo " OSIRIS S26 ULTRA WORKSPACE SYNCHRONIZATION (GOVERNED SSH/ADB)"
+echo " OSIRIS NODE ALPHA (FOLD 8 / S26 ULTRA) WORKSPACE SYNC (SSH/ADB)"
 echo " Source: ${LOCAL_REPO}"
 echo " Target: localhost:${SSH_PORT} -> ${REMOTE_DIR} (Termux private fs)"
 echo "================================================================="
@@ -40,12 +48,12 @@ fi
 echo "[2/3] Verifying Termux OpenSSH listener on 127.0.0.1:${SSH_PORT}..."
 ssh -p "${SSH_PORT}" -o BatchMode=yes -o ConnectTimeout=5 localhost "mkdir -p ${REMOTE_DIR}" || {
     echo "[!] Cannot reach Termux sshd on port ${SSH_PORT}."
-    echo "    In Termux on your S26 Ultra, run: pkg install -y openssh rsync python && sshd -p ${SSH_PORT}"
+    echo "    In Termux on your Fold 8, run: pkg install -y openssh rsync python && sshd -p ${SSH_PORT}"
     exit 1
 }
 
-echo "[3/3] Synchronizing repository via rsync (excluding .git worktree pointers, venvs, secrets)..."
-rsync -avz --delete \
+echo "[3/3] Synchronizing repository via rsync (non-destructive; excluding .git, venvs, secrets)..."
+rsync -avz --checksum \
     --exclude '.git' \
     --exclude '__pycache__' \
     --exclude '.pytest_cache' \
@@ -57,5 +65,5 @@ rsync -avz --delete \
     -e "ssh -p ${SSH_PORT}" \
     "${LOCAL_REPO}/" "localhost:${REMOTE_DIR}/"
 
-echo "[+] Synchronization complete. Run inside Termux on S26 Ultra:"
+echo "[+] Synchronization complete. Run inside Termux on Fold 8:"
 echo "    cd ${REMOTE_DIR} && bash scripts/s26_ultra/run_cartographer_locked.sh"

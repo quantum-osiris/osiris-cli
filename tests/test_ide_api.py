@@ -145,7 +145,10 @@ def test_console_endpoints_are_in_the_contract():
     assert used and used <= set(CONTRACT["routes"]), used - set(CONTRACT["routes"])
     assert re.search(r"const API_MAJOR = (\d+);", js).group(1) == ide_api.API_VERSION.split(".")[0]
     html = open(os.path.join(console, "index.html")).read()
-    assert ide_api.TOKEN_PLACEHOLDER in html and "<script>" not in html and " style=" not in html
+    assert "<script>" not in html and " style=" not in html
+    # The console asks the operator for the session token; it must not expect the server to put it in the page.
+    assert "__OSIRIS_SESSION_TOKEN__" not in html and 'name="osiris-api-token"' not in html
+    assert 'id="token-form"' in html and "osiris-api-token" not in js
 
 
 @pytest.mark.parametrize("route,body", [
@@ -244,7 +247,8 @@ def test_unknown_route_and_method(server):
 
 def test_static_serving_is_confined(server):
     status, page, r = call(server, "GET", "/", token=False)
-    assert status == 200 and server["token"].encode() in page and b"__OSIRIS" not in page
+    # Served verbatim: the fixture's legacy placeholder is not filled in, and the token is nowhere in the page.
+    assert status == 200 and server["token"].encode() not in page and b"__OSIRIS_SESSION_TOKEN__" in page
     assert "frame-ancestors 'none'" in r.getheader("Content-Security-Policy")
     assert call(server, "GET", "/secret.txt", token=False)[0] == 404
     assert call(server, "GET", "/../../etc/passwd", token=False)[0] == 404
@@ -318,3 +322,23 @@ def test_qiskit_operations_share_one_worker_thread():
     assert len(set(seen)) == 1
     assert {"compile", "run_slice", "files_run", "notebook_run"} <= ide_api.QISKIT_OPERATIONS
     assert set(ide_api.QISKIT_OPERATIONS) <= set(ide_api.ROUTES.values())
+
+
+def test_models_route_and_zenodo_contracts_over_http(server, monkeypatch):
+    from osiris_cli import zenodo_client
+    from osiris_cli.providers import policy_router as pr
+    fake = pr.Discovery([pr.ModelRecord("ollama", "gemma3:4b", "gemma", "local", 1 << 30)],
+                        {"ollama": {"status": "healthy"}})
+    monkeypatch.setattr(pr, "discover", lambda *a, **k: fake)
+    monkeypatch.setattr(zenodo_client, "search", lambda q, size=10, kind=None: [{"id": 1, "title": q}])
+    for route, body in [("GET /api/v1/models", None),
+                        ("POST /api/v1/route/explain", {"policy": "LOCAL_ONLY"}),
+                        ("POST /api/v1/zenodo/search", {"query": "dnalang"})]:
+        method, path = route.split(" ")
+        status, payload, _ = call(server, method, path, body)
+        assert status == 200, payload
+        check(route, payload)
+    status, payload, _ = call(server, "POST", "/api/v1/route/explain", {"policy": "NOPE"})
+    assert status == 400 and payload["error"]["kind"] == "INVALID_INPUT"
+    status, payload, _ = call(server, "POST", "/api/v1/zenodo/search", {"query": ""})
+    assert status == 400

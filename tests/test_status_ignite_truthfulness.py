@@ -144,13 +144,17 @@ def test_status_recomputes_both_chains_and_names_the_exchange_log(tmp_path):
 
 
 def test_execute_ignite_truthfulness_and_banner_harmony():
-    """Verify that execute_ignite banner does not emit contradictory 11D CRSM claims."""
+    """Verify that execute_ignite banner does not emit contradictory 11D CRSM claims and truthfully reports mentor state."""
     state = OsirisReplState()
     buf = io.StringIO()
-    
-    with patch("sys.stdout", buf):
+    online_living = SimpleNamespace(
+        mentor=SimpleNamespace(model=lambda: "qwen2.5-coder:7b"),
+        gate=lambda: {"open": False, "n": 0, "core_bpb": None, "unigram_bpb": None, "stale": 0},
+    )
+
+    with patch("osiris_cli.osiris_repl.get_living", return_value=online_living), patch("sys.stdout", buf):
         res = execute_ignite(state)
-        
+
     output = buf.getvalue()
 
     # Contradictory pseudo-scientific claims must NOT appear
@@ -168,6 +172,18 @@ def test_execute_ignite_truthfulness_and_banner_harmony():
     assert "DELIBERATIVE MESH READY" in output
     assert res["status"] == "SUCCESS"
     assert "event_hash" in res
+
+    # When mentor is unreachable/offline, execute_ignite must truthfully report STANDBY (mentor offline)
+    offline_buf = io.StringIO()
+    offline_living = SimpleNamespace(
+        mentor=SimpleNamespace(model=lambda: None),
+        gate=lambda: {"open": False, "n": 0, "core_bpb": None, "unigram_bpb": None, "stale": 0},
+    )
+    with patch("osiris_cli.osiris_repl.get_living", return_value=offline_living), patch("sys.stdout", offline_buf):
+        execute_ignite(OsirisReplState())
+    offline_output = offline_buf.getvalue()
+    assert "STANDBY (mentor offline)" in offline_output
+    assert "DELIBERATIVE MESH READY" not in offline_output
 
 
 def test_execute_ignite_dry_run():

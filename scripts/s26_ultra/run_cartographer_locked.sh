@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # =============================================================================
-# OSIRIS Prime-Core-Locked Cartographer Wrapper (Galaxy S26 Ultra / ARM64)
+# OSIRIS Prime-Core-Locked Cartographer Wrapper (Galaxy Z Fold 8 / S26 Ultra)
 # =============================================================================
 # Dynamically detects the Prime CPU cluster via Linux cpufreq sysfs
-# (cores 6,7 on Snapdragon 8 Elite 2+6 Oryon topology) instead of hardcoding
-# a 4+4 mask, and runs the governed SHA-256 hash-chained AST cartographer.
+# (cores 6,7 @ 4.74 GHz on Snapdragon 8 Elite Gen 5 SM8850 2+6 Oryon topology)
+# instead of hardcoding a 4+4 mask, and runs the governed SHA-256 hash-chained
+# AST cartographer.
 # =============================================================================
 set -euo pipefail
 

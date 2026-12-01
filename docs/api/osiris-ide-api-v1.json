@@ -1,6 +1,6 @@
 {
   "contract": "osiris-ide-api",
-  "api_version": "1.7.0",
+  "api_version": "1.8.0",
   "compatibility": "Clients must check api_version from GET /api/v1/meta and refuse a different MAJOR version. MINOR versions only add optional fields.",
   "transport": {
     "bind": "127.0.0.1 or ::1 only",
@@ -22,7 +22,7 @@
   "routes": {
     "GET /api/v1/meta": {
       "response": {"type": "object", "required": ["api_version", "service", "github_writes_via_api", "evidence_labels"],
-        "properties": {"api_version": {"const": "1.7.0"}, "service": {"const": "osiris-ide-api"},
+        "properties": {"api_version": {"const": "1.8.0"}, "service": {"const": "osiris-ide-api"},
           "contract_sha256": {"type": ["string", "null"]}, "github_writes_via_api": {"const": false},
           "evidence_labels": {"type": "array", "items": {"type": "string"}}}}
     },
@@ -130,6 +130,9 @@
     "POST /api/v1/tasks/node/approve": {"request": {"type": "object", "required": ["graph_id", "node_id", "action_digest", "session_id"], "properties": {"graph_id": {"type": "string"}, "node_id": {"type": "string"}, "action_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "actor_origin": {"type": "string"}, "session_id": {"type": "string"}, "client_request_id": {"type": ["string", "null"]}}}, "response": {"type": "object", "required": ["graph", "node", "chain_valid", "idempotent_replay"], "properties": {"graph": {"type": "object"}, "node": {"type": "object", "required": ["node_id", "state", "action_digest"]}, "chain_valid": {"type": "boolean"}, "idempotent_replay": {"type": "boolean"}}}},
     "POST /api/v1/tasks/node/run": {"request": {"type": "object", "required": ["graph_id", "node_id"], "properties": {"graph_id": {"type": "string"}, "node_id": {"type": "string"}, "client_request_id": {"type": ["string", "null"]}}}, "response": {"type": "object", "required": ["graph", "node", "chain_valid", "idempotent_replay"], "properties": {"graph": {"type": "object"}, "node": {"type": "object", "required": ["node_id", "state"]}, "chain_valid": {"type": "boolean"}, "idempotent_replay": {"type": "boolean"}}}},
     "POST /api/v1/tasks/node/cancel": {"request": {"type": "object", "required": ["graph_id"], "properties": {"graph_id": {"type": "string"}, "node_id": {"type": ["string", "null"]}, "session_id": {"type": ["string", "null"]}, "reason": {"type": "string"}, "client_request_id": {"type": ["string", "null"]}}}, "response": {"type": "object", "required": ["graph", "chain_valid", "idempotent_replay"], "properties": {"graph": {"type": "object"}, "chain_valid": {"type": "boolean"}, "idempotent_replay": {"type": "boolean"}}}},
-    "GET /api/v1/tasks/events": {"response": {"type": "object", "required": ["chain_valid", "count", "tip_hash", "rows"], "properties": {"chain_valid": {"type": "boolean"}, "chain_error": {"type": ["string", "null"]}, "count": {"type": "integer"}, "tip_hash": {"type": "string"}, "rows": {"type": "array"}}}}
+    "GET /api/v1/tasks/events": {"response": {"type": "object", "required": ["chain_valid", "count", "tip_hash", "rows"], "properties": {"chain_valid": {"type": "boolean"}, "chain_error": {"type": ["string", "null"]}, "count": {"type": "integer"}, "tip_hash": {"type": "string"}, "rows": {"type": "array"}}}},
+    "GET /api/v1/models": {"response": {"type": "object", "required": ["providers", "models"], "properties": {"providers": {"type": "array", "items": {"type": "object", "required": ["provider", "status"]}}, "models": {"type": "array", "items": {"type": "object", "required": ["provider", "model", "family", "placement"]}}}}},
+    "POST /api/v1/route/explain": {"request": {"type": "object", "required": ["policy"], "properties": {"policy": {"type": "string"}, "task": {"type": "string"}, "allow_cloud": {"type": "boolean"}, "privacy": {"enum": ["normal", "restricted"]}, "model": {"type": "string"}}}, "response": {"type": "object", "required": ["policy", "policy_version", "status", "selected", "left_device", "decision_sha256"], "properties": {"status": {"enum": ["SELECTED", "UNAVAILABLE"]}, "selected": {"type": "array"}, "left_device": {"type": "boolean"}, "decision_sha256": {"type": "string"}}}},
+    "POST /api/v1/zenodo/search": {"request": {"type": "object", "required": ["query"], "properties": {"query": {"type": "string"}, "size": {"type": "integer"}}}, "response": {"type": "object", "required": ["read_only", "hits"], "properties": {"read_only": {"const": true}, "hits": {"type": "array"}}}}
   }
 }

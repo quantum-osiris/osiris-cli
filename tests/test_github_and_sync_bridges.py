@@ -130,6 +130,7 @@ class TestDualNodeSyncBridge(unittest.TestCase):
         self.assertIn("new, empty staging directory", runbook)
         self.assertIn("8022", runbook)
         self.assertIn("Scoped Storage", runbook)
+        self.assertIn("Galaxy Z Fold 8", runbook)
 
     def test_status_card_formatting(self):
         """Verify status card formatting."""

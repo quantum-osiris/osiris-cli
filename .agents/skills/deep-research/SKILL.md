@@ -78,6 +78,14 @@ Spawn a single foreground report writer pointing at `{path_to_skill}/references/
 
 Deliver `{workspace_root}/reports/{research title}.md`, verify `manifest.json` was written, then provide a tight **3 to 5 sentence summary** stating the core verdict, key confidence bounds, and the exact path or delivery location of the full report.
 
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (research). Frontier tier: a configured cloud model is tried first in the family order gemini, mistral, qwen, only when its key is set and neither `--local-only` nor `OSIRIS_NO_CLOUD` is in force. Installed local models follow as the offline fallback, in the order qwen, gemma, llama, mistral, deepseek, phi. Within a cloud family the operator's `OSIRIS_<PROVIDER>_MODEL` pin wins, then the vendor's tier naming, which is a naming convention and not a measured quality ranking.
+- Inspect the sealed decision before running: `osiris skills route deep-research --json`.
+- Override for one run: `/skill deep-research --provider <provider> --model <model> [task]`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
+- This applies to model calls OSIRIS makes itself (`/skill deep-research`). When a host CLI (Claude Code, Antigravity, Copilot) runs this skill with its own subagents, that host's model is used and this route does not apply.
+
 ## Gotchas
 
 - **Unquoted spaces in paths:** Always double-quote `"{workspace_root}/research_notes/{research title}"` and `"{workspace_root}/reports/{research title}.md"` in shell commands and prompts.
