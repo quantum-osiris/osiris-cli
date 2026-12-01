@@ -24,7 +24,6 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 from .openai_compat import KNOWN_ENDPOINTS, OpenAICompatProvider
 
 POLICY_VERSION = "osiris.model-routing.v1"
-GEMINI_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 FAMILY_PREFIXES = ("gemma", "qwen", "deepseek", "mistral", "mixtral", "codestral", "ministral", "magistral",
                    "devstral", "llama", "phi", "gemini", "gpt", "o1", "o3", "o4", "smollm")
 
@@ -145,15 +144,11 @@ def discover(env: Optional[Mapping[str, str]] = None, timeout: float = 5.0) -> D
         out.providers["gemini"] = {"status": "not_configured", "key_env": "GEMINI_API_KEY"}
     else:
         try:
-            data = _get_json(GEMINI_MODELS_URL, {"x-goog-api-key": gem_key}, timeout)
-            n = 0
-            for m in data.get("models", []):
-                if "generateContent" not in (m.get("supportedGenerationMethods") or []):
-                    continue
-                mid = m["name"].split("/", 1)[-1]
+            from osiris_cli import gemini_gateway
+            mids = gemini_gateway.list_models(gem_key, timeout=timeout)
+            for mid in mids:
                 out.models.append(ModelRecord("gemini", mid, classify_family(mid), "cloud"))
-                n += 1
-            out.providers["gemini"] = {"status": "healthy", "models": n}
+            out.providers["gemini"] = {"status": "healthy", "models": len(mids)}
         except urllib.error.HTTPError as exc:
             out.providers["gemini"] = {"status": "auth_failure" if exc.code in (400, 401, 403) else "degraded",
                                        "reason": f"HTTP {exc.code}"}

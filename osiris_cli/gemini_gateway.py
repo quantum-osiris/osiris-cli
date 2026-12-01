@@ -372,3 +372,17 @@ def status_line():
     except Exception:  # noqa: BLE001
         pass
     return line
+
+
+def list_models(api_key: str, timeout: float = 5.0):
+    """List generateContent-capable models via the Gemini Developer API (gateway-enforced)."""
+    url = "https://generativelanguage.googleapis.com/v1beta/models"
+    req = urllib.request.Request(url, headers={"x-goog-api-key": api_key})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8", "replace"))
+    return [
+        m["name"].split("/", 1)[-1]
+        for m in data.get("models", [])
+        if "generateContent" in (m.get("supportedGenerationMethods") or []) and m.get("name")
+    ]
+
