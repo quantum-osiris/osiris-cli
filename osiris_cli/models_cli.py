@@ -468,6 +468,12 @@ def list_quantum_backends() -> List[Dict[str, Any]]:
         {"backend": "ibm_fez", "provider": "ibm_quantum", "tier": "TIER_3_HARDWARE_QPU", "max_qubits": 156, "available": has_qiskit, "cost_unit": "QPU_SECONDS_GATED"},
         {"backend": "ibm_marrakesh", "provider": "ibm_quantum", "tier": "TIER_3_HARDWARE_QPU", "max_qubits": 156, "available": has_qiskit, "cost_unit": "QPU_SECONDS_GATED"},
         {"backend": "bluequbit_mps", "provider": "bluequbit", "tier": "CLOUD_SIMULATOR_GATED", "max_qubits": 36, "available": has_bluequbit, "cost_unit": "TOKEN_GATED"},
+        {"backend": "bluequbit:cpu", "provider": "bluequbit", "tier": "TIER_1_SIMULATOR", "max_qubits": 34, "available": has_bluequbit, "cost_unit": "ESTIMATE_GATED"},
+        {"backend": "bluequbit:gpu", "provider": "bluequbit", "tier": "TIER_2_GPU_SIMULATOR", "max_qubits": 36, "available": has_bluequbit, "cost_unit": "GPU_HOURS_ESTIMATE_GATED"},
+        {"backend": "bluequbit:mps.cpu", "provider": "bluequbit", "tier": "TIER_2_MPS_SIMULATOR", "max_qubits": 50, "available": has_bluequbit, "cost_unit": "TOKEN_GATED"},
+        {"backend": "bluequbit:mps.gpu", "provider": "bluequbit", "tier": "TIER_2_MPS_GPU_SIMULATOR", "max_qubits": 50, "available": has_bluequbit, "cost_unit": "GPU_HOURS_GATED"},
+        {"backend": "bluequbit:pauli-path", "provider": "bluequbit", "tier": "TIER_2_PAULI_PATH", "max_qubits": 60, "available": has_bluequbit, "cost_unit": "GPU_HOURS_GATED"},
+        {"backend": "bluequbit:quantum", "provider": "bluequbit", "tier": "TIER_3_HARDWARE_QPU", "max_qubits": 27, "available": has_bluequbit, "cost_unit": "QPU_SECONDS_TIER3_APPROVAL_REQUIRED"},
     ]
 
 
@@ -644,6 +650,13 @@ def _parser() -> argparse.ArgumentParser:
     qval = qt.add_parser("validate", help="validate circuit syntax, qubit count, and SHA-256 digest")
     qval.add_argument("target", nargs="?", default="shor_n15_a7")
     common(qval)
+    qbqr = qt.add_parser("bluequbit-route", help="select optimal heterogeneous BlueQubit backend (H3)")
+    qbqr.add_argument("--qubits", type=int, required=True)
+    qbqr.add_argument("--two-qubit-gates", type=int, default=50)
+    qbqr.add_argument("--observable-only", action="store_true")
+    qbqr.add_argument("--bounded-entanglement", action="store_true")
+    qbqr.add_argument("--hardware", action="store_true")
+    common(qbqr)
 
     # 10. experiment
     ex = sub.add_parser("experiment", help="10-stage automated scientific experiment planning and verification").add_subparsers(dest="action", required=True)
@@ -800,6 +813,25 @@ def main(argv: Optional[List[str]] = None) -> int:
                 return EXIT_UNAVAILABLE
             sim = _shor_preset_data("shor_n21_a2" if args.target == "shor_n21_a2" else "shor_n15_a7", shots=args.shots)
             _emit(sim, True)
+            return EXIT_OK
+        if args.action == "bluequbit-route":
+            from osiris_cli.providers.bluequbit_adapter import (
+                BlueQubitGovernanceError,
+                select_heterogeneous_backend,
+            )
+
+            try:
+                route_plan = select_heterogeneous_backend(
+                    num_qubits=args.qubits,
+                    two_qubit_gates=args.two_qubit_gates,
+                    requires_observable_only=args.observable_only,
+                    quasi_1d_or_bounded_entanglement=args.bounded_entanglement,
+                    require_hardware=args.hardware,
+                )
+            except BlueQubitGovernanceError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return EXIT_USAGE
+            _emit(route_plan, True)
             return EXIT_OK
 
     if args.group == "experiment":
