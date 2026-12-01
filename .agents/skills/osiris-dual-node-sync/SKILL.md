@@ -19,7 +19,7 @@ Coordinate deterministic Git alignment, quarantine staging, and workload routing
 
 1. **Identify Active Substrate and Workload Ceiling:**
    - Detect architecture via `platform.machine()` (`aarch64` + `$PREFIX` indicates Node Alpha with `300.0 s` ceiling and compact `< 100` col UI; `x86_64` indicates Node Beta with `1800.0 s` ceiling).
-   - Keep lightweight orchestration and `gemma3:1b` edge checks on Node Alpha; delegate `qwen2.5-coder:7b` synthesis, SciFact dense retrieval, and large `pytest` runs to Node Beta.
+   - Keep lightweight orchestration and edge-tier model checks on Node Alpha (the router picks the smallest installed local model; see `osiris skills route osiris-dual-node-sync`); delegate workstation-tier synthesis, SciFact dense retrieval, and large `pytest` runs to Node Beta.
 
 2. **Establish Wireless ADB or Bluetooth PAN Transport:**
    - **Check mDNS before pairing:** Run `adb mdns services` first to distinguish `_adb-tls-connect._tcp` (main Wireless Debugging connection port) from `_adb-tls-pairing._tcp` (6-digit pairing dialog port).
@@ -55,6 +55,13 @@ Coordinate deterministic Git alignment, quarantine staging, and workload routing
 4. **Confirm Canonical Path and Commit SHA Parity:**
    - Verify both substrates resolve to identical commit hashes (`git rev-parse HEAD`) with UTF-8 LF line endings (`git config core.autocrlf input`).
    - Remember that file synchronization never implies `SYS-023` or L7 promotion authority; run `osiris check` after sync completes.
+
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (parsing). Edge tier, local only: the router picks the smallest installed model in the family order gemma, qwen, llama. This skill's context is never sent to a cloud provider unless the operator names one with `--provider`.
+- Inspect the sealed decision before running: `osiris skills route osiris-dual-node-sync --json`.
+- Override for one run: `/skill osiris-dual-node-sync --provider <provider> --model <model> [task]`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
 
 ## Gotchas
 

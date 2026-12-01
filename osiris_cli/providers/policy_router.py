@@ -21,7 +21,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
-from .openai_compat import KNOWN_ENDPOINTS, OpenAICompatProvider
+from .openai_compat import KNOWN_ENDPOINTS, LOCAL_ENDPOINTS, OpenAICompatProvider, is_on_device_url, local_base_url
 
 POLICY_VERSION = "osiris.model-routing.v1"
 FAMILY_PREFIXES = ("gemma", "qwen", "deepseek", "mistral", "mixtral", "codestral", "ministral", "magistral",
@@ -56,6 +56,7 @@ class ModelRecord:
     parameter_size: Optional[str] = None
     modified_at: Optional[str] = None
     chat: bool = True
+    source: str = "listing"  # "listing" (the provider's own model list) | "operator_pin" (OSIRIS_<NAME>_MODEL)
 
     @property
     def key(self) -> str:
@@ -95,7 +96,16 @@ def _get_json(url: str, headers: Optional[Mapping[str, str]] = None, timeout: fl
 
 
 def cloud_disabled(env: Mapping[str, str]) -> bool:
-    return env.get("OSIRIS_NO_CLOUD", "").strip().lower() in ("1", "true", "yes")
+    """OSIRIS_NO_CLOUD and OSIRIS_LOCAL_ONLY both mean: nothing leaves the device."""
+    return any(env.get(name, "").strip().lower() in ("1", "true", "yes")
+               for name in ("OSIRIS_NO_CLOUD", "OSIRIS_LOCAL_ONLY"))
+
+
+def _pinned(env: Mapping[str, str], name: str, placement: str) -> List[ModelRecord]:
+    """An operator-pinned model for a provider whose /models listing is unavailable. The id is the
+    operator's, never invented here, and is marked so it cannot pass as a listed model."""
+    pin = env.get(f"OSIRIS_{name.upper()}_MODEL", "").strip()
+    return [ModelRecord(name, pin, classify_family(pin), placement, source="operator_pin")] if pin else []
 
 
 def discover(env: Optional[Mapping[str, str]] = None, timeout: float = 5.0) -> Discovery:
@@ -136,6 +146,33 @@ def discover(env: Optional[Mapping[str, str]] = None, timeout: float = 5.0) -> D
                                        "reason": f"HTTP {exc.code}"}
             except Exception as exc:  # noqa: BLE001
                 out.providers[name] = {"status": "unavailable", "reason": type(exc).__name__}
+            if out.providers[name]["status"] in ("degraded", "unavailable"):
+                pins = _pinned(env, name, "cloud")
+                out.models.extend(pins)
+                if pins:
+                    out.providers[name]["operator_pin"] = pins[0].model_id
+
+    for name in LOCAL_ENDPOINTS:
+        base_url = local_base_url(name, env)
+        if not base_url:
+            continue
+        placement = "local" if is_on_device_url(base_url) else "cloud"
+        if placement == "cloud" and no_cloud:
+            out.providers[name] = {"status": "disabled", "reason": "OSIRIS_NO_CLOUD", "placement": placement}
+            continue
+        try:
+            prov = OpenAICompatProvider(name, base_url=base_url)
+            listed = prov.list_models(timeout=timeout)
+            for m in listed:
+                out.models.append(ModelRecord(name, m["id"], classify_family(m["id"]), placement, chat=is_chat_model(m)))
+            out.providers[name] = {"status": "healthy", "endpoint": base_url, "placement": placement, "models": len(listed)}
+        except Exception as exc:  # noqa: BLE001 - a local server that is down degrades that provider only
+            reason = f"HTTP {exc.code}" if isinstance(exc, urllib.error.HTTPError) else type(exc).__name__
+            out.providers[name] = {"status": "unavailable", "endpoint": base_url, "placement": placement, "reason": reason}
+            pins = _pinned(env, name, placement)
+            out.models.extend(pins)
+            if pins:
+                out.providers[name]["operator_pin"] = pins[0].model_id
 
     gem_key = env.get("GEMINI_API_KEY", "").strip() or env.get("GOOGLE_API_KEY", "").strip()
     if no_cloud:

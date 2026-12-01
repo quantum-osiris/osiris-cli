@@ -33,6 +33,13 @@ Enforce OSIRIS epistemic governance across prompts, code comments, experiment br
    - Mark `distill_eligible = False` whenever a reply comes from a degraded low-RAM fallback model, truncates mid-stream, or fails citation or numerical-metric verification.
    - Keep `osiris.nclm` behind the `SYS-026` Speaking Gate until held-out evaluation reaches `<= 2.0 bits/byte` across `30/30` held-out exchanges while beating the unigram baseline.
 
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (validation). Edge tier, local only: the router picks the smallest installed model in the family order qwen, gemma, llama. This skill's context is never sent to a cloud provider unless the operator names one with `--provider`.
+- Inspect the sealed decision before running: `osiris skills route osiris-claims-grounding-audit --json`.
+- Override for one run: `/skill osiris-claims-grounding-audit --provider <provider> --model <model> [task]`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
+
 ## Gotchas
 
 - **Confusing retrieval ranking with truth:** `olmo3-embed-7b` and BM25F rank candidate passages by relevance (`nDCG@10`), not truth. Only deterministic code (`claims.py`, `probes.py`, verified ledger counts) issues a verdict.

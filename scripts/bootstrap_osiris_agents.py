@@ -196,9 +196,17 @@ Execute deterministic, read-only health checks across active state directories, 
 3. **Reconcile Installed Ollama Tags Against Configured Roles:**
    - Query the local Ollama `/api/tags` endpoint via `osiris_cli.providers.router.normalize_ollama_tag` before dispatching `/bench`, `[N]`, `[G]`, `/trial`, or `/suggest`.
    - Flag canonical tag mismatches (for example `gemma-3-1b` vs `gemma3:1b`) and block benchmarks targeting uninstalled 7B models on mobile edge nodes before a run entry is opened.
+   - Confirm each skill still resolves to an installed tag: `osiris skills route <skill> --local-only --json` must report status `SELECTED`.
 
 4. **Audit Git Cleanliness and Secret Isolation:**
    - Run `git status --short` and `git diff --check` and confirm zero credential files (`.env`, `apikey.json`, `*.pem`, `*.key`, `*token*`) are staged or modified.
+
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (validation). Edge tier, local only: the router picks the smallest installed model in the family order gemma, qwen, llama, phi, smollm. This skill's context is never sent to a cloud provider unless the operator names one with `--provider`.
+- Inspect the sealed decision before running: `osiris skills route osiris-preflight-check --json`.
+- Override for one run: `/skill osiris-preflight-check --provider <provider> --model <model> [task]`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
 
 ## Gotchas
 
@@ -245,6 +253,13 @@ Enforce OSIRIS epistemic governance across prompts, code comments, experiment br
    - Mark `distill_eligible = False` whenever a reply comes from a degraded low-RAM fallback model, truncates mid-stream, or fails citation or numerical-metric verification.
    - Keep `osiris.nclm` behind the `SYS-026` Speaking Gate until held-out evaluation reaches `<= 2.0 bits/byte` across `30/30` held-out exchanges while beating the unigram baseline.
 
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (validation). Edge tier, local only: the router picks the smallest installed model in the family order qwen, gemma, llama. This skill's context is never sent to a cloud provider unless the operator names one with `--provider`.
+- Inspect the sealed decision before running: `osiris skills route osiris-claims-grounding-audit --json`.
+- Override for one run: `/skill osiris-claims-grounding-audit --provider <provider> --model <model> [task]`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
+
 ## Gotchas
 
 - **Confusing retrieval ranking with truth:** `olmo3-embed-7b` and BM25F rank candidate passages by relevance (`nDCG@10`), not truth. Only deterministic code (`claims.py`, `probes.py`, verified ledger counts) issues a verdict.
@@ -276,7 +291,7 @@ Coordinate deterministic Git alignment, quarantine staging, and workload routing
 
 1. **Identify Active Substrate and Workload Ceiling:**
    - Detect architecture via `platform.machine()` (`aarch64` + `$PREFIX` indicates Node Alpha with `300.0 s` ceiling and compact `< 100` col UI; `x86_64` indicates Node Beta with `1800.0 s` ceiling).
-   - Keep lightweight orchestration and `gemma3:1b` edge checks on Node Alpha; delegate `qwen2.5-coder:7b` synthesis, SciFact dense retrieval, and large `pytest` runs to Node Beta.
+   - Keep lightweight orchestration and edge-tier model checks on Node Alpha (the router picks the smallest installed local model; see `osiris skills route osiris-dual-node-sync`); delegate workstation-tier synthesis, SciFact dense retrieval, and large `pytest` runs to Node Beta.
 
 2. **Establish Wireless ADB or Bluetooth PAN Transport:**
    - **Check mDNS before pairing:** Run `adb mdns services` first to distinguish `_adb-tls-connect._tcp` (main Wireless Debugging connection port) from `_adb-tls-pairing._tcp` (6-digit pairing dialog port).
@@ -312,6 +327,13 @@ Coordinate deterministic Git alignment, quarantine staging, and workload routing
 4. **Confirm Canonical Path and Commit SHA Parity:**
    - Verify both substrates resolve to identical commit hashes (`git rev-parse HEAD`) with UTF-8 LF line endings (`git config core.autocrlf input`).
    - Remember that file synchronization never implies `SYS-023` or L7 promotion authority; run `osiris check` after sync completes.
+
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (parsing). Edge tier, local only: the router picks the smallest installed model in the family order gemma, qwen, llama. This skill's context is never sent to a cloud provider unless the operator names one with `--provider`.
+- Inspect the sealed decision before running: `osiris skills route osiris-dual-node-sync --json`.
+- Override for one run: `/skill osiris-dual-node-sync --provider <provider> --model <model> [task]`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
 
 ## Gotchas
 
@@ -364,6 +386,13 @@ Design and verify surgical, production-ready Python changes inside `osiris-cli` 
 
 4. **Present Diffs Clearly for Human Sign-Off:**
    - When the operator requests review-only mode or `EXEC_GATE` is `STRICT`, output a minimal unified diff, summarize ledger/schema impact (ensuring backward compatibility with `verify_chain` and `verify_chain_tail`), and wait for explicit authorization before mutating files or committing.
+
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (code). Workstation tier, local only: the router picks the largest installed model that fits free RAM/VRAM, in the family order qwen, deepseek, llama, gemma, mistral. Source code leaves the device only if the operator names a cloud provider with `--provider`.
+- Inspect the sealed decision before running: `osiris skills route osiris-sandbox-patch --json`.
+- Override for one run: `/skill osiris-sandbox-patch --provider <provider> --model <model> [task]`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
 
 ## Gotchas
 
@@ -455,6 +484,14 @@ Spawn a single foreground report writer pointing at `{path_to_skill}/references/
 
 Deliver `{workspace_root}/reports/{research title}.md`, verify `manifest.json` was written, then provide a tight **3 to 5 sentence summary** stating the core verdict, key confidence bounds, and the exact path or delivery location of the full report.
 
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (research). Frontier tier: a configured cloud model is tried first in the family order gemini, mistral, qwen, only when its key is set and neither `--local-only` nor `OSIRIS_NO_CLOUD` is in force. Installed local models follow as the offline fallback, in the order qwen, gemma, llama, mistral, deepseek, phi. Within a cloud family the operator's `OSIRIS_<PROVIDER>_MODEL` pin wins, then the vendor's tier naming, which is a naming convention and not a measured quality ranking.
+- Inspect the sealed decision before running: `osiris skills route deep-research --json`.
+- Override for one run: `/skill deep-research --provider <provider> --model <model> [task]`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
+- This applies to model calls OSIRIS makes itself (`/skill deep-research`). When a host CLI (Claude Code, Antigravity, Copilot) runs this skill with its own subagents, that host's model is used and this route does not apply.
+
 ## Gotchas
 
 - **Unquoted spaces in paths:** Always double-quote `"{workspace_root}/research_notes/{research title}"` and `"{workspace_root}/reports/{research title}.md"` in shell commands and prompts.
@@ -528,6 +565,58 @@ Return a concise completion summary to the coordinator confirming the report pat
 )
 
 
+SKILL_DEPLOY_VERCEL = _md(
+    r"""
+---
+name: deploy-to-vercel
+description: Plan and run a governed Vercel deployment of a linked project in this workspace. A routed model proposes a schema-validated plan (pull, build, deploy), deterministic code builds the vercel CLI commands, and nothing runs without --execute plus a per-step operator confirmation. Use when deploying a workspace project to a Vercel preview or, with explicit --prod approval, to production.
+---
+
+# OSIRIS Deploy to Vercel
+
+Models propose; policy authorizes; adapters execute. The model never runs a command and never writes an argv: it inspects the project through one read-only tool and submits a plan that must validate against a strict schema. `osiris_cli/vercel_deploy.py` turns a validated plan into fixed `vercel` CLI commands, and every command goes through `osiris_cli/exec_kernel.py` with an operator confirmation and a hash-chained receipt.
+
+## When to Use
+
+- Deploying a project inside the current workspace to a Vercel preview
+- Promoting to production, only when the operator explicitly passes `--prod`
+- Checking what a deployment would do before running it (a dry run is the default)
+
+## Steps
+
+1. **Check prerequisites (operator):**
+   - The Vercel CLI is installed and logged in (`vercel whoami`). OSIRIS never puts a token on a command line.
+   - The project is linked (`vercel link` writes `.vercel/project.json`). OSIRIS never creates or links Vercel projects.
+2. **Inspect the route:** `osiris skills route deploy-to-vercel --json` prints the sealed routing decision.
+3. **Plan and dry run:**
+
+   ~~~bash
+   osiris deploy vercel --project-dir . --task "Deploy the docs site to a preview"
+   ~~~
+
+   - The model may call `inspect_project` (read-only: framework from dependency names, script names, lockfile, whether `vercel.json` exists, linked status; it never opens `.env` files) and must finish with `submit_deploy_plan`.
+   - The plan is rejected unless it validates against `PLAN_SCHEMA`: `target` is `preview` or `production`; `steps` come from `pull`, `build`, `deploy` in that order and end with `deploy`; `env_names` holds variable names only; no other keys.
+   - Policy then refuses a production target without `--prod`, an unlinked project, and a project directory outside the workspace. A model that never submits a valid plan ends the run; the next routed model is tried and every failure is listed.
+4. **Execute (operator):** re-run with `--execute`. Each command (`vercel pull --yes --environment=preview`, `vercel build`, `vercel deploy --prebuilt`, with `--prod` added only for an approved production target) is classified by `exec_kernel` as MUTATE/ASK, shown, and run only after a `[y/N]` confirmation. Execution stops at the first declined or failed step.
+5. **Record:** keep the `--json` output. It carries the route `decision_sha256`, the `plan_sha256`, the commands and each step's exec-journal `receipt_id`.
+
+## Model Routing
+
+- Model calls for this skill go through `osiris_cli/skill_router.py` (orchestration, tool calls and JSON required). Frontier tier: a configured cloud model is tried first in the family order gemini, mistral, qwen, only when its key is set and neither `--local-only` nor `OSIRIS_NO_CLOUD` is in force. Installed local models follow as the offline fallback, in the order qwen, llama, mistral, gemma. Within a cloud family the operator's `OSIRIS_<PROVIDER>_MODEL` pin wins, then the vendor's tier naming, which is a naming convention and not a measured quality ranking.
+- Tool calls are normalized across providers and validated against the offered schema; a call to an unoffered tool or with invalid arguments is a failed attempt, never an action.
+- Inspect the sealed decision before running: `osiris skills route deploy-to-vercel --json`.
+- Override for one run: `osiris deploy vercel --provider <provider> --model <model>`; force on-device with `--local-only` (or `OSIRIS_LOCAL_ONLY=1`). An explicit cloud provider together with `--local-only` is refused, never silently run locally.
+- Provider keys and endpoints come from the environment only; `osiris providers env` lists which are set, never their values.
+
+## Gotchas
+
+- **Production by accident:** a plan asking for `production` is refused unless the operator passed `--prod`; when it applies, the dry run shows `--prod` on the build and deploy commands.
+- **Non-interactive shells:** without a TTY every confirmation declines, so `--execute` stops at the first step. Run it from a real terminal.
+- **Secrets:** environment variable values are never part of a plan. Set them in the Vercel dashboard or with `vercel env` yourself.
+"""
+)
+
+
 MANIFEST: dict[str, str] = {
     "AGENTS.md": AGENTS_MD,
     ".agents/skills/osiris-preflight-check/SKILL.md": SKILL_PREFLIGHT,
@@ -535,6 +624,7 @@ MANIFEST: dict[str, str] = {
     ".agents/skills/osiris-dual-node-sync/SKILL.md": SKILL_DUAL_NODE,
     ".agents/skills/osiris-sandbox-patch/SKILL.md": SKILL_SANDBOX_PATCH,
     ".agents/skills/deep-research/SKILL.md": SKILL_DEEP_RESEARCH,
+    ".agents/skills/deploy-to-vercel/SKILL.md": SKILL_DEPLOY_VERCEL,
     ".agents/skills/deep-research/references/researcher.md": REF_RESEARCHER,
     ".agents/skills/deep-research/references/report-writer.md": REF_REPORT_WRITER,
 }
@@ -835,7 +925,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(
-        f"\n[VERIFY PASS] {len(MANIFEST)} UTF-8 LF files (5 skills + 2 reference docs + AGENTS.md) "
+        f"\n[VERIFY PASS] {len(MANIFEST)} UTF-8 LF files ({sum(p.endswith('/SKILL.md') for p in MANIFEST)} skills + "
+        f"{sum('/references/' in p for p in MANIFEST)} reference docs + AGENTS.md) "
         f"and {len(REPO_SYMLINKS)} portable symlinks verified cleanly."
     )
     return 0
