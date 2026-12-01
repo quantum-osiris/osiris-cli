@@ -147,6 +147,6 @@ def test_genome_ledger_emits_v2_and_validates_semantic_versions(tmp_path):
         run_record.orphans(led.chain, runs_dir=str(tmp_path))
     with pytest.raises(gl.UnsupportedVersionError):
         run_record.stats(led.chain, runs_dir=str(tmp_path))
-    for bad_v in (0, 3, -1, True, False, "2", None, 2.0):
+    for bad_v in (0, 4, 99, -1, True, False, "2", "3", None, 2.0, 3.0):
         with pytest.raises(gl.UnsupportedVersionError):
             gl.check_version(bad_v)
