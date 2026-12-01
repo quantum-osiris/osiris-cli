@@ -641,15 +641,22 @@ def execute_ignite(state: Optional[OsirisReplState] = None, dry_run: bool = Fals
 
     # 2. Cognitive Substrate & Speaking Gate
     print("  \033[1;37m── Cognitive Substrate: Mentor Engine & NCLM-1 Speaking Gate ──\033[0m")
+    # Mentor reachability and the SYS-026 gate are independent facts: a gate failure must not be
+    # reported as a mentor outage, and a mentor outage must not hide the gate's state.
+    living = None
     try:
         living = get_living()
-        from osiris_cli.living import Osiris
         mentor_model = living.mentor.model() or "none reachable"
+    except Exception:
+        mentor_model = "offline"
+    try:
+        if living is None:
+            raise RuntimeError("runtime unavailable")
+        from osiris_cli.living import Osiris
         gate = living.gate()
         gate_note = Osiris.gate_brief(gate)
         gate_open = gate.get("open", False)
     except Exception as e:
-        mentor_model = "offline"
         gate_note = f"offline ({e})"
         gate_open = False
     print(f"  ├─ Mentor Substrate: {mentor_model}")
