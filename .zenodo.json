@@ -1,0 +1,89 @@
+{
+  "title": "OSIRIS governed multi-agent execution: development snapshot (feature/governed-trio @ 541187d7)",
+  "upload_type": "software",
+  "version": "6.0.0+governed-trio.541187d7",
+  "publication_date": "2026-11-09",
+  "description": "<p><strong>Development snapshot, not a release.</strong> Source tree of the OSIRIS repository at branch <code>feature/governed-trio</code>, commit <code>541187d7d11f497f1a448b80c928222691339adc</code> (7 commits on top of upstream <code>origin/main</code> @ <code>9896f04a</code>). The branch is unreviewed and unmerged.</p><p>Added on this branch: a prototype governed Research/Developer/Critic execution slice (agent contracts with checked state transitions and digests); a deterministic evidence firewall that quarantines or rejects unsupported test and measurement claims; an evolutionary-candidate bridge that records every outcome in an append-only lineage ledger and never applies a patch, with promotion requiring PromotionPolicy plus a signed, single-use, payload-bound grant; an OSIRIS-side agent-gene adapter (RFC-0001 Phase 0, no language change); a <code>/trio</code> command module that is not wired into the REPL; and a fix so approved paste-learning notes are retrievable in conversation.</p><p><strong>Evidence status:</strong> all tests for these additions use synthetic fixtures. Full suite on this commit: 1674 passed, 13 skipped, 1 failed; the one failure (<code>tests/test_exec_policy.py::test_symlink_named_ls_pointing_at_rm_is_treated_as_rm</code>) also fails on upstream main and was not investigated here. Nothing here demonstrates reliability with a live language model, and the record makes no new scientific or quantum-hardware claim. The archive contains the complete repository tree at that commit, including earlier research artifacts already covered by prior records.</p><p>Secret scan (detect-secrets 1.5.0) over the full tree: no credentials found; hits were high-entropy hashes, base64 circuit blobs, and test fixtures.</p>",
+  "creators": [
+    {
+      "name": "Davis, Devin Phillip",
+      "affiliation": "Agile Defense Systems LLC"
+    }
+  ],
+  "license": "other-closed",
+  "access_right": "open",
+  "keywords": [
+    "sovereign AI",
+    "governed execution",
+    "dual-substrate",
+    "quantum computing",
+    "dynamical decoupling",
+    "spectator crosstalk",
+    "automated falsification",
+    "epistemic quarantine",
+    "local-first AI",
+    "ARM64 NEON",
+    "IBM Quantum Heron",
+    "SYS-021",
+    "Merkle ledger",
+    "continual learning",
+    "non-causal language model"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.23991499",
+      "relation": "isNewVersionOf",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.24082031",
+      "relation": "isIdenticalTo",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.23300258",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.23658893",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.23213288",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.23256344",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.23241223",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.19505923",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.23075229",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.23102693",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.22862567",
+      "relation": "references",
+      "scheme": "doi"
+    }
+  ]
+}

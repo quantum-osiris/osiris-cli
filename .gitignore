@@ -1,26 +1,88 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
 
-node_modules
-dist
-dist-ssr
-*.local
+# Virtual environments
+venv/
+osiris_env/
+.venv/
+env/
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+Thumbs.db
 
-.vercel
+# OSIRIS artifacts
+nclm_genome.json
+*.log
+discoveries/
+quantum_benchmark_results.json
+policy_upcycle_results.json
+execution_logs.json
+
+# Cython build artifacts
+osiris_torsion_core.c
+osiris_torsion_core.cpython-*.so
+# Ignore Python bytecode and editor files
+*.pyc
+*.pyo
+*.pyd
+
+# Local environments and packaging metadata (were tracked by mistake; untracked 2026-09-29)
+venv312/
+*.egg-info/
+.env*
+*.env
+
+# Local REPL interaction history (private)
+.osiris_history.jsonl
+
+# Untracked sub-clones
+repos/
+.osiris_env*
+
+
+# osiris_nclm_cli runtime outputs (written next to REPO_ROOT by design)
+/results/
+.autoadvance/
+.osiris_state/
+auto_enhance_*.json
+auto_complete_*.json
+# Credentials and local configuration
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+*.pem
+*.key
+.zenodo_token
+# Private workspace and generated files
+workspace/
+unzipped/
+osiris-env/
+__pycache__/
+*.pyc
+
+# Local venv (osiris_env was already ignored above)
+osiris-venv/
+
+# Hygiene guards (prevent backup/dump clutter)
+*.bak
+*.bak2
+Untitled*
+job-*-info.json
+job-*-result.*
+autoadvance_*.json

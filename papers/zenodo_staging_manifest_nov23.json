@@ -1,0 +1,2265 @@
+{
+  "manifest_sha256": "eadde46380c3e341b7c3ee63b43b38805a1da1a20c95b28732786bf8caf7c426",
+  "mode": "DRY_RUN_STAGED",
+  "network_calls": 0,
+  "paper_count": 10,
+  "paper_order": [
+    "xtop006_non_clifford_kraus_fez",
+    "wp2_27q_debiased_ot_fez",
+    "nonabelian_2bga_and_adv1",
+    "heron_r2_calibration_staleness_and_colored_nulls",
+    "bt2t001_binary_tetrahedral_fez",
+    "bt2t002_mul_and_nonabelian_qft",
+    "echo_and_card_c_qec_gates",
+    "rep3_echo_fez_and_multidistance_qec",
+    "bt2t003_kogut_susskind_plaquette",
+    "rep5_fez_softmwpm_and_bt2t004_ladder"
+  ],
+  "papers": {
+    "bt2t001_binary_tetrahedral_fez": {
+      "bundle_sha256": "601b804014857d1464c65202fb8dbac9b4c37674cd6c86ff50d0aede2275fef1",
+      "files": [
+        {
+          "required": true,
+          "sha256": "7c206bd80de0f313cbb90fe1c5190346eff3e43472dcc454a3f35c138fec0202",
+          "size_bytes": 33469,
+          "source_relpath": "papers/bt2t001_binary_tetrahedral_fez/bt2t001_binary_tetrahedral_fez.tex",
+          "upload_name": "bt2t001_binary_tetrahedral_fez.tex"
+        },
+        {
+          "required": true,
+          "sha256": "52ffe9d9d28d59bbc6e36c3a3ed4668c3aa703172cdd17572cff1452a1eb4f0f",
+          "size_bytes": 10694,
+          "source_relpath": "papers/bt2t001_binary_tetrahedral_fez/generated.tex",
+          "upload_name": "generated.tex"
+        },
+        {
+          "required": true,
+          "sha256": "bcc03f86f88520238b5c747595f5bcf77df4bd03eb1f2d3f4391e15d55ee870d",
+          "size_bytes": 86446,
+          "source_relpath": "papers/bt2t001_binary_tetrahedral_fez/generate_bt2t001_paper_assets.py",
+          "upload_name": "generate_bt2t001_paper_assets.py"
+        },
+        {
+          "required": true,
+          "sha256": "4625f9158b608ea80193c322311ee192833f05f9c2ec5a2541ae2c3653938f23",
+          "size_bytes": 12511,
+          "source_relpath": "papers/bt2t001_binary_tetrahedral_fez/fig1_bt2t001_fez_synthesis_and_sectors.svg",
+          "upload_name": "fig1_bt2t001_fez_synthesis_and_sectors.svg"
+        },
+        {
+          "required": true,
+          "sha256": "de77d53e9f087cf90e220f7bb3542e000f353549a88a680121366f704e94873d",
+          "size_bytes": 8662,
+          "source_relpath": "papers/bt2t001_binary_tetrahedral_fez/fig1_bt2t001_fez_synthesis_and_sectors.pdf",
+          "upload_name": "fig1_bt2t001_fez_synthesis_and_sectors.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "d33cf06074ab27ee1d6e35b8dd172bb6e9f6f861527725cf8a6e63b13aba3455",
+          "size_bytes": 26836,
+          "source_relpath": "papers/bt2t001_binary_tetrahedral_fez/fig2_bt2t001_fez_elementwise_and_spam_drift.svg",
+          "upload_name": "fig2_bt2t001_fez_elementwise_and_spam_drift.svg"
+        },
+        {
+          "required": true,
+          "sha256": "eb1957ed45e51424a9e2a57b6ac8d7ff790da0138002428538c49247c12f3744",
+          "size_bytes": 36003,
+          "source_relpath": "papers/bt2t001_binary_tetrahedral_fez/fig2_bt2t001_fez_elementwise_and_spam_drift.pdf",
+          "upload_name": "fig2_bt2t001_fez_elementwise_and_spam_drift.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "711a69c200d8d8b9d743b79895f386c7cce85fcbc5ece2dc5fcc4ed0dc788a23",
+          "size_bytes": 2700,
+          "source_relpath": "papers/bt2t001_binary_tetrahedral_fez/reproducibility_capsule.json",
+          "upload_name": "reproducibility_capsule.json"
+        },
+        {
+          "required": true,
+          "sha256": "17908a46629d37c2c116090bf374d2658bfdd2e8d92debab5ad63bfabdbe9375",
+          "size_bytes": 2735,
+          "source_relpath": "papers/bt2t001_binary_tetrahedral_fez/SHA256SUMS.txt",
+          "upload_name": "SHA256SUMS.txt"
+        },
+        {
+          "required": true,
+          "sha256": "513f55909f613c0d7ec94197622e0be6a875a62b847d5a49eea9a6efb627c952",
+          "size_bytes": 6506,
+          "source_relpath": "experiments/bt2t_fez/PRE_REGISTRATION.md",
+          "upload_name": "PRE_REGISTRATION.md"
+        },
+        {
+          "required": true,
+          "sha256": "174c0e96ac373a703a299c39da4a855381f36c0d48e4df1adeef421c6f55889f",
+          "size_bytes": 30765,
+          "source_relpath": "experiments/bt2t_fez/stage_and_harvest_bt2t_fez.py",
+          "upload_name": "stage_and_harvest_bt2t_fez.py"
+        },
+        {
+          "required": true,
+          "sha256": "4b70cf7210a73ba39bb1e9118f23cd43effbb6362af55c533c7310f70d3686d6",
+          "size_bytes": 39727,
+          "source_relpath": "experiments/bt2t_fez/physical_bt2t_fez_results.json",
+          "upload_name": "physical_bt2t_fez_results.json"
+        },
+        {
+          "required": true,
+          "sha256": "b3be6057b50a9223f4b61a09b4c9ae9ce89308894e2862d65cf1a8487ec6f45c",
+          "size_bytes": 7518,
+          "source_relpath": "experiments/bt2t_fez/physical_bt2t_fez_raw_counts.json.gz",
+          "upload_name": "physical_bt2t_fez_raw_counts.json.gz"
+        },
+        {
+          "required": true,
+          "sha256": "81a90cf823da78f29aa51b33dec982f8e2c48395e9edb99c488c740f4e5484c4",
+          "size_bytes": 17638628,
+          "source_relpath": "experiments/bt2t_fez/bt2t_fez_staged_circuits.qpy",
+          "upload_name": "bt2t_fez_staged_circuits.qpy"
+        },
+        {
+          "required": true,
+          "sha256": "071f149b8d4c0d99a4dab55a248c72605b79c4aad01db6222a54899f2cdf4410",
+          "size_bytes": 95833,
+          "source_relpath": "experiments/bt2t_fez/bt2t_fez_staging_manifest.json",
+          "upload_name": "bt2t_fez_staging_manifest.json"
+        },
+        {
+          "required": true,
+          "sha256": "f6316b95b102338973ebdd5a86c610939fca26e4c3cbaa7dfc4dc29af1e25b21",
+          "size_bytes": 998,
+          "source_relpath": "experiments/bt2t_fez/bt2t_fez_calibration_snapshot.json",
+          "upload_name": "bt2t_fez_calibration_snapshot.json"
+        },
+        {
+          "required": true,
+          "sha256": "d88d9dbf2d621406bee6e86e9cc86127ee759f5ddc78c69c42f6bb8199fb309a",
+          "size_bytes": 489,
+          "source_relpath": "experiments/bt2t_fez/bt2t_fez_submitted_job.json",
+          "upload_name": "bt2t_fez_submitted_job.json"
+        },
+        {
+          "required": true,
+          "sha256": "f543aa9613469e34ebdc47d47eab6f7ef2517ce245ffda3708ef3d8e31120826",
+          "size_bytes": 5426,
+          "source_relpath": "experiments/bt2t_inversion/G1_INDEPENDENT_REVIEW.md",
+          "upload_name": "G1_INDEPENDENT_REVIEW.md"
+        },
+        {
+          "required": true,
+          "sha256": "e179cfb1cd431615a75b2cf30a389d5ba1d406c289b394919b23e5c594117dac",
+          "size_bytes": 10125,
+          "source_relpath": "experiments/bt2t_inversion/bt2t.py",
+          "upload_name": "bt2t.py"
+        },
+        {
+          "required": true,
+          "sha256": "1860daba0c9a0d5440c4601e64a8c50f0e5139a16972fb38ad9c2f3c0724cd33",
+          "size_bytes": 10198,
+          "source_relpath": "experiments/bt2t_inversion/verify.py",
+          "upload_name": "verify.py"
+        },
+        {
+          "required": true,
+          "sha256": "0ae94a8c4340b1d914265ad4f1f886ad2c15afe8c6403ced16bf1b1bd390e9af",
+          "size_bytes": 3672,
+          "source_relpath": "experiments/bt2t_inversion/manifest.py",
+          "upload_name": "bt2t_inversion_manifest.py"
+        },
+        {
+          "required": true,
+          "sha256": "098dc803446aecb75245fa1fa5e4bbb2c2e71aa291db8b5dc52389438be0903f",
+          "size_bytes": 12568,
+          "source_relpath": "experiments/bt2t_inversion/manifest.json",
+          "upload_name": "bt2t_inversion_manifest.json"
+        },
+        {
+          "required": false,
+          "sha256": "4cc8d872afe5e78c4d62ece39d3b82e28a3c873b92a797e816b98b74b9bb0bc1",
+          "size_bytes": 87812,
+          "source_relpath": "papers/bt2t001_binary_tetrahedral_fez/bt2t001_binary_tetrahedral_fez.pdf",
+          "upload_name": "bt2t001_binary_tetrahedral_fez.pdf"
+        }
+      ],
+      "metadata": {
+        "access_right": "open",
+        "creators": [
+          {
+            "affiliation": "Agile Defense Systems LLC",
+            "name": "Davis, Devin Phillip"
+          }
+        ],
+        "description": "<p>Write-ahead preregistered benchmark (<code>OSIRIS-BT2T-001-FEZ</code>, <code>Card A</code>; independent gate <code>G1</code> signed off prior to submission) of exact non-abelian group inversion <code>g -&gt; g^-1</code> in the 24-element binary tetrahedral group <code>2T = Q_8 |x Z_3</code> embedded in a 5-qubit register (frozen encoding <code>bt2t-enc-1</code>) on a five-transmon heavy-hex T-junction <code>[21, 22, 23, 16, 24]</code> of the 156-qubit IBM Heron r2 processor <code>ibm_fez</code> (job <code>dc2ee3uq4uuc73a56o6g</code>; <code>HARDWARE_ATTESTED</code>, 288 ISA circuits, 27,648 equal-shot physical measurements across 3 interleaved randomized blocks, 11 s QPU, <code>N_windows = 1</code>).</p><ul><li>Coset-parity Boolean factoring over <code>2T = Q_8 |x Z_3</code> compresses heavy-hex <code>CZ</code> count 10.04x from 723 <code>CZ</code> (1,560 <code>sqrt(X)</code>, unitary depth 2,073) in the generic 11-transposition reference to 72 <code>CZ</code> (151 <code>sqrt(X)</code>, unitary depth 218) for the identical 32x32 permutation unitary, and compresses local <code>pytket</code> <code>H2</code>-native compilation from 400 to 47 <code>ZZPhase</code> gates (8.51x).</li><li>Uniform valid-24 raw inversion accuracy rises from 0.0661 +/- 0.0030 to 0.5337 +/- 0.0059 (0.6104 readout-mitigated, <code>cond(M_32) = 1.4524</code>), yielding Delta P_valid24 = +0.4676 (paired block t = 73.23, one-sided p = 9.32e-5; 24/24 elementwise wins, Wilcoxon p = 1.19e-7; <code>H1 = SUPPORTED</code>) and 32/32 exact modal majority-vote recovery.</li><li>Unused-codeword fixed-point preservation rises by +0.4818 (0.5595 vs 0.0777) while valid-to-unused subspace leakage drops to 0.0940 &lt; 0.15 below the 0.25 uniform random baseline (<code>H2 = SUPPORTED</code>).</li><li>The interleaved 0-<code>CZ</code> SPAM control achieves 0.9076 &ge; 0.90 on unused-8 but 0.8643 &lt; 0.90 on valid-24, honestly refuting <code>H3</code> (<code>REFUTED</code>) and isolating an unflagged 14.91x live readout staleness excursion on leaf transmon <code>q24</code> (0.33% published vs 4.92% live) and a 2.70x excursion on <code>q21</code> (2.34% vs 6.33%).</li></ul>",
+        "keywords": [
+          "binary tetrahedral group",
+          "non-abelian group primitives",
+          "quantum circuit synthesis",
+          "lattice gauge theory",
+          "calibration staleness",
+          "IBM Heron r2",
+          "ibm_fez",
+          "preregistration",
+          "OSIRIS-BT2T-001-FEZ"
+        ],
+        "language": "eng",
+        "license": "cc-by-4.0",
+        "publication_date": "2026-11-23",
+        "publication_type": "preprint",
+        "related_identifiers": [
+          {
+            "identifier": "https://github.com/quantum-osiris/osiris-cli",
+            "relation": "isSupplementedBy",
+            "scheme": "url"
+          },
+          {
+            "identifier": "10.5281/zenodo.24420902",
+            "relation": "references",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24406426",
+            "relation": "references",
+            "scheme": "doi"
+          }
+        ],
+        "title": "Exact Binary Tetrahedral Group Inversion on a 5-Qubit Heavy-Hex Superconducting Register: Coset-Parity Synthesis Compression and Unflagged Readout Staleness (OSIRIS-BT2T-001-FEZ)",
+        "upload_type": "publication",
+        "version": "1.0.0"
+      },
+      "paper_dir": "papers/bt2t001_binary_tetrahedral_fez",
+      "paper_key": "bt2t001_binary_tetrahedral_fez",
+      "pdf_compiled": true,
+      "sha256sums_check": {
+        "capsule_sha256": "711a69c200d8d8b9d743b79895f386c7cce85fcbc5ece2dc5fcc4ed0dc788a23",
+        "passed": true,
+        "sha256sums_sha256": "17908a46629d37c2c116090bf374d2658bfdd2e8d92debab5ad63bfabdbe9375",
+        "verified_count": 22
+      },
+      "sys024_check": {
+        "flagged_claims": [],
+        "passed": true,
+        "quarantined_constants": [],
+        "surfaces_checked": [
+          "raw_tex",
+          "generated_tex",
+          "expanded_tex",
+          "zenodo_metadata"
+        ]
+      },
+      "total_bytes": 18170321,
+      "total_files": 23
+    },
+    "bt2t002_mul_and_nonabelian_qft": {
+      "bundle_sha256": "54179aaa6d7f1c48f08424404c10bd3d5da5f2a725a68cbaed9c0a7155e48a9a",
+      "files": [
+        {
+          "required": true,
+          "sha256": "6b907c212a893e6dc681573574c6be909650a24de9acb4b96fa1c9301e429160",
+          "size_bytes": 38913,
+          "source_relpath": "papers/bt2t002_mul_and_nonabelian_qft/bt2t002_mul_and_nonabelian_qft.tex",
+          "upload_name": "bt2t002_mul_and_nonabelian_qft.tex"
+        },
+        {
+          "required": true,
+          "sha256": "19b80570e55c426fe9be9467487929ed8d683ce216472677f594e4254d41e576",
+          "size_bytes": 13873,
+          "source_relpath": "papers/bt2t002_mul_and_nonabelian_qft/generated.tex",
+          "upload_name": "generated.tex"
+        },
+        {
+          "required": true,
+          "sha256": "456d7e917985bc59b78836c854d6204ad1d703b645e12a8e7c274ef74b366bb1",
+          "size_bytes": 92125,
+          "source_relpath": "papers/bt2t002_mul_and_nonabelian_qft/generate_bt2t002_paper_assets.py",
+          "upload_name": "generate_bt2t002_paper_assets.py"
+        },
+        {
+          "required": true,
+          "sha256": "080c025ffce6fb2c6134b9f40cdcf1f526e1ac117ade44c8dd3dbb99015b5f89",
+          "size_bytes": 16440,
+          "source_relpath": "papers/bt2t002_mul_and_nonabelian_qft/fig1_bt2t002_semidirect_mul_compression.svg",
+          "upload_name": "fig1_bt2t002_semidirect_mul_compression.svg"
+        },
+        {
+          "required": true,
+          "sha256": "c8380fed1f85ab22b6e160ee8ff64544220b97064b4fac28d724a12cf1cd05a2",
+          "size_bytes": 10067,
+          "source_relpath": "papers/bt2t002_mul_and_nonabelian_qft/fig1_bt2t002_semidirect_mul_compression.pdf",
+          "upload_name": "fig1_bt2t002_semidirect_mul_compression.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "5cd85dcebfa263753403286da33441b57bee3fd772454eabc95e815d0ad9615b",
+          "size_bytes": 33648,
+          "source_relpath": "papers/bt2t002_mul_and_nonabelian_qft/fig2_bt2t002_peter_weyl_qft_and_hsp.svg",
+          "upload_name": "fig2_bt2t002_peter_weyl_qft_and_hsp.svg"
+        },
+        {
+          "required": true,
+          "sha256": "5599ca17f3894af06cfeb5cad7e248dbfd10e3a99b17875c519cdb0ba1cce28f",
+          "size_bytes": 21469,
+          "source_relpath": "papers/bt2t002_mul_and_nonabelian_qft/fig2_bt2t002_peter_weyl_qft_and_hsp.pdf",
+          "upload_name": "fig2_bt2t002_peter_weyl_qft_and_hsp.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "4558483000da3ab2a81bf38a1455c1ed477d24fc5c9c619eb67f0089d06467ad",
+          "size_bytes": 3525,
+          "source_relpath": "papers/bt2t002_mul_and_nonabelian_qft/reproducibility_capsule.json",
+          "upload_name": "reproducibility_capsule.json"
+        },
+        {
+          "required": true,
+          "sha256": "a44648ea26d08ade6fcd17b8a88ebee4f72c7001ef61196ced7be3de761e0819",
+          "size_bytes": 2122,
+          "source_relpath": "papers/bt2t002_mul_and_nonabelian_qft/SHA256SUMS.txt",
+          "upload_name": "SHA256SUMS.txt"
+        },
+        {
+          "required": true,
+          "sha256": "00f6fffb5779f15e896f7960cb4f71f67682c9ec3de0b489e90ccc0ec7af1aa6",
+          "size_bytes": 24401,
+          "source_relpath": "experiments/bt2t_primitives/bt2t_mul.py",
+          "upload_name": "bt2t_mul.py"
+        },
+        {
+          "required": true,
+          "sha256": "1296db4fa4013db3442cecc740836f9235c4b6326822cf6e461e11f2c3e4148e",
+          "size_bytes": 20031,
+          "source_relpath": "experiments/bt2t_primitives/bt2t_qft.py",
+          "upload_name": "bt2t_qft.py"
+        },
+        {
+          "required": true,
+          "sha256": "6d05040123eada744e14499a1e72eccf931e483587788535244b30e50bb55815",
+          "size_bytes": 29484,
+          "source_relpath": "experiments/bt2t_primitives/verify_bt2t002.py",
+          "upload_name": "verify_bt2t002.py"
+        },
+        {
+          "required": true,
+          "sha256": "e51fb835398eb2210c676d570229561582203db135138c92faaf76b430e686eb",
+          "size_bytes": 18302,
+          "source_relpath": "experiments/bt2t_primitives/manifest_bt2t002.json",
+          "upload_name": "manifest_bt2t002.json"
+        },
+        {
+          "required": true,
+          "sha256": "e179cfb1cd431615a75b2cf30a389d5ba1d406c289b394919b23e5c594117dac",
+          "size_bytes": 10125,
+          "source_relpath": "experiments/bt2t_inversion/bt2t.py",
+          "upload_name": "bt2t.py"
+        },
+        {
+          "required": true,
+          "sha256": "098dc803446aecb75245fa1fa5e4bbb2c2e71aa291db8b5dc52389438be0903f",
+          "size_bytes": 12568,
+          "source_relpath": "experiments/bt2t_inversion/manifest.json",
+          "upload_name": "bt2t_inversion_manifest.json"
+        },
+        {
+          "required": false,
+          "sha256": "502fa5048a188fb74a4a6f541ce5207a612fc957bcd40a960c72bf1fb0b9d485",
+          "size_bytes": 82311,
+          "source_relpath": "papers/bt2t002_mul_and_nonabelian_qft/bt2t002_mul_and_nonabelian_qft.pdf",
+          "upload_name": "bt2t002_mul_and_nonabelian_qft.pdf"
+        }
+      ],
+      "metadata": {
+        "access_right": "open",
+        "creators": [
+          {
+            "affiliation": "Agile Defense Systems LLC",
+            "name": "Davis, Devin Phillip"
+          }
+        ],
+        "description": "<p>Exact group-algebraic quantum circuit synthesis and verification package (<code>OSIRIS-BT2T-002</code>, Milestone 2; <code>SIMULATED</code> / <code>OFFLINE_COMPILED</code>, <code>provider_job_id: null</code>) for reversible 10-qubit group multiplication and 5-qubit Peter-Weyl non-abelian quantum Fourier transform over the 24-element binary tetrahedral group <code>2T = Q_8 |x Z_3</code> under frozen encoding <code>bt2t-enc-1</code>.</p><ul><li>Zero-ancilla 10-qubit reversible multiplication matches the exact 1024x1024 Cayley permutation unitary across all 576 valid group pairs, 448 unused pairs, and complex superpositions (operator error 0.0) while compressing native <code>CZ</code> gates 19.00x all-to-all (1,739 vs 33,042 <code>CZ</code>) and 21.31x on a 10-qubit heavy-hex subgraph (3,662 vs 78,035 <code>CZ</code>) via twisted <code>Q_8</code> 2-cocycle lookup and Barenco dirty-ancilla decomposition.</li><li>The 5-qubit Peter-Weyl transform across all seven irreducible representations (<code>1^2+1^2+1^2+2^2+2^2+2^2+3^2 = 24</code>) achieves unitarity error 9.80e-16, simultaneous block-diagonalization error 3.11e-16 across all 24 left translations, 100% 1D-irrep concentration on normal-subgroup <code>Q_8</code> cosets, and compiles to 423 <code>CZ</code> all-to-all (613 <code>CZ</code> heavy-hex <code>T5</code>, 423 <code>ZZPhase</code> local <code>pytket</code> proxy).</li></ul>",
+        "keywords": [
+          "binary tetrahedral group",
+          "non-abelian quantum Fourier transform",
+          "Peter-Weyl theorem",
+          "reversible group multiplication",
+          "semidirect product synthesis",
+          "hidden subgroup problem",
+          "lattice gauge theory",
+          "OSIRIS-BT2T-002"
+        ],
+        "language": "eng",
+        "license": "cc-by-4.0",
+        "publication_date": "2026-11-23",
+        "publication_type": "preprint",
+        "related_identifiers": [
+          {
+            "identifier": "https://github.com/quantum-osiris/osiris-cli",
+            "relation": "isSupplementedBy",
+            "scheme": "url"
+          },
+          {
+            "identifier": "10.5281/zenodo.24486953",
+            "relation": "references",
+            "scheme": "doi"
+          }
+        ],
+        "title": "Zero-Ancilla Semidirect-Product Group Multiplication and Seven-Irrep Peter-Weyl Quantum Fourier Transform over the Binary Tetrahedral Group 2T (OSIRIS-BT2T-002)",
+        "upload_type": "publication",
+        "version": "1.0.0"
+      },
+      "paper_dir": "papers/bt2t002_mul_and_nonabelian_qft",
+      "paper_key": "bt2t002_mul_and_nonabelian_qft",
+      "pdf_compiled": true,
+      "sha256sums_check": {
+        "capsule_sha256": "4558483000da3ab2a81bf38a1455c1ed477d24fc5c9c619eb67f0089d06467ad",
+        "passed": true,
+        "sha256sums_sha256": "a44648ea26d08ade6fcd17b8a88ebee4f72c7001ef61196ced7be3de761e0819",
+        "verified_count": 17
+      },
+      "sys024_check": {
+        "flagged_claims": [],
+        "passed": true,
+        "quarantined_constants": [],
+        "surfaces_checked": [
+          "raw_tex",
+          "generated_tex",
+          "expanded_tex",
+          "zenodo_metadata"
+        ]
+      },
+      "total_bytes": 429404,
+      "total_files": 16
+    },
+    "bt2t003_kogut_susskind_plaquette": {
+      "bundle_sha256": "c3e75e6c06be070448e74dd008e52f73a6004aea5932c9a2bd4fbde1b4579f00",
+      "files": [
+        {
+          "required": true,
+          "sha256": "7106932697c92d79931b116d9735646f0a5b39a88b2d771d6c5250b583c75239",
+          "size_bytes": 43326,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/main.tex",
+          "upload_name": "bt2t003_kogut_susskind_plaquette.tex"
+        },
+        {
+          "required": true,
+          "sha256": "4df6704f053fd1c3978e7a2a760b65bd1711c862dbe12b2cc079a7c8c793fae7",
+          "size_bytes": 21939,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/generated.tex",
+          "upload_name": "generated.tex"
+        },
+        {
+          "required": true,
+          "sha256": "4df6704f053fd1c3978e7a2a760b65bd1711c862dbe12b2cc079a7c8c793fae7",
+          "size_bytes": 21939,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/generated_macros.tex",
+          "upload_name": "generated_macros.tex"
+        },
+        {
+          "required": true,
+          "sha256": "d33091dac017f66d6e88c4703992f9c45066da0ef5ba6ff8db89d2a04aa63699",
+          "size_bytes": 2793,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/references.bib",
+          "upload_name": "references.bib"
+        },
+        {
+          "required": true,
+          "sha256": "b97a51d3813e3586b0436061ad424b7fe5385c373c84dab42225082b2868ab76",
+          "size_bytes": 5034,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/README.md",
+          "upload_name": "bt2t003_README.md"
+        },
+        {
+          "required": true,
+          "sha256": "78cd24dac08aa8d2d9f012e88c70a1a6646cdb04f3dd4434de4e2893c7351db3",
+          "size_bytes": 126704,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/build_paper_assets.py",
+          "upload_name": "build_paper_assets.py"
+        },
+        {
+          "required": true,
+          "sha256": "4ba6e2664b5288b2606a6451b838f8f7b0d4fe6b71a3c3b90594e5df99175805",
+          "size_bytes": 3092,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/tables/table1_conjugacy_magnetic_potential.tex",
+          "upload_name": "table1_conjugacy_magnetic_potential.tex"
+        },
+        {
+          "required": true,
+          "sha256": "62e222f3c78c57dfa5f671214f7059101628fecaa9aaba132b7ac2a617c31aaf",
+          "size_bytes": 4827,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/tables/table2_strang_scaling_and_gate_compression.tex",
+          "upload_name": "table2_strang_scaling_and_gate_compression.tex"
+        },
+        {
+          "required": true,
+          "sha256": "1fa1338c02a8ea795e992e6934111c15c465e235bc282b5e5ad283ff3af5be46",
+          "size_bytes": 6470,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/tables/table3_fez_10placement_echo_and_plaquette.tex",
+          "upload_name": "table3_fez_10placement_echo_and_plaquette.tex"
+        },
+        {
+          "required": true,
+          "sha256": "e135ff6687ebcc185ee5213bdf267aeecef4d6ad80c5a4bc1088566afad069ee",
+          "size_bytes": 4497,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/tables/table4_fez_character_sector_trajectories.tex",
+          "upload_name": "table4_fez_character_sector_trajectories.tex"
+        },
+        {
+          "required": true,
+          "sha256": "ec3fc435b0b8985b872c7bb0ecd735f0d358bc2eed7dab5bfb05743f4c0afb3c",
+          "size_bytes": 13470,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/figures/fig1_magnetic_potential_and_strang_scaling.pdf",
+          "upload_name": "fig1_magnetic_potential_and_strang_scaling.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "620d04c5624425e5ba6da472c20a210e6a2a3fcbb8829c8c49e58d9ecb0f8235",
+          "size_bytes": 20999,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/figures/fig1_magnetic_potential_and_strang_scaling.png",
+          "upload_name": "fig1_magnetic_potential_and_strang_scaling.png"
+        },
+        {
+          "required": true,
+          "sha256": "76d07d8e362d941d53dca4ea45d58c57a5da26ca330788533ade71e0b6dce40b",
+          "size_bytes": 14656,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/figures/fig2_fez_character_sector_trajectories.pdf",
+          "upload_name": "fig2_fez_character_sector_trajectories.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "dca49210326aa7bdecbe1d52d5048872b359dc01ccd359456662c98967e1f53b",
+          "size_bytes": 24005,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/figures/fig2_fez_character_sector_trajectories.png",
+          "upload_name": "fig2_fez_character_sector_trajectories.png"
+        },
+        {
+          "required": true,
+          "sha256": "37a0778dee276815cc2c5808aa50c6490663b2c09f5837ccf1f33708d6b527cc",
+          "size_bytes": 9446,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/figures/fig3_two_window_echo_drift_catch.pdf",
+          "upload_name": "fig3_two_window_echo_drift_catch.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "ee088d4db68c241f740e3d2fc65ea501f8ee1165fc4ced0f980b27e76093ff67",
+          "size_bytes": 21965,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/figures/fig3_two_window_echo_drift_catch.png",
+          "upload_name": "fig3_two_window_echo_drift_catch.png"
+        },
+        {
+          "required": true,
+          "sha256": "d45f7562e72880ff769dea69405ede9e27f2356d43a51ecd72387e5903ba49d8",
+          "size_bytes": 1093,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/reproducibility_capsule.json",
+          "upload_name": "reproducibility_capsule.json"
+        },
+        {
+          "required": true,
+          "sha256": "541f842b8ad9c048d136538e9dce07df0315fcf4bfd3819e68096a4a3d1ff497",
+          "size_bytes": 2113,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/SHA256SUMS.txt",
+          "upload_name": "SHA256SUMS.txt"
+        },
+        {
+          "required": true,
+          "sha256": "733b59206463ce8e3a363fd1b9d3b93d39e0e888d690fbf0267c4290affed591",
+          "size_bytes": 68226,
+          "source_relpath": "experiments/bt2t_plaquette/bt2t_plaquette_dynamics.py",
+          "upload_name": "bt2t_plaquette_dynamics.py"
+        },
+        {
+          "required": true,
+          "sha256": "f8285d3b8001a827daac104d8a343bc3fad3a86c1174f8714e0e0983ea245f24",
+          "size_bytes": 9552,
+          "source_relpath": "experiments/bt2t_plaquette/verify_bt2t003.py",
+          "upload_name": "verify_bt2t003.py"
+        },
+        {
+          "required": true,
+          "sha256": "39b1c7206ba983444785f0e6a7d86e01e779a54b296c8ff06b1813230f395b77",
+          "size_bytes": 30114,
+          "source_relpath": "experiments/bt2t_plaquette/manifest_bt2t003.json",
+          "upload_name": "manifest_bt2t003.json"
+        },
+        {
+          "required": true,
+          "sha256": "da07a4f45ff994421c1c5802a1e83d526a56e6f328910fc8609a146907d6d497",
+          "size_bytes": 5279,
+          "source_relpath": "experiments/bt2t003_fez/PRE_REGISTRATION.md",
+          "upload_name": "bt2t003_fez_PRE_REGISTRATION.md"
+        },
+        {
+          "required": true,
+          "sha256": "6d498edb40fc40df6f708a4d1fbab091f3c778b346965fa2a63f7e33945baab3",
+          "size_bytes": 30742,
+          "source_relpath": "experiments/bt2t003_fez/stage_and_harvest_bt2t003_fez.py",
+          "upload_name": "stage_and_harvest_bt2t003_fez.py"
+        },
+        {
+          "required": true,
+          "sha256": "316dafb39c83b86f6d6bd4dac358e4a97d2b492d6fde8b6573e282f518a7f0d1",
+          "size_bytes": 15130,
+          "source_relpath": "experiments/bt2t003_fez/physical_bt2t003_fez_results.json",
+          "upload_name": "physical_bt2t003_fez_results.json"
+        },
+        {
+          "required": true,
+          "sha256": "e4c0cb82fd2fff78cd97c389e8762ca5adc2e1df4bdd42fc6b727542b78d1ebe",
+          "size_bytes": 1545,
+          "source_relpath": "experiments/bt2t003_fez/bt2t003_fez_submitted_job.json",
+          "upload_name": "bt2t003_fez_submitted_job.json"
+        },
+        {
+          "required": true,
+          "sha256": "501bea949f66b0a87ae2cc0f0c04db0031fd08f23ab4840fe2b1078d1160a95e",
+          "size_bytes": 70629,
+          "source_relpath": "experiments/bt2t003_fez/bt2t003_fez_staging_manifest.json",
+          "upload_name": "bt2t003_fez_staging_manifest.json"
+        },
+        {
+          "required": true,
+          "sha256": "e3adc30810a22e9df7f7d2d60f532a53c4ee0c122baf6dfc5e9d377f35084374",
+          "size_bytes": 3610,
+          "source_relpath": "experiments/bt2t003_fez/bt2t003_fez_calibration_snapshot.json",
+          "upload_name": "bt2t003_fez_calibration_snapshot.json"
+        },
+        {
+          "required": true,
+          "sha256": "4667adc71b3af9b7dd3c9dff1fde9d4d6acaf768597992bfbc39bbde2c0abeb3",
+          "size_bytes": 7515,
+          "source_relpath": "experiments/bt2t003_fez/physical_bt2t003_fez_raw_counts.json.gz",
+          "upload_name": "physical_bt2t003_fez_raw_counts.json.gz"
+        },
+        {
+          "required": true,
+          "sha256": "349a7ab40a1a55db6ca85dbfd27c24f75aa3e4c67c20accad82a7a41b2c87b9a",
+          "size_bytes": 6805688,
+          "source_relpath": "experiments/bt2t003_fez/bt2t003_fez_staged_circuits.qpy",
+          "upload_name": "bt2t003_fez_staged_circuits.qpy"
+        },
+        {
+          "required": false,
+          "sha256": "1778126fa96bdd7ac0a09a75b010021208c2b6c4b38abf22b12ae3930262114a",
+          "size_bytes": 99126,
+          "source_relpath": "papers/bt2t003_kogut_susskind_plaquette/bt2t003_kogut_susskind_plaquette_preprint.pdf",
+          "upload_name": "bt2t003_kogut_susskind_plaquette_preprint.pdf"
+        }
+      ],
+      "metadata": {
+        "access_right": "open",
+        "creators": [
+          {
+            "affiliation": "Agile Defense Systems LLC",
+            "name": "Davis, Devin Phillip"
+          }
+        ],
+        "description": "<p>Exact 5-qubit maximal-tree gauge-fixed Kogut-Susskind lattice gauge single-plaquette Hamiltonian synthesis over the non-abelian binary tetrahedral group <code>2T = Q_8 |x Z_3 subset SU(2)</code> (<code>OSIRIS-BT2T-003</code>, <code>SIMULATED</code>, 34/34 algebraic checks) paired with write-ahead preregistered hardware execution and Window-2 stabilizer-reflected placement screening on the 156-qubit IBM Heron r2 processor <code>ibm_fez</code> (<code>OSIRIS-BT2T-003-FEZ</code>, job <code>dc38nreq4uuc73a6g0k0</code>, 240 PUBs x 256 = 61,440 shots across 10 disjoint <code>T5</code> subgraphs = 50 transmons, 19 s QPU).</p><ul><li>Maximal-tree gauge fixing collapses the 4-link single-plaquette configuration space from <code>|2T|^4 = 331,776</code> (20 qubits) to <code>|2T| = 24</code> physical holonomy states in 5 qubits (<code>bt2t-enc-1</code>) matching unfixed 4-link Gauss-law-invariant evolution across 20 random gauge transforms to 2.27e-15; the 7-class magnetic plaquette potential compiles to a 16-<code>CZ</code> all-to-all (19-<code>CZ</code> heavy-hex <code>T5</code> core; 40 <code>CZ</code> total with state prep/readout vs 2,727 <code>CZ</code> generic dense QFT-conjugated synthesis, a 68.18x native <code>CZ</code> reduction), and second-order Strang splitting compiles to 209 <code>CZ</code> all-to-all (350 <code>CZ</code> on <code>T5</code>, 104.33x-178.31x compression vs unfixed 20Q/25Q 4-link Trotterization, log-log Strang error slope 2.000008).</li><li>On top Echo-selected <code>pid = 0</code> (<code>[21, 22, 23, 16, 24]</code>) of <code>ibm_fez</code>, the 40-<code>CZ</code> structured magnetic plaquette propagator reproduces the <code>Delta-chi_2D = 4</code> Center oscillation <code>cos^2(2*tau)</code> with Pearson r = 0.997576 (<code>[0.8763, 0.4115, 0.0573, 0.8411]</code>) and 0.8503 inversion fidelity at <code>tau = pi/4</code> versus 0.0417 for the 2,727-<code>CZ</code> generic dense comparator (+80.86 pp / 20.41x structured compiler advantage), the half-frequency <code>Delta-chi_2D = 2</code> Hurwitz decay <code>cos^2(tau)</code> with Pearson r = 0.997940 (<code>[0.8294, 0.6693, 0.4049, 0.1302, 0.0508]</code>) and 0.7969 inversion at <code>tau = pi/2</code>, and <code>Delta-chi_2D = 0</code> null persistence 0.8620 (imaginary <code>Q_8</code>) and 0.7852 (unused-8 subspace).</li><li>Between Window 1 (job <code>dc35e35s2omc738cvcug</code>) and Window 2 (job <code>dc38nreq4uuc73a6g0k0</code>, +3.763 h), hub qubit Q7 of formerly top-ranked <code>pid = 1</code> (<code>[5, 6, 7, 8, 17]</code>) suffered an unflagged 31.12% <code>|0&gt; -&gt; |1&gt;</code> SPAM/readout drift excursion; frozen published calibration collapsed to Spearman rho_cal = +0.4545 with 0.3610 top-1 regret, whereas live <code>ECHO_PROBE_16CZ</code> switched top-1 selection to <code>pid = 0</code> with rho_echo = +0.9483 (Delta-rho = +0.4938) and 0.0000 top-1 selection regret across both windows (2-window mean rho_echo = +0.8348 vs rho_cal = +0.6182, Delta = +0.2166).</li></ul>",
+        "keywords": [
+          "lattice gauge theory",
+          "Kogut-Susskind Hamiltonian",
+          "binary tetrahedral group",
+          "Strang splitting",
+          "Trotterization",
+          "placement screening",
+          "calibration staleness",
+          "IBM Heron r2",
+          "ibm_fez",
+          "OSIRIS-BT2T-003",
+          "OSIRIS-BT2T-003-FEZ"
+        ],
+        "language": "eng",
+        "license": "cc-by-4.0",
+        "publication_date": "2026-11-23",
+        "publication_type": "preprint",
+        "related_identifiers": [
+          {
+            "identifier": "https://github.com/quantum-osiris/osiris-cli",
+            "relation": "isSupplementedBy",
+            "scheme": "url"
+          },
+          {
+            "identifier": "10.5281/zenodo.24520723",
+            "relation": "continues",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24520738",
+            "relation": "continues",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24524910",
+            "relation": "references",
+            "scheme": "doi"
+          }
+        ],
+        "title": "Gauge-Fixed 5-Qubit Kogut-Susskind Lattice Gauge Plaquette Dynamics over the Binary Tetrahedral Group 2T and Two-Window Intra-Calibration Drift Catch on 156-Qubit ibm_fez (OSIRIS-BT2T-003 / OSIRIS-BT2T-003-FEZ)",
+        "upload_type": "publication",
+        "version": "1.0.0"
+      },
+      "paper_dir": "papers/bt2t003_kogut_susskind_plaquette",
+      "paper_key": "bt2t003_kogut_susskind_plaquette",
+      "pdf_compiled": false,
+      "sha256sums_check": {
+        "capsule_sha256": "d45f7562e72880ff769dea69405ede9e27f2356d43a51ecd72387e5903ba49d8",
+        "passed": true,
+        "sha256sums_sha256": "541f842b8ad9c048d136538e9dce07df0315fcf4bfd3819e68096a4a3d1ff497",
+        "verified_count": 20
+      },
+      "sys024_check": {
+        "flagged_claims": [],
+        "passed": true,
+        "quarantined_constants": [],
+        "surfaces_checked": [
+          "raw_tex",
+          "generated_tex",
+          "expanded_tex",
+          "zenodo_metadata"
+        ]
+      },
+      "total_bytes": 7495524,
+      "total_files": 30
+    },
+    "echo_and_card_c_qec_gates": {
+      "bundle_sha256": "17ed2083e62f81abcc5f5e4fc7994e12541442a973ec3bf37f84ce13939823de",
+      "files": [
+        {
+          "required": true,
+          "sha256": "658b7dfd6e8921b6c236c6fe8ad572002e075886220183c8de766e2aac54e6f5",
+          "size_bytes": 30224,
+          "source_relpath": "papers/echo_and_card_c_qec_gates/echo_and_card_c_qec_gates.tex",
+          "upload_name": "echo_and_card_c_qec_gates.tex"
+        },
+        {
+          "required": true,
+          "sha256": "3b3a1d2949851f3a6a6bc9dcf2fa1c54c4221e749401d163b51c272651e7a338",
+          "size_bytes": 11186,
+          "source_relpath": "papers/echo_and_card_c_qec_gates/generated.tex",
+          "upload_name": "generated.tex"
+        },
+        {
+          "required": true,
+          "sha256": "ff78b383e6716b1cc8bda969a2c5fdf09ee7b47d98e892432dc26c6cde6acd76",
+          "size_bytes": 93825,
+          "source_relpath": "papers/echo_and_card_c_qec_gates/generate_echo_qec_paper_assets.py",
+          "upload_name": "generate_echo_qec_paper_assets.py"
+        },
+        {
+          "required": true,
+          "sha256": "857b38f0beab07fcc5cbd496f201e666926a0001fbe07c125f1b617446db0323",
+          "size_bytes": 14917,
+          "source_relpath": "papers/echo_and_card_c_qec_gates/fig1_echo_placement_spearman_and_regret.svg",
+          "upload_name": "fig1_echo_placement_spearman_and_regret.svg"
+        },
+        {
+          "required": true,
+          "sha256": "263c2a40f24bbd9e454fa4dde74f61be5ff353963a1c390e2aa273c4a1144c1d",
+          "size_bytes": 12038,
+          "source_relpath": "papers/echo_and_card_c_qec_gates/fig1_echo_placement_spearman_and_regret.pdf",
+          "upload_name": "fig1_echo_placement_spearman_and_regret.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "aac78b4d363dc6903507675526fa23d4b7bacfaed99085d46f44885583a40869",
+          "size_bytes": 16907,
+          "source_relpath": "papers/echo_and_card_c_qec_gates/fig2_card_c_crossing_and_qutrit_lru.svg",
+          "upload_name": "fig2_card_c_crossing_and_qutrit_lru.svg"
+        },
+        {
+          "required": true,
+          "sha256": "a2415b084b2cef1f99f2fcff8f42a678a45b29380ffb496478d6db7a42e079fc",
+          "size_bytes": 19658,
+          "source_relpath": "papers/echo_and_card_c_qec_gates/fig2_card_c_crossing_and_qutrit_lru.pdf",
+          "upload_name": "fig2_card_c_crossing_and_qutrit_lru.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "13718224a89b16625355bd60a22b25489ded77dc154aea0aa63cb03b076a23f8",
+          "size_bytes": 2679,
+          "source_relpath": "papers/echo_and_card_c_qec_gates/reproducibility_capsule.json",
+          "upload_name": "reproducibility_capsule.json"
+        },
+        {
+          "required": true,
+          "sha256": "59b7f5e6c623a7dcdcbbe81ec8ca94706703f4656e6e7ed383f85ac9ee5b4d5e",
+          "size_bytes": 1925,
+          "source_relpath": "papers/echo_and_card_c_qec_gates/SHA256SUMS.txt",
+          "upload_name": "SHA256SUMS.txt"
+        },
+        {
+          "required": true,
+          "sha256": "5eb43f6f0605b9b3dd19a99ce9a9869b3725c273e178758b4102da941fd773cf",
+          "size_bytes": 48316,
+          "source_relpath": "experiments/echo_placement/echo_placement_gate.py",
+          "upload_name": "echo_placement_gate.py"
+        },
+        {
+          "required": true,
+          "sha256": "7cab344a6934958bd781a3b3686c860dec0d35bf0816750ab24b0053bb6ba4e0",
+          "size_bytes": 20283,
+          "source_relpath": "experiments/echo_placement/artifacts/echo_stopgo_report.json",
+          "upload_name": "echo_stopgo_report.json"
+        },
+        {
+          "required": true,
+          "sha256": "06241153798f1c4463294c174257059b5b9e790f3e4cbdcca4c5d546403016d9",
+          "size_bytes": 95599,
+          "source_relpath": "experiments/qec_card_c/qec_crossing_gate.py",
+          "upload_name": "qec_crossing_gate.py"
+        },
+        {
+          "required": true,
+          "sha256": "8527279fe95e3547329a7ead876ab553ee3a13af24086107280654d0cab303a0",
+          "size_bytes": 67491,
+          "source_relpath": "experiments/qec_card_c/artifacts/card_c_qec_crossing_report.json",
+          "upload_name": "card_c_qec_crossing_report.json"
+        },
+        {
+          "required": true,
+          "sha256": "450a25f51eeb54b9177a96997682e28da6e89ac879f680b630b8e459eb6fc5b2",
+          "size_bytes": 46246,
+          "source_relpath": "experiments/qec_card_c/qec_leakage_lru.py",
+          "upload_name": "qec_leakage_lru.py"
+        },
+        {
+          "required": true,
+          "sha256": "bb403f430c2f5a8faf88a3e2d04814ea85dc837cb86328468d655bb47b4cba45",
+          "size_bytes": 84952,
+          "source_relpath": "experiments/qec_card_c/artifacts/card_c_qutrit_leakage_lru_report.json",
+          "upload_name": "card_c_qutrit_leakage_lru_report.json"
+        },
+        {
+          "required": false,
+          "sha256": "7a77482e8656e8b32dc0f0c71cb9ac1a13d449335ea4ca30997a0164c726cecb",
+          "size_bytes": 82228,
+          "source_relpath": "papers/echo_and_card_c_qec_gates/echo_and_card_c_qec_gates.pdf",
+          "upload_name": "echo_and_card_c_qec_gates.pdf"
+        }
+      ],
+      "metadata": {
+        "access_right": "open",
+        "creators": [
+          {
+            "affiliation": "Agile Defense Systems LLC",
+            "name": "Davis, Devin Phillip"
+          }
+        ],
+        "description": "<p>Offline stop/go pre-gate synthesis and exact 5-qutrit (<code>3^5 = 243</code>) transmon leakage ablation package (<code>OSIRIS-ECHO</code> and <code>Card C: OSIRIS-QEC</code>; <code>SIMULATED</code>, <code>provider_job_id: null</code>, 0 s QPU) comparing superconducting heavy-hex (<code>ibm_fez</code>) and all-to-all trapped-ion QCCD (<code>H2-1</code>) architectures.</p><ul><li>Non-cancellable 16-<code>CZ</code> stabilizer-reflected echo probes across <code>K = 10</code> disjoint <code>T5</code> subgraphs over <code>M = 16</code> calibration windows achieve mean Spearman rank correlation +0.9333 vs +0.3871 for stale published calibration rankings (Delta = +0.5462, 95% bootstrap CI [+0.4594, +0.6288]).</li><li>Auditable Dijkstra + exact bitmask-DP MWPM space-time decoding achieves 100% single-fault recovery across <code>[[3,1,3]]</code> and Tomita-Svore <code>[[9,1,3]]</code>; <code>[[9,1,3]]</code> crosses cleanly at <code>R = 3</code> on native <code>H2-1</code> (2.26e-4 Pauli-frame vs 4.48e-4 bare) while losing its crossing completely under 3.2% heavy-hex readout drift.</li><li>Exact 5-qutrit Kraus modeling proves unmitigated <code>p_leak,CZ = 1.2e-3</code> inflates <code>[[3,1,3]]</code> logical error slope 2.74x (0.000691 to 0.001896) via persistent ancilla <code>|2&gt;</code> syndrome streaks (1.86% at <code>R = 9</code>), whereas full data+ancilla leakage reduction (<code>DQLR</code>) recovers 78.1% of the penalty (0.000955) with an exact crossover between 2.0e-4 and 5.0e-4 per-<code>CZ</code> leakage.</li></ul>",
+        "keywords": [
+          "quantum error correction",
+          "transmon leakage",
+          "leakage reduction unit",
+          "surface code",
+          "minimum-weight perfect matching",
+          "calibration staleness",
+          "placement screening",
+          "OSIRIS-ECHO",
+          "OSIRIS-QEC"
+        ],
+        "language": "eng",
+        "license": "cc-by-4.0",
+        "publication_date": "2026-11-23",
+        "publication_type": "preprint",
+        "related_identifiers": [
+          {
+            "identifier": "https://github.com/quantum-osiris/osiris-cli",
+            "relation": "isSupplementedBy",
+            "scheme": "url"
+          },
+          {
+            "identifier": "10.5281/zenodo.24486962",
+            "relation": "continues",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24424726",
+            "relation": "references",
+            "scheme": "doi"
+          }
+        ],
+        "title": "Pre-Execution Stabilizer-Reflected Placement Screening, Auditable Space-Time QEC Crossing, and 5-Qutrit |2> Leakage Reduction Requirements on Heavy-Hex vs. QCCD Architectures (OSIRIS-ECHO / Card C QEC)",
+        "upload_type": "publication",
+        "version": "1.0.0"
+      },
+      "paper_dir": "papers/echo_and_card_c_qec_gates",
+      "paper_key": "echo_and_card_c_qec_gates",
+      "pdf_compiled": true,
+      "sha256sums_check": {
+        "capsule_sha256": "13718224a89b16625355bd60a22b25489ded77dc154aea0aa63cb03b076a23f8",
+        "passed": true,
+        "sha256sums_sha256": "59b7f5e6c623a7dcdcbbe81ec8ca94706703f4656e6e7ed383f85ac9ee5b4d5e",
+        "verified_count": 15
+      },
+      "sys024_check": {
+        "flagged_claims": [],
+        "passed": true,
+        "quarantined_constants": [],
+        "surfaces_checked": [
+          "raw_tex",
+          "generated_tex",
+          "expanded_tex",
+          "zenodo_metadata"
+        ]
+      },
+      "total_bytes": 648474,
+      "total_files": 16
+    },
+    "heron_r2_calibration_staleness_and_colored_nulls": {
+      "bundle_sha256": "b0b584b4378e6c2255bafbd8909008358f9f5b6691105dec4282fceb7fa3a356",
+      "files": [
+        {
+          "required": true,
+          "sha256": "06d170f1ac1dce2f826ee164ecb838120f955e4732c2a7f9c884e64b95a95179",
+          "size_bytes": 57087,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/heron_r2_calibration_staleness_and_colored_nulls.tex",
+          "upload_name": "heron_r2_calibration_staleness_and_colored_nulls.tex"
+        },
+        {
+          "required": true,
+          "sha256": "1bafee2bfc55bd260ce49a4463c2bbcf119a5a2d2747fc3abebedeee0c4cb4b8",
+          "size_bytes": 13817,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/generated.tex",
+          "upload_name": "generated.tex"
+        },
+        {
+          "required": true,
+          "sha256": "a1337ed289bcfa7b55318e1e2d81e02ee5d3967c398886745e746ecb2397abd8",
+          "size_bytes": 101070,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/generate_unified_assets.py",
+          "upload_name": "generate_unified_assets.py"
+        },
+        {
+          "required": true,
+          "sha256": "65cac6337ebc82e41557478b34cc2a63ec9fb3dc006385a7f52fb41c46624503",
+          "size_bytes": 9611,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/fig1_tmap_sign_reversal_three_qpus.pdf",
+          "upload_name": "fig1_tmap_sign_reversal_three_qpus.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "16f9e0a7de490c7483ec2f37a4d9c7d9f3f5f09f79ac42ab0066c606a999a51b",
+          "size_bytes": 13134,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/fig1_tmap_sign_reversal_three_qpus.svg",
+          "upload_name": "fig1_tmap_sign_reversal_three_qpus.svg"
+        },
+        {
+          "required": true,
+          "sha256": "8f515e7117e96ac79dad98470e82e57af9d914fe6d09da6fa91950c9130cc024",
+          "size_bytes": 31322,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/fig2_ro06_07_staleness_persistence.pdf",
+          "upload_name": "fig2_ro06_07_staleness_persistence.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "00a981f2638d9141c1ee46b1855fe926415ee830780be6c36963f6fd248232a2",
+          "size_bytes": 24596,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/fig2_ro06_07_staleness_persistence.svg",
+          "upload_name": "fig2_ro06_07_staleness_persistence.svg"
+        },
+        {
+          "required": true,
+          "sha256": "9d1cafce06d0b28d16412a9a65ddd179c46579c546158f38a09b7bde4393609b",
+          "size_bytes": 8912,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/fig3_cn01_colored_noise_heldout_gate.pdf",
+          "upload_name": "fig3_cn01_colored_noise_heldout_gate.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "a555a0909e1701d368c14ce0c661f1998d069dd98e5877a83dcf271ebfffdb5d",
+          "size_bytes": 13840,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/fig3_cn01_colored_noise_heldout_gate.svg",
+          "upload_name": "fig3_cn01_colored_noise_heldout_gate.svg"
+        },
+        {
+          "required": true,
+          "sha256": "f90aa89d48032f47b052fc5504505b81b9367f3d563948e6fbd4426654d15950",
+          "size_bytes": 37883,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/reproducibility_capsule.json",
+          "upload_name": "reproducibility_capsule.json"
+        },
+        {
+          "required": true,
+          "sha256": "a310b033a260095b9aae6e02a558da6856833124830c9a647a6b1492a84e8064",
+          "size_bytes": 1140,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/SHA256SUMS.txt",
+          "upload_name": "SHA256SUMS.txt"
+        },
+        {
+          "required": true,
+          "sha256": "62d110e0611ac6e0607373a150b223aaf0abfcf9a8c401b1a266d2f9e08372c4",
+          "size_bytes": 14488,
+          "source_relpath": "docs/phase3/PHASE3_PREREG_AMENDMENTS.md",
+          "upload_name": "PHASE3_PREREG_AMENDMENTS.md"
+        },
+        {
+          "required": false,
+          "sha256": "c13823b8c7e0956956faad1afb388e55c93a267ce7cdb422904c8ab8f9da0e37",
+          "size_bytes": 98656,
+          "source_relpath": "papers/heron_r2_calibration_staleness_and_colored_nulls/heron_r2_calibration_staleness_and_colored_nulls.pdf",
+          "upload_name": "heron_r2_calibration_staleness_and_colored_nulls.pdf"
+        }
+      ],
+      "metadata": {
+        "access_right": "open",
+        "creators": [
+          {
+            "affiliation": "Agile Defense Systems LLC",
+            "name": "Davis, Devin Phillip"
+          }
+        ],
+        "description": "<p>Unified synthesis of 7 preregistered hardware campaigns (42 IBM Quantum jobs, 1,062 PUBs, 2,174,976 physical circuit shots, 673 s QPU) across all three 156-qubit IBM Heron r2 processors (<code>ibm_marrakesh</code>, <code>ibm_fez</code>, and <code>ibm_kingston</code>).</p><ul><li>In 40-qubit compilation benchmarks at fixed 39-CZ depth 66 (<code>TMAP-02</code>&ndash;<code>TMAP-05</code>), calibration-ranked vs median path fidelity reversed from +10.54 pp to &minus;4.29 pp four days later due to an unflagged q46 readout excursion (35.0% actual vs 1.1% published), and repeating a pre-job readout-probe selector 82&ndash;85 minutes apart flipped the probe-vs-calibration sign on all three processors while tensored readout mitigation restored calibration-path superiority on all three.</li><li>Longitudinal monitoring and isolation experiments (<code>RO-06</code> and <code>RO-07</code>, 27 jobs, 516,096 shots) show hidden faults (&gt;15% actual vs &lt;3% listed) are transient (6 of 6 recovered below 5%), persist across 15-minute rounds at 87.4% (Fisher OR 1,095), and exhibit &le;1.16 pp multiplexing shift (&le;1.61 pp neighbor state-flip shift), tracing reversals to calibration snapshots static up to 16.0 h rather than readout crosstalk.</li><li>Multiplexed DD spectroscopy across 10 couplers &ge;5 hops apart (<code>CN-01</code>, 499,712 shots) gave null mechanistic contrasts (C_DFS = +0.43 pp, p_Holm = 0.47) while white-noise-only GLS falsely favored a non-local OU bath by Delta-BIC = 10,263 before failing its preregistered 6-coupler held-out gate (p = 0.82); a 550-replicate synthetic audit proves white-noise nulls misclassify 100% of local 1/f dephasing whereas local colored-noise nulls cut false non-local selection to 0%.</li></ul>",
+        "keywords": [
+          "quantum benchmarking",
+          "calibration staleness",
+          "readout error",
+          "telegraph noise",
+          "colored dephasing",
+          "dynamical decoupling",
+          "IBM Heron r2",
+          "ibm_marrakesh",
+          "ibm_fez",
+          "ibm_kingston",
+          "preregistration"
+        ],
+        "language": "eng",
+        "license": "cc-by-4.0",
+        "publication_date": "2026-11-23",
+        "publication_type": "article",
+        "related_identifiers": [
+          {
+            "identifier": "https://github.com/quantum-osiris/osiris-cli",
+            "relation": "isSupplementedBy",
+            "scheme": "url"
+          },
+          {
+            "identifier": "10.5281/zenodo.24406426",
+            "relation": "compiles",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24406435",
+            "relation": "compiles",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24406496",
+            "relation": "compiles",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24406525",
+            "relation": "compiles",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24406640",
+            "relation": "compiles",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24407001",
+            "relation": "compiles",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24407538",
+            "relation": "compiles",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24407875",
+            "relation": "compiles",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24407897",
+            "relation": "compiles",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24419327",
+            "relation": "compiles",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24420902",
+            "relation": "compiles",
+            "scheme": "doi"
+          }
+        ],
+        "title": "Calibration Staleness, Transient Readout Telegraphing, and Colored-Noise False Positives Across Three 156-Qubit Superconducting Quantum Processors",
+        "upload_type": "publication",
+        "version": "1.0.0"
+      },
+      "paper_dir": "papers/heron_r2_calibration_staleness_and_colored_nulls",
+      "paper_key": "heron_r2_calibration_staleness_and_colored_nulls",
+      "pdf_compiled": true,
+      "sha256sums_check": {
+        "capsule_sha256": "f90aa89d48032f47b052fc5504505b81b9367f3d563948e6fbd4426654d15950",
+        "passed": true,
+        "sha256sums_sha256": "a310b033a260095b9aae6e02a558da6856833124830c9a647a6b1492a84e8064",
+        "verified_count": 11
+      },
+      "sys024_check": {
+        "flagged_claims": [],
+        "passed": true,
+        "quarantined_constants": [],
+        "surfaces_checked": [
+          "raw_tex",
+          "generated_tex",
+          "expanded_tex",
+          "zenodo_metadata"
+        ]
+      },
+      "total_bytes": 425556,
+      "total_files": 13
+    },
+    "nonabelian_2bga_and_adv1": {
+      "bundle_sha256": "9249a1c28aef8cbb5475a587851aef3e3e4e6a39ec239c238eb1ff6ac76036ad",
+      "files": [
+        {
+          "required": true,
+          "sha256": "fb5cdbfa8e12076429e0488bf04887cd18255f79d38986080e882fc662b45c3b",
+          "size_bytes": 32486,
+          "source_relpath": "papers/nonabelian_2bga_and_adv1/nonabelian_2bga_and_adv1.tex",
+          "upload_name": "nonabelian_2bga_and_adv1.tex"
+        },
+        {
+          "required": true,
+          "sha256": "e19c3ffa9fdea76a0e2a57f51445273f88895db80c337a1f29f1867d65ebc661",
+          "size_bytes": 5815,
+          "source_relpath": "papers/nonabelian_2bga_and_adv1/generated.tex",
+          "upload_name": "generated.tex"
+        },
+        {
+          "required": true,
+          "sha256": "e9ec9630ce8eae83b06d03e1e6bfd6eb5cf19294190b045ebd3e8a619e890db7",
+          "size_bytes": 57002,
+          "source_relpath": "papers/nonabelian_2bga_and_adv1/generate_2bga_adv1_assets.py",
+          "upload_name": "generate_2bga_adv1_assets.py"
+        },
+        {
+          "required": true,
+          "sha256": "51261d84a0bbd3452abd5c4bd688131f36d95f73affd3d5982cb10247fa62994",
+          "size_bytes": 12695,
+          "source_relpath": "papers/nonabelian_2bga_and_adv1/fig1_odd_k_nonabelian_2bga_codes_and_bposd.svg",
+          "upload_name": "fig1_odd_k_nonabelian_2bga_codes_and_bposd.svg"
+        },
+        {
+          "required": true,
+          "sha256": "6c31f2fc4d472c44b498445e7cfdeb66f687d08ac580579f959d790475323eed",
+          "size_bytes": 14117,
+          "source_relpath": "papers/nonabelian_2bga_and_adv1/fig1_odd_k_nonabelian_2bga_codes_and_bposd.pdf",
+          "upload_name": "fig1_odd_k_nonabelian_2bga_codes_and_bposd.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "aeaa93292a10a9abe84796e806920279579ebfacd4da8ff0a186c066ceec3a35",
+          "size_bytes": 15328,
+          "source_relpath": "papers/nonabelian_2bga_and_adv1/fig2_adv1_three_attack_ablation_m6.svg",
+          "upload_name": "fig2_adv1_three_attack_ablation_m6.svg"
+        },
+        {
+          "required": true,
+          "sha256": "b5aca603d8f7142ecc8e13df91355f4ca9f85ce91284fd4ecf823a56b16b5816",
+          "size_bytes": 16494,
+          "source_relpath": "papers/nonabelian_2bga_and_adv1/fig2_adv1_three_attack_ablation_m6.pdf",
+          "upload_name": "fig2_adv1_three_attack_ablation_m6.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "39afb25baf3002731c6389a30e020d7333f7f85a39ccabf7772da250dfbda45a",
+          "size_bytes": 2507,
+          "source_relpath": "papers/nonabelian_2bga_and_adv1/reproducibility_capsule.json",
+          "upload_name": "reproducibility_capsule.json"
+        },
+        {
+          "required": true,
+          "sha256": "d57ec00041374a0f9752b7d65d966abe59e53a74cc018c0309f82bce16db6542",
+          "size_bytes": 1683,
+          "source_relpath": "papers/nonabelian_2bga_and_adv1/SHA256SUMS.txt",
+          "upload_name": "SHA256SUMS.txt"
+        },
+        {
+          "required": true,
+          "sha256": "8827f5761ff47037f6444be9b0a1b3f01bf638fabac4f25e6eeefaa5e1c2353e",
+          "size_bytes": 44463,
+          "source_relpath": "qldpc_nonabelian/nonabelian_2bga.py",
+          "upload_name": "nonabelian_2bga.py"
+        },
+        {
+          "required": true,
+          "sha256": "bbf42da6c61662dc05c9b2aab79a7ce028f6fc1481599171db44d5510a6928ad",
+          "size_bytes": 25764,
+          "source_relpath": "qldpc_nonabelian/artifacts/nonabelian_2bga_report.json",
+          "upload_name": "nonabelian_2bga_report.json"
+        },
+        {
+          "required": true,
+          "sha256": "7ea55e9df640b122fa8447b6a7b045d058e39b9163f10362a24453e1e51a7da9",
+          "size_bytes": 16061,
+          "source_relpath": "adv1/looped_peaked.py",
+          "upload_name": "looped_peaked.py"
+        },
+        {
+          "required": true,
+          "sha256": "5acce4798fe3e880851d922d24cd506e6e3bec80f5c1d46dc45f8e5f58d32b2e",
+          "size_bytes": 23156,
+          "source_relpath": "adv1/pregate.py",
+          "upload_name": "pregate.py"
+        },
+        {
+          "required": true,
+          "sha256": "85c85e07b9b9d9d01ae527dac4134d5ac3f18d93aeaae2bbccbbb739b1653b13",
+          "size_bytes": 30098,
+          "source_relpath": "adv1/artifacts/adv1_pregate_report.json",
+          "upload_name": "adv1_pregate_report.json"
+        },
+        {
+          "required": false,
+          "sha256": "ab3a2979d4fcc27d81d1afd177ddf91c5487203bc955adf46de94482653e095b",
+          "size_bytes": 72537,
+          "source_relpath": "papers/nonabelian_2bga_and_adv1/nonabelian_2bga_and_adv1.pdf",
+          "upload_name": "nonabelian_2bga_and_adv1.pdf"
+        }
+      ],
+      "metadata": {
+        "access_right": "open",
+        "creators": [
+          {
+            "affiliation": "Agile Defense Systems LLC",
+            "name": "Davis, Devin Phillip"
+          }
+        ],
+        "description": "<p>Algebraic proofs and reproducible SIMULATED benchmarks (<code>provider_job_id: null</code>) calibrated to the 98-qubit Quantinuum <code>Helios-1</code> all-to-all QCCD architecture across non-abelian quantum LDPC coding and pre-submission peaked-circuit classical-hardness gating.</p><ul><li>Proves via group-inversion anti-automorphism and Frobenius / Wedderburn&ndash;Artin duality that unquotiented regular two-block group-algebra (2BGA) CSS codes over F_2[G] satisfy rank(H_X) = rank(H_Z) identically for every finite group G, forcing even logical dimension k (0 violations across 6,480 subset pairs over 11 non-abelian groups).</li><li>Breaking left-right regularity via subgroup-quotient cosets (including D_9/Z_2 with n = 21, k = 3) or symplectic minimum-weight gauge pinning yields 16 odd-k (k in {1, 3, 5}, d &ge; 4) non-abelian CSS codes&mdash;including exact D_9 [[36,3,6]], C_7 x| C_3 [[42,3,6]], and ISD-witnessed C_19 x| C_3 [[114,3,12]] (kd^2/n = 3.7895)&mdash;benchmarked under log-domain Sum-Product BP+OSD-CS decoding.</li><li>Formulates the fail-closed ADV-1 pre-gate requiring candidate peaked circuits to defeat bounded-chi MPS (chi &le; 128), truncated Pauli-path (w_max &le; 4), and causal light-cone (&le; 20 qubits) attacks; appending the 15-CX involution M_6 = J_6 - I_6 (mod 2) eliminates weight-four Pauli leakage and yields 24-qubit and 30-qubit chorded circuits surviving all three classical attacks (predicted Helios-1 peaks 0.3908 and 0.3508).</li></ul>",
+        "keywords": [
+          "quantum LDPC codes",
+          "non-abelian group algebra",
+          "two-block group-algebra codes",
+          "BP+OSD decoding",
+          "peaked circuits",
+          "classical hardness pre-gate",
+          "Quantinuum Helios",
+          "QCCD"
+        ],
+        "language": "eng",
+        "license": "cc-by-4.0",
+        "publication_date": "2026-11-23",
+        "publication_type": "preprint",
+        "related_identifiers": [
+          {
+            "identifier": "https://github.com/quantum-osiris/osiris-cli",
+            "relation": "isSupplementedBy",
+            "scheme": "url"
+          }
+        ],
+        "title": "Left-Right Rank Duality in Non-Abelian Two-Block Group-Algebra Quantum LDPC Codes and a Three-Attack Classical-Hardness Pre-Gate for Looped Non-Mirror Peaked Circuits",
+        "upload_type": "publication",
+        "version": "1.0.0"
+      },
+      "paper_dir": "papers/nonabelian_2bga_and_adv1",
+      "paper_key": "nonabelian_2bga_and_adv1",
+      "pdf_compiled": true,
+      "sha256sums_check": {
+        "capsule_sha256": "39afb25baf3002731c6389a30e020d7333f7f85a39ccabf7772da250dfbda45a",
+        "passed": true,
+        "sha256sums_sha256": "d57ec00041374a0f9752b7d65d966abe59e53a74cc018c0309f82bce16db6542",
+        "verified_count": 14
+      },
+      "sys024_check": {
+        "flagged_claims": [],
+        "passed": true,
+        "quarantined_constants": [],
+        "surfaces_checked": [
+          "raw_tex",
+          "generated_tex",
+          "expanded_tex",
+          "zenodo_metadata"
+        ]
+      },
+      "total_bytes": 370206,
+      "total_files": 15
+    },
+    "rep3_echo_fez_and_multidistance_qec": {
+      "bundle_sha256": "a13a7ea5f8545b93bb048f6fb534f59ce83033c5e1dafd7ee11b8bfaeb9d57bc",
+      "files": [
+        {
+          "required": true,
+          "sha256": "da82b4138a52784103ebc19e7c52f76f67bb13154a17fa3625debb78204db62c",
+          "size_bytes": 28858,
+          "source_relpath": "papers/rep3_echo_fez_and_multidistance_qec/rep3_echo_fez_and_multidistance_qec.tex",
+          "upload_name": "rep3_echo_fez_and_multidistance_qec.tex"
+        },
+        {
+          "required": true,
+          "sha256": "3e32f13bed4f8d8e2d9564392fd69cfc5380f153140c44724ed30921693538ee",
+          "size_bytes": 14366,
+          "source_relpath": "papers/rep3_echo_fez_and_multidistance_qec/generated.tex",
+          "upload_name": "generated.tex"
+        },
+        {
+          "required": true,
+          "sha256": "406bd0d809b8db7211b2c2fb0272b2a27676e1aada416043447e871fea976d91",
+          "size_bytes": 93309,
+          "source_relpath": "papers/rep3_echo_fez_and_multidistance_qec/generate_rep3_echo_multidist_paper_assets.py",
+          "upload_name": "generate_rep3_echo_multidist_paper_assets.py"
+        },
+        {
+          "required": true,
+          "sha256": "50e90c963990f9dcf6e92a0b40b6d4e60f6fa2026325535d7815586bf76e9c94",
+          "size_bytes": 17660,
+          "source_relpath": "papers/rep3_echo_fez_and_multidistance_qec/fig1_rep3_fez_live_crossing_and_echo_10t5.svg",
+          "upload_name": "fig1_rep3_fez_live_crossing_and_echo_10t5.svg"
+        },
+        {
+          "required": true,
+          "sha256": "dc6fd4c70f7ee3fe91d20ebd24b0acd7bbb138fc1b450f075c82a991f3422cb5",
+          "size_bytes": 15223,
+          "source_relpath": "papers/rep3_echo_fez_and_multidistance_qec/fig1_rep3_fez_live_crossing_and_echo_10t5.pdf",
+          "upload_name": "fig1_rep3_fez_live_crossing_and_echo_10t5.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "1afc6ed6a5bd4e3fbc29b57d4a53289e47e3c842f144f24719dd500e70bb473f",
+          "size_bytes": 13847,
+          "source_relpath": "papers/rep3_echo_fez_and_multidistance_qec/fig2_multidistance_d3_d5_d7_threshold_and_lambda.svg",
+          "upload_name": "fig2_multidistance_d3_d5_d7_threshold_and_lambda.svg"
+        },
+        {
+          "required": true,
+          "sha256": "b66b94cc745169903044c7d97b883569d86813022fa76fb3c5ab9b76c8cc8d8d",
+          "size_bytes": 13483,
+          "source_relpath": "papers/rep3_echo_fez_and_multidistance_qec/fig2_multidistance_d3_d5_d7_threshold_and_lambda.pdf",
+          "upload_name": "fig2_multidistance_d3_d5_d7_threshold_and_lambda.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "698bb2e0a0b294f95bf92e70ba2ef809809d8096f5d198739beaee8f8c767790",
+          "size_bytes": 5058,
+          "source_relpath": "papers/rep3_echo_fez_and_multidistance_qec/reproducibility_capsule.json",
+          "upload_name": "reproducibility_capsule.json"
+        },
+        {
+          "required": true,
+          "sha256": "7e3a8879a3300820eec21e064b1a823c9aa67c5e92489c887a37f92daf374554",
+          "size_bytes": 3593,
+          "source_relpath": "papers/rep3_echo_fez_and_multidistance_qec/SHA256SUMS.txt",
+          "upload_name": "SHA256SUMS.txt"
+        },
+        {
+          "required": true,
+          "sha256": "291c3c363983a2169537fda159fc668763d55ae36a6864db55c3c8a3e48032d3",
+          "size_bytes": 2287,
+          "source_relpath": "experiments/rep3_fez_staged/PRE_REGISTRATION.md",
+          "upload_name": "rep3_fez_PRE_REGISTRATION.md"
+        },
+        {
+          "required": true,
+          "sha256": "f675af6568c83160caceecc6bb7dc6c4f9eb105dccd69a3ffd104ab28b9f0467",
+          "size_bytes": 20045,
+          "source_relpath": "experiments/rep3_fez_staged/stage_and_harvest_rep3_fez.py",
+          "upload_name": "stage_and_harvest_rep3_fez.py"
+        },
+        {
+          "required": true,
+          "sha256": "332fe7728e990e3ca8aa9204c734b0129469ade5fe99c07115c80804103cd2dc",
+          "size_bytes": 7223,
+          "source_relpath": "experiments/rep3_fez_staged/physical_rep3_fez_results.json",
+          "upload_name": "physical_rep3_fez_results.json"
+        },
+        {
+          "required": true,
+          "sha256": "7144531ba363b0097fbe7202d2b5ad15dd7430011d79275286cefaff2ae17753",
+          "size_bytes": 1473,
+          "source_relpath": "experiments/rep3_fez_staged/rep3_fez_submitted_job.json",
+          "upload_name": "rep3_fez_submitted_job.json"
+        },
+        {
+          "required": true,
+          "sha256": "f67c41a2ac6735ea8e9fd512a5c3d8e601352ce2037fce8abc2abcc110ad49c1",
+          "size_bytes": 18168,
+          "source_relpath": "experiments/rep3_fez_staged/rep3_fez_staging_manifest.json",
+          "upload_name": "rep3_fez_staging_manifest.json"
+        },
+        {
+          "required": true,
+          "sha256": "428275ded50d8bc0c29e409b153657c2d087df4784b774f488c5bc5dc8d2b6de",
+          "size_bytes": 761,
+          "source_relpath": "experiments/rep3_fez_staged/rep3_fez_calibration_snapshot.json",
+          "upload_name": "rep3_fez_calibration_snapshot.json"
+        },
+        {
+          "required": true,
+          "sha256": "2af0e73634a873bff1429e5369f969b58ea19fac5ed57128dfd030e5df28f067",
+          "size_bytes": 8150,
+          "source_relpath": "experiments/rep3_fez_staged/physical_rep3_fez_raw_counts.json.gz",
+          "upload_name": "physical_rep3_fez_raw_counts.json.gz"
+        },
+        {
+          "required": true,
+          "sha256": "f240d445acc36a69ab2a2604132fa8fc8a0dd5c45130cd8d641b6780fcecc83a",
+          "size_bytes": 396620,
+          "source_relpath": "experiments/rep3_fez_staged/rep3_fez_staged_circuits.qpy",
+          "upload_name": "rep3_fez_staged_circuits.qpy"
+        },
+        {
+          "required": true,
+          "sha256": "fa43b80df1aa9078995da59806fe5f72d906294fea73be83a3bdc0705bb8b331",
+          "size_bytes": 2437,
+          "source_relpath": "experiments/echo_fez_staged/PRE_REGISTRATION.md",
+          "upload_name": "echo_fez_PRE_REGISTRATION.md"
+        },
+        {
+          "required": true,
+          "sha256": "94fb5406475c5cc6c1efe72bb185f589873ba86d14474de347131515d24f28f4",
+          "size_bytes": 15359,
+          "source_relpath": "experiments/echo_fez_staged/stage_and_harvest_echo_fez.py",
+          "upload_name": "stage_and_harvest_echo_fez.py"
+        },
+        {
+          "required": true,
+          "sha256": "8c9340dd6e7c158e8b8111ed044e58bdb8ed391fcfa6836038b8c03adcfcf440",
+          "size_bytes": 8143,
+          "source_relpath": "experiments/echo_fez_staged/physical_echo_fez_results.json",
+          "upload_name": "physical_echo_fez_results.json"
+        },
+        {
+          "required": true,
+          "sha256": "4505461eef4f020c0d902d0db0e85a186811814dff416e82b92ea5b3565d956d",
+          "size_bytes": 1470,
+          "source_relpath": "experiments/echo_fez_staged/echo_fez_submitted_job.json",
+          "upload_name": "echo_fez_submitted_job.json"
+        },
+        {
+          "required": true,
+          "sha256": "c1445a0c32f22fd3859ff5362f5e92fd9d1fb673fcbfbc57306b2daa600a3845",
+          "size_bytes": 82726,
+          "source_relpath": "experiments/echo_fez_staged/echo_fez_staging_manifest.json",
+          "upload_name": "echo_fez_staging_manifest.json"
+        },
+        {
+          "required": true,
+          "sha256": "df7a01b97598e9c525d1386a3f7f1ad46e89611191182ee8f6490269f74f23d1",
+          "size_bytes": 3360,
+          "source_relpath": "experiments/echo_fez_staged/echo_fez_calibration_snapshot.json",
+          "upload_name": "echo_fez_calibration_snapshot.json"
+        },
+        {
+          "required": true,
+          "sha256": "db19dfe6dd7604305cabfb5d1f430c722aaf7fbb019df554d6dd1a06d0793e53",
+          "size_bytes": 8850,
+          "source_relpath": "experiments/echo_fez_staged/physical_echo_fez_raw_counts.json.gz",
+          "upload_name": "physical_echo_fez_raw_counts.json.gz"
+        },
+        {
+          "required": true,
+          "sha256": "538af9bec5fd1ab2536272e5b33c50021d4e87247cb6f84cbbb415df3b406011",
+          "size_bytes": 2593970,
+          "source_relpath": "experiments/echo_fez_staged/echo_fez_staged_circuits.qpy",
+          "upload_name": "echo_fez_staged_circuits.qpy"
+        },
+        {
+          "required": true,
+          "sha256": "941aff7ced0eff5c4697933f7ca161bd67573f0ba2bd062a2c04e7e4ec5d669d",
+          "size_bytes": 83852,
+          "source_relpath": "experiments/qec_card_c/qec_multidistance_scaling.py",
+          "upload_name": "qec_multidistance_scaling.py"
+        },
+        {
+          "required": true,
+          "sha256": "7cda9f4ac37aec94326dd8ff7a262078f535d67296e4c641f1904f4965e1e8a1",
+          "size_bytes": 102980,
+          "source_relpath": "experiments/qec_card_c/artifacts/card_c_multidistance_threshold_report.json",
+          "upload_name": "card_c_multidistance_threshold_report.json"
+        },
+        {
+          "required": false,
+          "sha256": "e36002ade9e4ccfa35d1765178693241e2cd1e21b4d93b4cf967a2a342d4750c",
+          "size_bytes": 92248,
+          "source_relpath": "papers/rep3_echo_fez_and_multidistance_qec/rep3_echo_fez_and_multidistance_qec.pdf",
+          "upload_name": "rep3_echo_fez_and_multidistance_qec.pdf"
+        }
+      ],
+      "metadata": {
+        "access_right": "open",
+        "creators": [
+          {
+            "affiliation": "Agile Defense Systems LLC",
+            "name": "Davis, Devin Phillip"
+          }
+        ],
+        "description": "<p>Two write-ahead preregistered <code>HARDWARE_ATTESTED</code> experiments on the 156-qubit IBM Heron r2 processor <code>ibm_fez</code> (110,592 total physical circuit shots, 35 s QPU) paired with exact Edmonds Blossom multi-distance <code>d in {3, 5, 7}</code> surface-code threshold and error-suppression factor <code>Lambda_{d -&gt; d+2}</code> scaling simulations (<code>SIMULATED</code>, <code>provider_job_id: null</code>).</p><ul><li>In <code>OSIRIS-QEC-REP3-FEZ</code> (job <code>dc35d4inj2vs73dhmsog</code>, 96 dynamic <code>measure + reset + if_test</code> PUBs x 512 = 49,152 shots on 5-qubit chain <code>[58, 71, 70, 69, 78]</code>, 16 s QPU), both offline space-time MWPM Pauli-frame tracking (Arm 4a = 0.0872 at R = 5) and real-time hardware <code>if_test</code> conditional X feed-forward (Arm 4b = 0.0980 at R = 5) cross below Arm 1 unencoded transport (0.2770) and Arm 2 no-correction MCMR (0.1230, paired t = 9.0131, p = 0.006043) across 3 of 3 randomized blocks at R = 3 and R = 5, while consecutive ancilla detector streaks exceed independent Bernoulli predictions by 2.34x to 2.90x.</li><li>In <code>OSIRIS-ECHO-FEZ</code> (job <code>dc35e35s2omc738cvcug</code>, 240 PUBs x 256 = 61,440 shots across 10 disjoint 5-qubit <code>T5</code> subgraphs = 50 transmons, 19 s QPU), the 16-<code>CZ</code> stabilizer-reflected echo probe selects the true oracle-best subgraph <code>pid = 1</code> (<code>[5, 6, 7, 8, 17]</code>) with 0.0000 top-1 regret (0.6594 composite), outperforms published calibration on 24-<code>CZ</code> non-Clifford mirror circuits (+0.9030 vs +0.7576), and under post-hoc SPAM normalization (<code>ECHO / ID_0CZ</code>) achieves Spearman rank correlation +0.9030 composite and +0.9515 (p = 2.28e-5) on 72-<code>CZ</code> <code>2T</code> group inversion.</li><li>Exact Edmonds Blossom polynomial MWPM decoding (0 / 3,600 mismatches vs exact bitmask-DP on d = 3) across hook-safe rotated surface codes <code>[[9,1,3]]</code>, <code>[[25,1,5]]</code>, and <code>[[49,1,7]]</code> yields circuit-level threshold 1.124% (13.81% for repetition codes), with <code>Lambda_{3-&gt;5} = 6.96</code> and <code>Lambda_{5-&gt;7} = 13.78</code> on <code>H2-1</code> versus threshold collapse <code>Lambda_{3-&gt;5} = 1.023</code> under 3.2% heavy-hex readout drift.</li></ul>",
+        "keywords": [
+          "quantum error correction",
+          "mid-circuit measurement and reset",
+          "real-time feed-forward",
+          "surface code threshold",
+          "minimum-weight perfect matching",
+          "Edmonds Blossom algorithm",
+          "placement screening",
+          "IBM Heron r2",
+          "ibm_fez",
+          "OSIRIS-QEC-REP3-FEZ",
+          "OSIRIS-ECHO-FEZ"
+        ],
+        "language": "eng",
+        "license": "cc-by-4.0",
+        "publication_date": "2026-11-23",
+        "publication_type": "preprint",
+        "related_identifiers": [
+          {
+            "identifier": "https://github.com/quantum-osiris/osiris-cli",
+            "relation": "isSupplementedBy",
+            "scheme": "url"
+          },
+          {
+            "identifier": "10.5281/zenodo.24520746",
+            "relation": "continues",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24486962",
+            "relation": "references",
+            "scheme": "doi"
+          }
+        ],
+        "title": "Write-Ahead Dynamic Repetition-Code Crossing, 10-Patch Stabilizer-Reflected Placement Screening on 156-Qubit ibm_fez, and Multi-Distance d in {3, 5, 7} Surface-Code Threshold Scaling (OSIRIS-QEC-REP3-FEZ / OSIRIS-ECHO-FEZ)",
+        "upload_type": "publication",
+        "version": "1.0.0"
+      },
+      "paper_dir": "papers/rep3_echo_fez_and_multidistance_qec",
+      "paper_key": "rep3_echo_fez_and_multidistance_qec",
+      "pdf_compiled": true,
+      "sha256sums_check": {
+        "capsule_sha256": "698bb2e0a0b294f95bf92e70ba2ef809809d8096f5d198739beaee8f8c767790",
+        "passed": true,
+        "sha256sums_sha256": "7e3a8879a3300820eec21e064b1a823c9aa67c5e92489c887a37f92daf374554",
+        "verified_count": 27
+      },
+      "sys024_check": {
+        "flagged_claims": [],
+        "passed": true,
+        "quarantined_constants": [],
+        "surfaces_checked": [
+          "raw_tex",
+          "generated_tex",
+          "expanded_tex",
+          "zenodo_metadata"
+        ]
+      },
+      "total_bytes": 3655519,
+      "total_files": 28
+    },
+    "rep5_fez_softmwpm_and_bt2t004_ladder": {
+      "bundle_sha256": "b2cdf37b77f453ebad22d6ee9bbe883d537bd34374d691b5e6b484fcc3df1c1c",
+      "files": [
+        {
+          "required": true,
+          "sha256": "c8818827d49f9b527542f9f02ae22e2484abd11ca807a51a3786c7c468d7c585",
+          "size_bytes": 34178,
+          "source_relpath": "papers/rep5_fez_softmwpm_and_bt2t004_ladder/rep5_fez_softmwpm_and_bt2t004_ladder.tex",
+          "upload_name": "rep5_fez_softmwpm_and_bt2t004_ladder.tex"
+        },
+        {
+          "required": true,
+          "sha256": "8bbc044a8249cda1ce90344d67d3ca0193a012265bf0edfbe103649c089f205d",
+          "size_bytes": 14600,
+          "source_relpath": "papers/rep5_fez_softmwpm_and_bt2t004_ladder/generated.tex",
+          "upload_name": "generated.tex"
+        },
+        {
+          "required": true,
+          "sha256": "620cf0c193dec3f62f6861a18f4a241af9af3bbfe0871fc8f456b184925f9efb",
+          "size_bytes": 97653,
+          "source_relpath": "papers/rep5_fez_softmwpm_and_bt2t004_ladder/generate_rep5_softmwpm_bt2t004_paper_assets.py",
+          "upload_name": "generate_rep5_softmwpm_bt2t004_paper_assets.py"
+        },
+        {
+          "required": true,
+          "sha256": "c807beb59c12c899c367c699a21b0ca9d1392aabdfe0daa7ce2fbfff413e0f33",
+          "size_bytes": 13065,
+          "source_relpath": "papers/rep5_fez_softmwpm_and_bt2t004_ladder/fig1_rep5_fez_lambda35_and_soft_drift_mwpm.svg",
+          "upload_name": "fig1_rep5_fez_lambda35_and_soft_drift_mwpm.svg"
+        },
+        {
+          "required": true,
+          "sha256": "ed53efec34daac5ec7b4420a92e6cef753a979a58017d35da20b22b969d35bb6",
+          "size_bytes": 11927,
+          "source_relpath": "papers/rep5_fez_softmwpm_and_bt2t004_ladder/fig1_rep5_fez_lambda35_and_soft_drift_mwpm.pdf",
+          "upload_name": "fig1_rep5_fez_lambda35_and_soft_drift_mwpm.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "e4f5fe5ef8e8030f74ab2ab4f42e947672f973ab6f8a6f495a018efdd9d43a4d",
+          "size_bytes": 14470,
+          "source_relpath": "papers/rep5_fez_softmwpm_and_bt2t004_ladder/fig2_bt2t004_two_plaquette_ladder_confinement_and_strang.svg",
+          "upload_name": "fig2_bt2t004_two_plaquette_ladder_confinement_and_strang.svg"
+        },
+        {
+          "required": true,
+          "sha256": "ce9639be67523d532ee6a2f2c32beebbc1dd9d23a29d5a5c557bb08f09409e8e",
+          "size_bytes": 18690,
+          "source_relpath": "papers/rep5_fez_softmwpm_and_bt2t004_ladder/fig2_bt2t004_two_plaquette_ladder_confinement_and_strang.pdf",
+          "upload_name": "fig2_bt2t004_two_plaquette_ladder_confinement_and_strang.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "5d69f875f1335902d986a41fead18b94b0cc0c2cd3eeec0d5761b3a451d8a321",
+          "size_bytes": 5389,
+          "source_relpath": "papers/rep5_fez_softmwpm_and_bt2t004_ladder/reproducibility_capsule.json",
+          "upload_name": "reproducibility_capsule.json"
+        },
+        {
+          "required": true,
+          "sha256": "2b241c26e7518858b8a47e241d38df925bb61c8dea533e6d4cb266df3ba79e9f",
+          "size_bytes": 2980,
+          "source_relpath": "papers/rep5_fez_softmwpm_and_bt2t004_ladder/SHA256SUMS.txt",
+          "upload_name": "SHA256SUMS.txt"
+        },
+        {
+          "required": true,
+          "sha256": "18af4ae9aa2e0560475d25239a61dcc4a93e99216c8168822de22c3520d98214",
+          "size_bytes": 1968,
+          "source_relpath": "experiments/rep5_fez_staged/PRE_REGISTRATION.md",
+          "upload_name": "rep5_fez_PRE_REGISTRATION.md"
+        },
+        {
+          "required": true,
+          "sha256": "05f347abbd4d0ac6c9d11a72d0c69057e60850f794be70f701a58d83cab99f15",
+          "size_bytes": 22031,
+          "source_relpath": "experiments/rep5_fez_staged/stage_and_harvest_rep5_fez.py",
+          "upload_name": "stage_and_harvest_rep5_fez.py"
+        },
+        {
+          "required": true,
+          "sha256": "9e6ce1adbce6b1d0ae0f51541b81369e0ca51b3a81343476738ccce2671a853f",
+          "size_bytes": 3717,
+          "source_relpath": "experiments/rep5_fez_staged/physical_rep5_fez_results.json",
+          "upload_name": "physical_rep5_fez_results.json"
+        },
+        {
+          "required": true,
+          "sha256": "d37f242f762be71c80f8364649c8f1833fa663969e729ab2ac788b496f59d2b4",
+          "size_bytes": 929,
+          "source_relpath": "experiments/rep5_fez_staged/rep5_fez_submitted_job.json",
+          "upload_name": "rep5_fez_submitted_job.json"
+        },
+        {
+          "required": true,
+          "sha256": "643e818a4a2310cd461961e952386027b73e8c05db2a2bece16198f9fc751fef",
+          "size_bytes": 13544,
+          "source_relpath": "experiments/rep5_fez_staged/rep5_fez_staging_manifest.json",
+          "upload_name": "rep5_fez_staging_manifest.json"
+        },
+        {
+          "required": true,
+          "sha256": "2b90b6475c079b1b4cb37b98cdf75d9f54256208980aa3b8b79aa61751f5767a",
+          "size_bytes": 482,
+          "source_relpath": "experiments/rep5_fez_staged/rep5_fez_calibration_snapshot.json",
+          "upload_name": "rep5_fez_calibration_snapshot.json"
+        },
+        {
+          "required": true,
+          "sha256": "d73bd9c153d2feddc7e403455b6b725630106ee3b09d8d4f103bdb83fcadea56",
+          "size_bytes": 6706,
+          "source_relpath": "experiments/rep5_fez_staged/physical_rep5_fez_raw_counts.json.gz",
+          "upload_name": "physical_rep5_fez_raw_counts.json.gz"
+        },
+        {
+          "required": true,
+          "sha256": "da8061639e8eaa7e708f506095c590f69dc39ec5573f67edebadbb6f9416aee1",
+          "size_bytes": 234628,
+          "source_relpath": "experiments/rep5_fez_staged/rep5_fez_staged_circuits.qpy",
+          "upload_name": "rep5_fez_staged_circuits.qpy"
+        },
+        {
+          "required": true,
+          "sha256": "6b2d22eef3e7a187a6d9bdfcd7d074f3dce9ff12318f14916656826064c8d23f",
+          "size_bytes": 70002,
+          "source_relpath": "experiments/qec_card_c/qec_soft_drift_mwpm.py",
+          "upload_name": "qec_soft_drift_mwpm.py"
+        },
+        {
+          "required": true,
+          "sha256": "86c6f35b813f6b218ce1113df516ed061acbda9c8a0f577b10c0451953522ff1",
+          "size_bytes": 79924,
+          "source_relpath": "experiments/qec_card_c/artifacts/card_c_soft_drift_mwpm_report.json",
+          "upload_name": "card_c_soft_drift_mwpm_report.json"
+        },
+        {
+          "required": true,
+          "sha256": "b12a49857ba7f9bfe07504b37f135fc57cb68990642a2397b37b4975d0eb75fa",
+          "size_bytes": 79203,
+          "source_relpath": "experiments/bt2t_multiplaquette/bt2t_two_plaquette_ladder.py",
+          "upload_name": "bt2t_two_plaquette_ladder.py"
+        },
+        {
+          "required": true,
+          "sha256": "fde9959e3a6495dfc160ffd3dfbd45bee3d7bfb61a5dd83808c994c5c2b790c0",
+          "size_bytes": 10438,
+          "source_relpath": "experiments/bt2t_multiplaquette/verify_bt2t004.py",
+          "upload_name": "verify_bt2t004.py"
+        },
+        {
+          "required": true,
+          "sha256": "622aed61ae37961c2b0c72803570c85f5e5223f6a644b6cd55ee687cec63ca53",
+          "size_bytes": 24583,
+          "source_relpath": "experiments/bt2t_multiplaquette/manifest_bt2t004.json",
+          "upload_name": "manifest_bt2t004.json"
+        },
+        {
+          "required": false,
+          "sha256": "6f484e052231f18bbbe19bbcb19cd4b8a5e116f7414514340117ff7fc795e936",
+          "size_bytes": 93808,
+          "source_relpath": "papers/rep5_fez_softmwpm_and_bt2t004_ladder/rep5_fez_softmwpm_and_bt2t004_ladder.pdf",
+          "upload_name": "rep5_fez_softmwpm_and_bt2t004_ladder.pdf"
+        }
+      ],
+      "metadata": {
+        "access_right": "open",
+        "creators": [
+          {
+            "affiliation": "Agile Defense Systems LLC",
+            "name": "Davis, Devin Phillip"
+          }
+        ],
+        "description": "<p>Write-ahead preregistered multi-distance dynamic repetition-code execution on the 156-qubit IBM Heron r2 processor <code>ibm_fez</code> (<code>OSIRIS-QEC-REP5-FEZ</code>, job <code>dc3bmlinj2vs73di19s0</code>, 72 dynamic PUBs x 512 = 36,864 shots on 9-qubit chain <code>[120, 121, 122, 123, 136, 143, 142, 141, 140]</code>, 12 s QPU) paired with drift- and streak-aware soft-weight Edmonds Blossom decoding (<code>OSIRIS-QEC-SOFTMWPM</code>, offline re-scoring of live job <code>dc35d4inj2vs73dhmsog</code> plus <code>[[9,1,3]] -&gt; [[25,1,5]] -&gt; [[49,1,7]]</code> surface-code threshold recovery) and 10-qubit gauge-fixed coupled two-plaquette <code>2T subset SU(2)</code> Kogut-Susskind lattice gauge ladder synthesis (<code>OSIRIS-BT2T-004</code>, 37/37 formal checks).</p><ul><li>In <code>OSIRIS-QEC-REP5-FEZ</code> (job <code>dc3bmlinj2vs73di19s0</code>, write-ahead QPY <code>da806163...</code> committed at <code>82cfd46a</code>; 5-data-qubit <code>RO_CAL_5D</code> assignment fidelity 0.947754), 9-qubit <code>[[5,1,5]]</code> space-time Blossom MWPM crosses below 5-qubit <code>[[3,1,3]]</code> MWPM, <code>[[5,1,5]]</code> no-correction, and unencoded transport across all round depths R in {1, 3, 5} and 2 of 2 randomized blocks: 0.000488 vs 0.000977 at R = 1 (<code>Lambda_{3-&gt;5} = 2.0000</code>, 48.0x below unencoded 0.023438), 0.002930 vs 0.008301 at R = 3 (<code>Lambda_{3-&gt;5} = 2.8333</code>, 13.33x below unencoded 0.039062), and 0.008301 vs 0.012695 at R = 5 (<code>Lambda_{3-&gt;5} = 1.5294</code>, 2.06x below <code>[[5,1,5]]</code> no-correction 0.017090; mean <code>Lambda_{3-&gt;5} = 2.1209</code>, per-round slope ratio 1.5000 = 0.002930 vs 0.001953/round), while zero-detector postselection yields 0.000000 logical error across all rounds and 4-ancilla consecutive detector streaks exceed Bernoulli by 4.21x to 7.74x.</li><li><code>SoftDriftBlossomDecoder</code> (600/600 exact Edmonds Blossom equivalence, 38/38 sinkhole triangle resolution) combines per-qubit live drift priors with non-Markovian consecutive-streak edge reweighting, restoring rotated surface-code <code>[[9,1,3]] -&gt; [[25,1,5]]</code> suppression under 25% heterogeneous hot ancilla drift from <code>Lambda_{3-&gt;5} = 1.269</code> (stale uniform MWPM) to <code>3.537</code> [2.57, 5.21] at 3.2% drift (<code>3.633</code> at 6.0%, <code>3.334</code> at 10.0%), and cutting live <code>ibm_fez</code> job <code>dc35d4inj2vs73dhmsog</code> per-round logical error slope by 73.91% (0.018717 to 0.004883/round, advancing QEC crossing from R = 3 to R = 1 at 0.003255 vs 0.009766 no-correction).</li><li>Maximal spanning-tree gauge fixing compresses the 7-link two-plaquette <code>2T</code> Kogut-Susskind ladder from <code>|2T|^7 = 4,586,471,424</code> states (35 qubits) to <code>|2T|^2 = 576</code> holonomy pairs in 10 qubits (7,962,624x reduction, 3.5x fewer qubits) spanning an exact 76-dimensional Gauss-law-invariant physical orbit subspace; shared-link inter-plaquette electric coupling via 10-qubit reversible multiplication <code>M_{2T}</code> drives a positive connected Wilson-loop correlator <code>C_{12} in [8.80e-5, 0.026418]</code> and monotone string tension <code>sigma_eff</code> from 0.00136 to 3.02580 across <code>g_YM^2 in [0.25, 4.0]</code> with Strang slope 2.00005-2.00017 and 116.14x native <code>CZ</code> compression vs 10-qubit dense QSD (4,125 vs 479,063 <code>CZ</code>; 10.65x-11.01x fewer <code>CZ</code> than unfixed 35-qubit 7-link Trotterization).</li></ul>",
+        "keywords": [
+          "quantum error correction",
+          "multi-distance repetition code",
+          "minimum-weight perfect matching",
+          "Edmonds Blossom algorithm",
+          "non-Markovian readout streaks",
+          "surface code threshold",
+          "lattice gauge theory",
+          "Kogut-Susskind Hamiltonian",
+          "binary tetrahedral group",
+          "Wilson loop confinement",
+          "IBM Heron r2",
+          "ibm_fez",
+          "OSIRIS-QEC-REP5-FEZ",
+          "OSIRIS-QEC-SOFTMWPM",
+          "OSIRIS-BT2T-004"
+        ],
+        "language": "eng",
+        "license": "cc-by-4.0",
+        "publication_date": "2026-11-23",
+        "publication_type": "preprint",
+        "related_identifiers": [
+          {
+            "identifier": "https://github.com/quantum-osiris/osiris-cli",
+            "relation": "isSupplementedBy",
+            "scheme": "url"
+          },
+          {
+            "identifier": "10.5281/zenodo.24524910",
+            "relation": "continues",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.24525501",
+            "relation": "continues",
+            "scheme": "doi"
+          }
+        ],
+        "title": "Write-Ahead 9-Qubit [[5,1,5]] vs. [[3,1,3]] Dynamic QEC Suppression on 156-Qubit ibm_fez, Drift- and Streak-Aware Soft-Weight Blossom Decoding, and 10-Qubit Coupled Two-Plaquette 2T Lattice Gauge Confinement (OSIRIS-QEC-REP5-FEZ / OSIRIS-QEC-SOFTMWPM / OSIRIS-BT2T-004)",
+        "upload_type": "publication",
+        "version": "1.0.0"
+      },
+      "paper_dir": "papers/rep5_fez_softmwpm_and_bt2t004_ladder",
+      "paper_key": "rep5_fez_softmwpm_and_bt2t004_ladder",
+      "pdf_compiled": true,
+      "sha256sums_check": {
+        "capsule_sha256": "5d69f875f1335902d986a41fead18b94b0cc0c2cd3eeec0d5761b3a451d8a321",
+        "passed": true,
+        "sha256sums_sha256": "2b241c26e7518858b8a47e241d38df925bb61c8dea533e6d4cb266df3ba79e9f",
+        "verified_count": 22
+      },
+      "sys024_check": {
+        "flagged_claims": [],
+        "passed": true,
+        "quarantined_constants": [],
+        "surfaces_checked": [
+          "raw_tex",
+          "generated_tex",
+          "expanded_tex",
+          "zenodo_metadata"
+        ]
+      },
+      "total_bytes": 854915,
+      "total_files": 23
+    },
+    "wp2_27q_debiased_ot_fez": {
+      "bundle_sha256": "c2996cc33fd246acae25bb47c346b14f1bcf50e845eacb37009fce0a27f4aebe",
+      "files": [
+        {
+          "required": true,
+          "sha256": "a440f6779436487b4f7409fe52555a90ef1fef3ac33669fae99ca6f26465301c",
+          "size_bytes": 30774,
+          "source_relpath": "papers/wp2_27q_debiased_ot_fez/wp2_27q_debiased_ot_fez.tex",
+          "upload_name": "wp2_27q_debiased_ot_fez.tex"
+        },
+        {
+          "required": true,
+          "sha256": "4ae4910c953fd617a7009df6f496935acd3ca0fb7f2232682e316acb94ee893b",
+          "size_bytes": 7782,
+          "source_relpath": "papers/wp2_27q_debiased_ot_fez/generated.tex",
+          "upload_name": "generated.tex"
+        },
+        {
+          "required": true,
+          "sha256": "702586095bd6d773c05cabcbcee71061bed81d1c549f0199560e54ce61efe294",
+          "size_bytes": 77218,
+          "source_relpath": "papers/wp2_27q_debiased_ot_fez/generate_wp2_paper_assets.py",
+          "upload_name": "generate_wp2_paper_assets.py"
+        },
+        {
+          "required": true,
+          "sha256": "72c46456b081eaad0172fe623dd3d4b3482ca6a3b8f8dae46d0938e921706032",
+          "size_bytes": 11657,
+          "source_relpath": "papers/wp2_27q_debiased_ot_fez/fig1_27q_fez_sparsity_collapse_vs_eq7.svg",
+          "upload_name": "fig1_27q_fez_sparsity_collapse_vs_eq7.svg"
+        },
+        {
+          "required": true,
+          "sha256": "751679599d2f18fb2c176b8643861d4e33008281173db0e8f3b14aa81be6ce48",
+          "size_bytes": 11098,
+          "source_relpath": "papers/wp2_27q_debiased_ot_fez/fig1_27q_fez_sparsity_collapse_vs_eq7.pdf",
+          "upload_name": "fig1_27q_fez_sparsity_collapse_vs_eq7.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "ecb5befbe513eee3fabe9edcb6c32173a711bd1d801b5d6e96cf12c71d4e5aa1",
+          "size_bytes": 9303,
+          "source_relpath": "papers/wp2_27q_debiased_ot_fez/fig2_coherent_drift_calibration_and_heron_rescoring.svg",
+          "upload_name": "fig2_coherent_drift_calibration_and_heron_rescoring.svg"
+        },
+        {
+          "required": true,
+          "sha256": "acd9025aa96c5bb109c9691b61e5117c495b352769e076a7bbb73fff2b0b6415",
+          "size_bytes": 6768,
+          "source_relpath": "papers/wp2_27q_debiased_ot_fez/fig2_coherent_drift_calibration_and_heron_rescoring.pdf",
+          "upload_name": "fig2_coherent_drift_calibration_and_heron_rescoring.pdf"
+        },
+        {
+          "required": true,
+          "sha256": "fa3dd121ec9c4c28081d617cccaf5551ee475da3715108888e77bfc99d4947d0",
+          "size_bytes": 3750,
+          "source_relpath": "papers/wp2_27q_debiased_ot_fez/reproducibility_capsule.json",
+          "upload_name": "reproducibility_capsule.json"
+        },
+        {
+          "required": true,
+          "sha256": "d45b4f369fa3f35452679d19b3dcd14718ae395f0ed557a67a8ea9cad78fb6d7",
+          "size_bytes": 2694,
+          "source_relpath": "papers/wp2_27q_debiased_ot_fez/SHA256SUMS.txt",
+          "upload_name": "SHA256SUMS.txt"
+        },
+        {
+          "required": true,
+          "sha256": "56a44572c8176a9e7c8f2b25ff3bf5a06438a4796ac37eda8f853b36a57d5165",
+          "size_bytes": 2559,
+          "source_relpath": "experiments/wp2_27q_fez/PRE_REGISTRATION.md",
+          "upload_name": "PRE_REGISTRATION.md"
+        },
+        {
+          "required": true,
+          "sha256": "99125bb296d639eba120633bc8066b2ba2b22c2a2322ea5112512eb9cd32be17",
+          "size_bytes": 29643,
+          "source_relpath": "experiments/wp2_27q_fez/stage_and_harvest_wp2_27q_fez.py",
+          "upload_name": "stage_and_harvest_wp2_27q_fez.py"
+        },
+        {
+          "required": true,
+          "sha256": "ac6a677eed4363d3abdb093fa05d1f029a9e81772eee1ff593e04b2108fa2a19",
+          "size_bytes": 12528,
+          "source_relpath": "experiments/wp2_27q_fez/physical_wp2_27q_fez_results.json",
+          "upload_name": "physical_wp2_27q_fez_results.json"
+        },
+        {
+          "required": true,
+          "sha256": "2b150d5b016e5821a0b30d934760c8b816251d17bd53c2990e87e0447b4be412",
+          "size_bytes": 368803,
+          "source_relpath": "experiments/wp2_27q_fez/physical_wp2_27q_fez_raw_counts.json.gz",
+          "upload_name": "physical_wp2_27q_fez_raw_counts.json.gz"
+        },
+        {
+          "required": true,
+          "sha256": "566406e47e55f37067ce29ae072a67e95db931ec307bf46fb7a3faa17bbcbe02",
+          "size_bytes": 2371692,
+          "source_relpath": "experiments/wp2_27q_fez/wp2_27q_fez_staged_circuits.qpy",
+          "upload_name": "wp2_27q_fez_staged_circuits.qpy"
+        },
+        {
+          "required": true,
+          "sha256": "1fbab5208198ce3722f9f032ecb38d028a0b9fe30c7f75203a13178044b98793",
+          "size_bytes": 14011,
+          "source_relpath": "experiments/wp2_27q_fez/wp2_27q_fez_staging_manifest.json",
+          "upload_name": "wp2_27q_fez_staging_manifest.json"
+        },
+        {
+          "required": true,
+          "sha256": "21c1afebd35268dcc267e5c6c4aae03d04d9b0edafff67595c50b06dabc2edfe",
+          "size_bytes": 499,
+          "source_relpath": "experiments/wp2_27q_fez/wp2_27q_fez_calibration_snapshot.json",
+          "upload_name": "wp2_27q_fez_calibration_snapshot.json"
+        },
+        {
+          "required": true,
+          "sha256": "51e0260401ef987adda9305bd1c45bee7de859aab1c6a70fdc8f13eb0eb23a9c",
+          "size_bytes": 488,
+          "source_relpath": "experiments/wp2_27q_fez/wp2_27q_fez_submitted_job.json",
+          "upload_name": "wp2_27q_fez_submitted_job.json"
+        },
+        {
+          "required": true,
+          "sha256": "9fcc0ecdee33d0d0bdc7412534947a13bb8d3ffbdcd8e8307f9f79c49e46e2b3",
+          "size_bytes": 44110,
+          "source_relpath": "experiments/wp2_debiased_sinkhorn/debiased_ot.py",
+          "upload_name": "debiased_ot.py"
+        },
+        {
+          "required": true,
+          "sha256": "83a64c01188276d20c315aef4f78f2f0a0662990c51c50d5a8e54906d235226c",
+          "size_bytes": 66377,
+          "source_relpath": "experiments/wp2_debiased_sinkhorn/artifacts/wp2_debiased_ot_report.json",
+          "upload_name": "wp2_debiased_ot_report.json"
+        },
+        {
+          "required": true,
+          "sha256": "099bdd32d84294baa9e5164ace343be7c8dabd4ea8466833159b5541b86402e7",
+          "size_bytes": 22682,
+          "source_relpath": "experiments/osiris_advantage_marrakesh/dau0q3qhcrkc73durtgg.counts.json",
+          "upload_name": "dau0q3qhcrkc73durtgg.counts.json"
+        },
+        {
+          "required": true,
+          "sha256": "cdae697c364e2aad2085cc3585039d079baf4b3d1bb619dcb6178647b75646c1",
+          "size_bytes": 444821,
+          "source_relpath": "experiments/qec001/physical_qec001_fez_raw_counts.json.gz",
+          "upload_name": "physical_qec001_fez_raw_counts.json.gz"
+        },
+        {
+          "required": false,
+          "sha256": "b111953333b619271db875e6ac0760242ea3321b9f0dc8231790928f39f5e669",
+          "size_bytes": 61010,
+          "source_relpath": "papers/wp2_27q_debiased_ot_fez/wp2_27q_debiased_ot_fez.pdf",
+          "upload_name": "wp2_27q_debiased_ot_fez.pdf"
+        }
+      ],
+      "metadata": {
+        "access_right": "open",
+        "creators": [
+          {
+            "affiliation": "Agile Defense Systems LLC",
+            "name": "Davis, Devin Phillip"
+          }
+        ],
+        "description": "<p>Preregistered 27-qubit stability benchmark on the IBM Heron r2 processor <code>ibm_fez</code> (protocol <code>OSIRIS-WP2-27Q-FEZ</code>, job <code>dc1tqvinj2vs73dfrts0</code>; 48 ISA circuits, 98,304 raw shots, 28 s QPU, constant 52-CZ / 378-SX heavy-hex tree with zero routing SWAPs) paired with multi-width SIMULATED hypercube benchmarks up to 96 qubits and hardware re-scoring of archived Heron r2 datasets.</p><ul><li>Resolves both the refuted legacy Eq. (7) marginal-product self-cost artifact (0.50918 at Q = 27) and the Weed&ndash;Bach O(S^{-1/Q}) finite-shot sparsity artifact of raw plug-in Kantorovich optimal transport via exact multivariate-hypergeometric sample-size-matched two-by-two split-sample Kantorovich and Sinkhorn (epsilon = 0.05) U-statistics.</li><li>Across theta in {2.118, 2.618, 3.118} rad on <code>ibm_fez</code>, matched split-sample Sinkhorn collapses inter-block A/A drift to &le; 0.000076 (&lt; 0.005 threshold, H1 supported), confirms no special stability advantage at the golden-ratio angle theta* = 2.618 rad (H2 supported), and detects controlled coherent perturbations Delta-theta = 0.45 rad monotonically at 13.76 sigma (H3 supported).</li><li>On SIMULATED Uniform({0,1}^96), raw plug-in LP suffers a +855.48 sigma false-drift artifact whereas matched split-sample Sinkhorn yields z = -0.34 sigma; archived <code>ibm_marrakesh</code> (job <code>dau0q3qhcrkc73durtgg</code>) and 49-bit <code>OSIRIS-QEC-001</code> (job <code>dbtl2vb2kf8s73c9a0d0</code>) counts corroborate clean separation of hardware drift from sampling sparsity.</li></ul>",
+        "keywords": [
+          "optimal transport",
+          "Sinkhorn divergence",
+          "finite-sample debiasing",
+          "quantum benchmarking",
+          "IBM Heron r2",
+          "ibm_fez",
+          "preregistration",
+          "OSIRIS-WP2-27Q-FEZ"
+        ],
+        "language": "eng",
+        "license": "cc-by-4.0",
+        "publication_date": "2026-11-23",
+        "publication_type": "preprint",
+        "related_identifiers": [
+          {
+            "identifier": "https://github.com/quantum-osiris/osiris-cli",
+            "relation": "isSupplementedBy",
+            "scheme": "url"
+          },
+          {
+            "identifier": "10.5281/zenodo.19864030",
+            "relation": "continues",
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.23967473",
+            "relation": "references",
+            "scheme": "doi"
+          }
+        ],
+        "title": "Eliminating Finite-Shot Hypercube Sparsity Bias in 27-Qubit Quantum Processor Stability Benchmarks via Split-Sample-Debiased Optimal Transport",
+        "upload_type": "publication",
+        "version": "1.0.0"
+      },
+      "paper_dir": "papers/wp2_27q_debiased_ot_fez",
+      "paper_key": "wp2_27q_debiased_ot_fez",
+      "pdf_compiled": true,
+      "sha256sums_check": {
+        "capsule_sha256": "fa3dd121ec9c4c28081d617cccaf5551ee475da3715108888e77bfc99d4947d0",
+        "passed": true,
+        "sha256sums_sha256": "d45b4f369fa3f35452679d19b3dcd14718ae395f0ed557a67a8ea9cad78fb6d7",
+        "verified_count": 21
+      },
+      "sys024_check": {
+        "flagged_claims": [],
+        "passed": true,
+        "quarantined_constants": [],
+        "surfaces_checked": [
+          "raw_tex",
+          "generated_tex",
+          "expanded_tex",
+          "zenodo_metadata"
+        ]
+      },
+      "total_bytes": 3600267,
+      "total_files": 22
+    },
+    "xtop006_non_clifford_kraus_fez": {
+      "bundle_sha256": "0cb2c3979607324d71020e47d13f651d874596056e790c6613933a763ba39713",
+      "files": [
+        {
+          "required": true,
+          "sha256": "de7439cf4196fd21e4eac3bf509fd4f7325dd2e1d2dee3c1da3f9588786c3799",
+          "size_bytes": 9076,
+          "source_relpath": "papers/xtop006_non_clifford_kraus_fez/xtop006_non_clifford_kraus_fez.tex",
+          "upload_name": "xtop006_non_clifford_kraus_fez.tex"
+        },
+        {
+          "required": true,
+          "sha256": "446f68df6c019e889f8feb80c12f8e13a4f1ee13b77b3b88b9d7f46b3b5e8378",
+          "size_bytes": 3215,
+          "source_relpath": "papers/xtop006_non_clifford_kraus_fez/generated.tex",
+          "upload_name": "generated.tex"
+        },
+        {
+          "required": true,
+          "sha256": "855b2fb437614c7d047001f8c6b9cdd7e018083868689b183cd0bc2b7cfdc7ed",
+          "size_bytes": 35333,
+          "source_relpath": "papers/xtop006_non_clifford_kraus_fez/generate_xtop006_paper_assets.py",
+          "upload_name": "generate_xtop006_paper_assets.py"
+        },
+        {
+          "required": true,
+          "sha256": "aaaf26017b97d13cb24c5ee0ddb30b98f995fdf893c8d616664e7ba78bc2ae35",
+          "size_bytes": 7396,
+          "source_relpath": "papers/xtop006_non_clifford_kraus_fez/fig1_xtop006_fez_kraus_trajectory.svg",
+          "upload_name": "fig1_xtop006_fez_kraus_trajectory.svg"
+        },
+        {
+          "required": true,
+          "sha256": "8238372e31bdfcb2dc4bb3f210ff3c6f5905804ecf66e697b4028922009b8475",
+          "size_bytes": 4879,
+          "source_relpath": "papers/xtop006_non_clifford_kraus_fez/fig2_xtop006b_fez_4twirl_discriminator.svg",
+          "upload_name": "fig2_xtop006b_fez_4twirl_discriminator.svg"
+        },
+        {
+          "required": true,
+          "sha256": "1b33fc8a98c5fff72281f22fc0cc131bca971384fcd611acfe81c554a8b19ccc",
+          "size_bytes": 747,
+          "source_relpath": "papers/xtop006_non_clifford_kraus_fez/reproducibility_capsule.json",
+          "upload_name": "reproducibility_capsule.json"
+        },
+        {
+          "required": true,
+          "sha256": "b0ed35ac802ac13578092d3f2fd2adae9f1892e84ad696fbc9878c9c616b3509",
+          "size_bytes": 902,
+          "source_relpath": "papers/xtop006_non_clifford_kraus_fez/SHA256SUMS.txt",
+          "upload_name": "SHA256SUMS.txt"
+        },
+        {
+          "required": true,
+          "sha256": "a7eb21315731b93cd02fffe492b699ed800971a90933df896d80909efd438fe9",
+          "size_bytes": 3069,
+          "source_relpath": "experiments/xtop006_fez/PRE_REGISTRATION.md",
+          "upload_name": "xtop006_fez_PRE_REGISTRATION.md"
+        },
+        {
+          "required": true,
+          "sha256": "09b8bcea9d575b9271f1242e6d640c8cd95be02fd2f9ca98471356d26eec8647",
+          "size_bytes": 35839,
+          "source_relpath": "experiments/xtop006_fez/stage_and_harvest_xtop006_fez.py",
+          "upload_name": "stage_and_harvest_xtop006_fez.py"
+        },
+        {
+          "required": true,
+          "sha256": "2ec221c1598f27c6bcc119c92fb4e07ba3046ecacd149dab67295da9ab36fbf1",
+          "size_bytes": 6172,
+          "source_relpath": "experiments/xtop006_fez/physical_xtop006_fez_results.json",
+          "upload_name": "physical_xtop006_fez_results.json"
+        },
+        {
+          "required": true,
+          "sha256": "1016ca5b66abcfb8714c5c8479ea05285d1b32400476e75538fa7dc5dd1c604e",
+          "size_bytes": 4098,
+          "source_relpath": "experiments/xtop006_fez/physical_xtop006_fez_raw_counts.json.gz",
+          "upload_name": "physical_xtop006_fez_raw_counts.json.gz"
+        },
+        {
+          "required": true,
+          "sha256": "fb2d6e4701178e885596c369a58f8d30fa477a27361c5d0f340e7f3374ce20be",
+          "size_bytes": 77876,
+          "source_relpath": "experiments/xtop006_fez/xtop006_fez_staging_manifest.json",
+          "upload_name": "xtop006_fez_staging_manifest.json"
+        },
+        {
+          "required": true,
+          "sha256": "46b5ddf0a1e8f1a1f47aee25cc5ae2f07a650d3f6755a2c19b767eff72f3ebce",
+          "size_bytes": 1136,
+          "source_relpath": "experiments/xtop006_fez/xtop006_fez_calibration_snapshot.json",
+          "upload_name": "xtop006_fez_calibration_snapshot.json"
+        },
+        {
+          "required": true,
+          "sha256": "38fc606bc4490f97f0d3eab34f14b0dc2299ce1b0ae3cd3fb76c96464d33147e",
+          "size_bytes": 489,
+          "source_relpath": "experiments/xtop006_fez/xtop006_fez_submitted_job.json",
+          "upload_name": "xtop006_fez_submitted_job.json"
+        },
+        {
+          "required": true,
+          "sha256": "33159c4851347a4977cf4e18369e79cf62acf24d559e00628b49f76df6e7dc10",
+          "size_bytes": 1969,
+          "source_relpath": "experiments/xtop006b_fez/PRE_REGISTRATION.md",
+          "upload_name": "xtop006b_fez_PRE_REGISTRATION.md"
+        },
+        {
+          "required": true,
+          "sha256": "79caad86430939970dfdcf028781eb9563283c64dbbf23e7216f85f7cc97eb59",
+          "size_bytes": 17762,
+          "source_relpath": "experiments/xtop006b_fez/stage_and_harvest_xtop006b_fez.py",
+          "upload_name": "stage_and_harvest_xtop006b_fez.py"
+        },
+        {
+          "required": true,
+          "sha256": "5e74a32d7c1dad84a29508d13c837861e1bb21786c6bd718467c64ae69b00311",
+          "size_bytes": 2850,
+          "source_relpath": "experiments/xtop006b_fez/physical_xtop006b_fez_results.json",
+          "upload_name": "physical_xtop006b_fez_results.json"
+        },
+        {
+          "required": true,
+          "sha256": "530cecbbc38a93c1290c28d47632ede5f31726c146ade9325f8c0b413a9b4ef4",
+          "size_bytes": 4130,
+          "source_relpath": "experiments/xtop006b_fez/physical_xtop006b_fez_raw_counts.json.gz",
+          "upload_name": "physical_xtop006b_fez_raw_counts.json.gz"
+        },
+        {
+          "required": true,
+          "sha256": "7dd75ef9c187b05e9bd7ac9052302d423d51f52185651f53890bbea2161b46d4",
+          "size_bytes": 94148,
+          "source_relpath": "experiments/xtop006b_fez/xtop006b_fez_staging_manifest.json",
+          "upload_name": "xtop006b_fez_staging_manifest.json"
+        },
+        {
+          "required": true,
+          "sha256": "bac339291d2a6540389b0786882e8d6059d320ac05ec10bc7248f187da36b97f",
+          "size_bytes": 209,
+          "source_relpath": "experiments/xtop006b_fez/xtop006b_fez_calibration_snapshot.json",
+          "upload_name": "xtop006b_fez_calibration_snapshot.json"
+        },
+        {
+          "required": true,
+          "sha256": "af104eb48ee996a8e0d5d556923d664f02c50677fd40b1dfaa019c97f7430a52",
+          "size_bytes": 488,
+          "source_relpath": "experiments/xtop006b_fez/xtop006b_fez_submitted_job.json",
+          "upload_name": "xtop006b_fez_submitted_job.json"
+        },
+        {
+          "required": true,
+          "sha256": "1af448f37e4f0637da84408f5ef5c36094646731b3c81ca16904c0756dda3858",
+          "size_bytes": 38682,
+          "source_relpath": "xtop006/artifacts/xtop006_h2_manifest.json",
+          "upload_name": "xtop006_h2_manifest.json"
+        },
+        {
+          "required": true,
+          "sha256": "ce8f2d1f51c970862763ef79a651b5c412fa5900ebed7e9ebddfd50851f95d75",
+          "size_bytes": 366181,
+          "source_relpath": "xtop006/artifacts/xtop006_h2_1_compiled_circuits.json",
+          "upload_name": "xtop006_h2_1_compiled_circuits.json"
+        },
+        {
+          "required": false,
+          "sha256": "18f1faa7cd93204b04d61640137ec05fed1e1db3cc8222ffe2bdb2c831573d8a",
+          "size_bytes": 39767,
+          "source_relpath": "papers/xtop006_non_clifford_kraus_fez/xtop006_non_clifford_kraus_fez.pdf",
+          "upload_name": "xtop006_non_clifford_kraus_fez.pdf"
+        },
+        {
+          "required": false,
+          "sha256": "1824b39d52e6efcd6bc41c7485ff27d4fdc5e479868dedc9c6b2d0e9949975c1",
+          "size_bytes": 8583,
+          "source_relpath": "papers/xtop006_non_clifford_kraus_fez/fig1_xtop006_fez_kraus_trajectory.pdf",
+          "upload_name": "fig1_xtop006_fez_kraus_trajectory.pdf"
+        },
+        {
+          "required": false,
+          "sha256": "7c16ea4f4fd5e4fa1e08f66f78070210ef953a7d8c602c80076d662bc47f4fbd",
+          "size_bytes": 4106,
+          "source_relpath": "papers/xtop006_non_clifford_kraus_fez/fig2_xtop006b_fez_4twirl_discriminator.pdf",
+          "upload_name": "fig2_xtop006b_fez_4twirl_discriminator.pdf"
+        }
+      ],
+      "metadata": {
+        "access_right": "open",
+        "creators": [
+          {
+            "affiliation": "Agile Defense Systems LLC",
+            "name": "Davis, Devin Phillip"
+          }
+        ],
+        "description": "<p>Hardware-attested Hayden&ndash;Preskill conditional recovery experiment on a seven-transmon heavy-hex T-junction of the 156-qubit IBM Heron r2 processor <code>ibm_fez</code> (jobs <code>dc1tqaanj2vs73dfrt40</code> and <code>dc23ouqnj2vs73dg3bog</code>; 184,320 total shots, 54 s QPU) measuring the exact 16-operator remnant Kraus trajectory for a continuous non-Clifford three-qubit scrambler <code>U(theta)</code>.</p><ul><li>A universal two-sqrt(X) Euler synthesis locks an identical 28-CZ, 126-SX native gate skeleton with zero routing SWAPs across every angle theta, reducing continuous scrambling sweeps to pure virtual-Z frame updates.</li><li>Six-state conditional recovery rises monotonically from F_6(0 | Phi+) = 0.4964 (P_Phi+ = 0.8913) through peak stabilizer magic theta = pi/4 (F_6 = 0.5998, P_Phi+ = 0.5198) to F_6(pi/2 | Phi+) = 0.8568 +/- 0.0043 raw (0.8771 readout-mitigated, P_Phi+ = 0.2454), exceeding theta = 0 by +0.3602 (t = 62.39, p = 4.54e-6).</li><li>Confirmatory job <code>dc23ouqnj2vs73dg3bog</code> executes all four non-trivial mid-scrambler Pauli-Z twirls inside every randomized block, separating coherent scrambling from dephasing on the identical 28-CZ pulse schedule by +0.1481 +/- 0.0101 (t = 14.61) at 3pi/8 and +0.2283 +/- 0.0149 (t = 15.28, p_Holm = 6.09e-4) at pi/2.</li><li>Includes an offline-compiled [[4,2,2]] codespace companion bundle staged for Quantinuum H2-1 (2,330 HQC).</li></ul>",
+        "keywords": [
+          "quantum information scrambling",
+          "Hayden-Preskill protocol",
+          "Yoshida-Kitaev decoding",
+          "non-Clifford circuits",
+          "Kraus channel",
+          "IBM Heron r2",
+          "ibm_fez",
+          "preregistration",
+          "OSIRIS-XTOP-006"
+        ],
+        "language": "eng",
+        "license": "cc-by-4.0",
+        "publication_date": "2026-11-23",
+        "publication_type": "preprint",
+        "related_identifiers": [
+          {
+            "identifier": "https://github.com/quantum-osiris/osiris-cli",
+            "relation": "isSupplementedBy",
+            "scheme": "url"
+          },
+          {
+            "identifier": "10.5281/zenodo.24425416",
+            "relation": "continues",
+            "scheme": "doi"
+          }
+        ],
+        "title": "Continuous-Angle Non-Clifford Hayden-Preskill Scrambling Trajectory and Stratified Decoherence Discrimination on a 156-Qubit Superconducting Processor (OSIRIS-XTOP-006)",
+        "upload_type": "publication",
+        "version": "1.0.0"
+      },
+      "paper_dir": "papers/xtop006_non_clifford_kraus_fez",
+      "paper_key": "xtop006_non_clifford_kraus_fez",
+      "pdf_compiled": true,
+      "sha256sums_check": {
+        "capsule_sha256": "1b33fc8a98c5fff72281f22fc0cc131bca971384fcd611acfe81c554a8b19ccc",
+        "passed": true,
+        "sha256sums_sha256": "b0ed35ac802ac13578092d3f2fd2adae9f1892e84ad696fbc9878c9c616b3509",
+        "verified_count": 9
+      },
+      "sys024_check": {
+        "flagged_claims": [],
+        "passed": true,
+        "quarantined_constants": [],
+        "surfaces_checked": [
+          "raw_tex",
+          "generated_tex",
+          "expanded_tex",
+          "zenodo_metadata"
+        ]
+      },
+      "total_bytes": 769102,
+      "total_files": 26
+    }
+  },
+  "publication_date": "2026-11-23",
+  "schema": "osiris.zenodo_staging_manifest/1"
+}

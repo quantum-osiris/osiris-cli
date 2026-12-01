@@ -1,0 +1,216 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "osiris-cli"
+version = "6.2.5"
+description = "OSIRIS: a governed local console for a living language model that learns from every conversation and speaks only after passing a held-out gate"
+readme = "README.md"
+license = {text = "LicenseRef-OSIRIS-Dual-v1.0"}
+requires-python = ">=3.9"
+authors = [
+    {name = "Devin Phillip Davis", email = "devin@agiledefensesystems.com"},
+]
+keywords = [
+    "language-model",
+    "continual-learning",
+    "local-first",
+    "provenance",
+    "dna-lang",
+    "nclm",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "numpy>=1.24.0",
+    "scipy>=1.10.0",
+    "requests>=2.31.0",
+    "PyYAML>=6.0",
+    "rich>=13.0.0",
+    "networkx>=2.6.3",
+    "cryptography>=47.0",
+  "rfc8785>=0.1.4",
+]
+
+[project.optional-dependencies]
+quantum = [
+    "qiskit>=0.43.0",
+    "qiskit-ibm-runtime>=0.14.0",
+    "qiskit-aer>=0.13.0",
+]
+quantinuum = [
+    "pytket>=1.28.0",
+]
+# Quantinuum Nexus via the official SDK (osiris nexus ...); pinned to the version the adapter was checked against.
+nexus = [
+    "qnexus==0.51.4",
+]
+tui = [
+    "textual>=0.40.0",
+]
+plot = [
+    "matplotlib>=3.7.0",
+]
+forge = [
+    "trimesh>=4.0.0",
+    "paho-mqtt>=1.6.0",
+    "zeroconf>=0.80.0",
+]
+# The olmo3-embed-7b evidence retrieval backend (osiris_cli/retrieval). Its model files were
+# saved with sentence-transformers 5.7 and transformers 5.18, which need Python 3.10+;
+# loading, scoring and checking capsules work on 3.9 without them.
+retrieval = [
+    "torch>=2.4",
+    "sentence-transformers>=5.7",
+    "transformers>=5.0",
+]
+all = [
+    "osiris-cli[quantum,quantinuum,tui,plot,forge]",
+]
+# The sibling research repos (optional; the console guards every import of them).
+research = [
+    "dnalang @ git+https://github.com/quantum-osiris/dnalang-core.git@5ae0748918bec9c63628fed3b0260cdc9b4b4553",  # v0.4.0
+    "organism_sim @ git+https://github.com/quantum-osiris/organism_sim.git@3935af1cfdb5394b68a502d77f84c6af583f6e8c",  # v0.4.0
+    "aegis-bridge @ git+https://github.com/quantum-osiris/bridge.git@6f43f307cdca04f8ac00f8f1e68a0b7e980863df",  # v0.1.1
+    "osiris-governance @ git+https://github.com/quantum-osiris/osiris-governance.git@78b1fbe481df98ec14ae92ca73c7feb43d372714",  # 0.2.0 + quantum_origin_entropy
+]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+osiris = "osiris_cli.osiris_repl:main"
+osiris-nclm = "osiris_nclm_cli:main"
+
+[project.urls]
+Homepage = "https://github.com/quantum-osiris/osiris-cli"
+Repository = "https://github.com/quantum-osiris/osiris-cli"
+Issues = "https://github.com/quantum-osiris/osiris-cli/issues"
+
+[tool.setuptools]
+py-modules = [
+    "osiris_launcher",
+    "osiris_nclm_cli",
+    "osiris_livlm",
+    "osiris_ncllm_swarm",
+    "osiris_ultra_coder",
+    "osiris_auto_discovery",
+    "osiris_orchestrator",
+    "osiris_rqc_framework",
+    "osiris_rqc_orchestrator",
+    "osiris_ibm_execution",
+    "osiris_ibm_runtime",
+    "osiris_quantum_benchmarker",
+    "osiris_benchmark_suite",
+    "osiris_sovereign_executor",
+    "osiris_torsion_core_py",
+    "osiris_physics_bridges",
+    "osiris_cognitive_mesh",
+    "osiris_bridge_validator",
+    "osiris_elo_tournament",
+    "osiris_introspection",
+    "osiris_feedback_bus",
+    "osiris_intent_engine",
+    "osiris_ollama",
+    "osiris_shell",
+    "osiris_tui",
+    "osiris_tui_core",
+    "osiris_integrated",
+    "osiris_forge",
+    "osiris_fabric_bridge",
+    "osiris_policy_upcycle",
+    "osiris_fei_demo",
+    "osiris_manufacturing_3mf",
+    "osiris_zenodo_publisher",
+    "osiris_publication_zenodo",
+    "osiris_license",
+    "osiris_verify",
+    "osiris_agents",
+    "osiris_applications",
+    "osiris_master_prompt",
+    "osiris_zerosum_microvm",
+    "osiris_quantum_bridge",
+    "osiris_hardware_mesh",
+    "osiris_swarm_governance",
+    "omega_recursive_engine",
+    "k8_preregistration",
+    "osiris_unified_livlm",
+    "osiris_comparative_benchmark",
+    "osiris_termux_console",
+    "osiris_ui",
+    "intent_router",
+    "db_ledger",
+    "experiments",
+    "gaps",
+    "gemini_bridge",
+    "genome",
+    "genome_ledger",
+    "osiris_ast_bridge",
+    "payload_gate",
+    "research",
+    "run_record",
+    "session_state",
+    "sprint_manager",
+    "structured_proposal",
+    "verify_loop",
+    "vision_indexer",
+    # Console modules and scripts that were imported or run but never packaged before 4.3.1
+    "algorithmic_dd_generator",
+    "bench_trial",
+    "capabilities",
+    "dd_sim",
+    "discover",
+    "dna_lang",
+    "evolve",
+    "nclm_aer_evaluator",
+    "osiris_bench",
+    "osiris_local_qvm",
+    "paste_digest",
+    "pretrain_nclm",
+    "prompt_strategies",
+    "protege",
+    "trials",
+    "verify_ledger",
+]
+
+[tool.setuptools.packages.find]
+include = ["osiris*", "osiris_cli*", "nclm*", "qbyte_system*", "quantum_discovery*", "scimitar_sse*", "bench_tasks", "rqc*"]
+namespaces = true   # bench_tasks has no __init__.py: a .py there would change osiris_bench.suite_sha256
+
+[tool.setuptools.package-data]
+# the benchmark task definitions are data the console and osiris_bench read from <site-packages>/bench_tasks
+bench_tasks = ["*/*", "*/*/*"]
+osiris_cli = ["policy/*.json"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Package __init__ files re-export submodules, sometimes after constants or by `*`.
+"__init__.py" = ["F401", "E402", "F403"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+
