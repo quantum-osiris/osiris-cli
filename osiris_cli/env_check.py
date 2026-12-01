@@ -158,7 +158,17 @@ def verify_live(values: Mapping[str, str], providers: Optional[List[str]] = None
     k = val("MISTRAL_API_KEY")
     add("mistral", _classify(_http_status("https://api.mistral.ai/v1/models", {"Authorization": f"Bearer {k}"})) if k else "not_configured")
     k = val("GEMINI_API_KEY", "GOOGLE_API_KEY")
-    add("gemini", _classify(_http_status("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {"x-goog-api-key": k})) if k else "not_configured")
+    if not k:
+        add("gemini", "not_configured")
+    else:
+        try:
+            from osiris_cli import gemini_gateway
+            gemini_gateway.list_models(k, timeout=12.0)
+            add("gemini", "authenticated")
+        except urllib.error.HTTPError as exc:
+            add("gemini", _classify({"http": exc.code}))
+        except (urllib.error.URLError, OSError) as exc:
+            add("gemini", _classify({"http": None, "error": type(exc).__name__}))
     k = val("ZENODO_TOKEN")
     add("zenodo", _classify(_http_status("https://zenodo.org/api/deposit/depositions?size=1", {"Authorization": f"Bearer {k}"})) if k else "not_configured",
         access="read-only listing of own depositions; no upload or publish")

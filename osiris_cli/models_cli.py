@@ -631,6 +631,8 @@ def _parser() -> argparse.ArgumentParser:
     rsv.add_argument("target", nargs="?", default="shor_n15_a7")
     rsv.add_argument("--has-independent-receipt", action="store_true")
     common(rsv)
+    rsc = rs.add_parser("crsm", help="evaluate CRSM-11D / Protocol Z.8 forensic register and H1-H6 hypotheses")
+    common(rsc)
 
     # 9. quantum
     qt = sub.add_parser("quantum", help="quantum backend discovery, circuit validation, and local simulation").add_subparsers(dest="action", required=True)
@@ -654,6 +656,11 @@ def _parser() -> argparse.ArgumentParser:
     exv = ex.add_parser("verify", help="verify a 10-stage experiment plan and its Section 13 governed receipt")
     exv.add_argument("manifest", nargs="?", default=None, help="path to experiment plan JSON (or verify built-in shor_n15_a7 plan)")
     common(exv)
+    exc = ex.add_parser("crsm", help="run CRSM-11D / Protocol Z.8 recursive QEC and Second Law thermodynamic harness")
+    exc.add_argument("--p-error", type=float, default=0.10)
+    exc.add_argument("--cycles", type=int, default=3)
+    exc.add_argument("--noise-model", default="bit_flip", choices=["bit_flip", "phase_flip", "depolarizing", "amplitude_damping", "coherent_rotation"])
+    common(exc)
 
     # 11. zenodo
     z = sub.add_parser("zenodo", help="read-only Zenodo research access and local draft preparation").add_subparsers(dest="action", required=True)
@@ -818,8 +825,22 @@ def main(argv: Optional[List[str]] = None) -> int:
             out = {"valid": ok, "stages_count": len(plan.get("stages", [])), "receipt_verification": rec_check}
             _emit(out, True)
             return EXIT_OK if ok else EXIT_UNAVAILABLE
+        if args.action == "crsm":
+            from osiris_cli import crsm_protocol_z8 as crsm
+            rep = crsm.run_protocol_z8_experiment(
+                p_error=args.p_error,
+                cycles=args.cycles,
+                noise_model=args.noise_model,
+            )
+            _emit(rep, True)
+            return EXIT_OK if rep["thermodynamic_audit"]["second_law_satisfied"] else EXIT_UNAVAILABLE
 
     if args.group == "research":
+        if args.action == "crsm":
+            from osiris_cli import crsm_protocol_z8 as crsm
+            rep = crsm.evaluate_crsm_hypotheses()
+            _emit(rep, True)
+            return EXIT_OK
         from osiris_cli import zenodo_client as z
         if args.action == "search":
             try:
