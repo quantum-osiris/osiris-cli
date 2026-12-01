@@ -2832,6 +2832,22 @@ def main(argv: Optional[List[str]] = None) -> None:
         from osiris_cli import train as osiris_train
         osiris_train.main(argv[1:])
         return
+    if argv and argv[0] in (
+        "doctor",
+        "models",
+        "providers",
+        "route",
+        "zenodo",
+        "agents",
+        "council",
+        "substrate",
+        "research",
+        "quantum",
+        "experiment",
+        "ide",
+    ):
+        from osiris_cli import models_cli
+        sys.exit(models_cli.main(list(argv)))
     if argv and argv[0] in ("retrieval", "/retrieval"):
         from osiris_cli import retrieval
         sys.exit(retrieval.main(argv[1:]))

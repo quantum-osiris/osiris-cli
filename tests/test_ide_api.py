@@ -318,3 +318,23 @@ def test_qiskit_operations_share_one_worker_thread():
     assert len(set(seen)) == 1
     assert {"compile", "run_slice", "files_run", "notebook_run"} <= ide_api.QISKIT_OPERATIONS
     assert set(ide_api.QISKIT_OPERATIONS) <= set(ide_api.ROUTES.values())
+
+
+def test_models_route_and_zenodo_contracts_over_http(server, monkeypatch):
+    from osiris_cli import zenodo_client
+    from osiris_cli.providers import policy_router as pr
+    fake = pr.Discovery([pr.ModelRecord("ollama", "gemma3:4b", "gemma", "local", 1 << 30)],
+                        {"ollama": {"status": "healthy"}})
+    monkeypatch.setattr(pr, "discover", lambda *a, **k: fake)
+    monkeypatch.setattr(zenodo_client, "search", lambda q, size=10, kind=None: [{"id": 1, "title": q}])
+    for route, body in [("GET /api/v1/models", None),
+                        ("POST /api/v1/route/explain", {"policy": "LOCAL_ONLY"}),
+                        ("POST /api/v1/zenodo/search", {"query": "dnalang"})]:
+        method, path = route.split(" ")
+        status, payload, _ = call(server, method, path, body)
+        assert status == 200, payload
+        check(route, payload)
+    status, payload, _ = call(server, "POST", "/api/v1/route/explain", {"policy": "NOPE"})
+    assert status == 400 and payload["error"]["kind"] == "INVALID_INPUT"
+    status, payload, _ = call(server, "POST", "/api/v1/zenodo/search", {"query": ""})
+    assert status == 400

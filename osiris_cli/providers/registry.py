@@ -16,6 +16,7 @@ from .base import BaseModelProvider, HealthStatus
 from .gemma import GEMMA_MANIFEST, GemmaProvider
 from .gemini_compat import GeminiCompatibilityProvider
 from .ollama_compat import OllamaCompatibilityProvider
+from .openai_compat import OpenAICompatProvider
 
 logger = logging.getLogger("OSIRIS_PROVIDER_REGISTRY")
 
@@ -23,6 +24,8 @@ _REGISTRY: Dict[str, Type[BaseModelProvider]] = {
     "gemma": GemmaProvider,
     "gemini": GeminiCompatibilityProvider,
     "ollama": OllamaCompatibilityProvider,
+    "openai": OpenAICompatProvider,
+    "mistral": lambda **kw: OpenAICompatProvider("mistral", **kw),
 }
 
 _ACTIVE_PROVIDER: Optional[BaseModelProvider] = None

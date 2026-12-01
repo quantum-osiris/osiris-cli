@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Optional, Tuple
 from urllib.parse import urlparse
 
-API_VERSION = "1.7.0"
+API_VERSION = "1.8.0"
 MAX_BODY = 256 * 1024
 TOKEN_HEADER = "X-OSIRIS-Token"
 TOKEN_PLACEHOLDER = "__OSIRIS_SESSION_TOKEN__"
@@ -727,6 +727,37 @@ class Backend:
     def tasks_events(self) -> Dict[str, Any]:
         return self._task_call(lambda: self.task_engine.events())
 
+    # ── API 1.8.0: multi-provider model discovery, policy routing, read-only Zenodo ──
+    def models(self) -> Dict[str, Any]:
+        from osiris_cli.providers import policy_router as pr
+        disc = pr.discover()
+        return {"providers": [{"provider": n, **i} for n, i in sorted(disc.providers.items())],
+                "models": [{"provider": m.provider, "model": m.model_id, "family": m.family,
+                            "placement": m.placement, "chat": m.chat} for m in disc.models]}
+
+    def route_explain(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        from osiris_cli.providers import policy_router as pr
+        try:
+            policy = pr.Policy(body.get("policy"))
+        except ValueError:
+            raise ApiError(400, "INVALID_INPUT", f"policy must be one of {[p.value for p in pr.Policy]}")
+        privacy = body.get("privacy", "normal")
+        if privacy not in ("normal", "restricted"):
+            raise ApiError(400, "INVALID_INPUT", "privacy must be 'normal' or 'restricted'")
+        return pr.route(policy, pr.discover(), task=str(body.get("task", "")), allow_cloud=bool(body.get("allow_cloud")),
+                        privacy=privacy, requested_model=body.get("model"))
+
+    def zenodo_search(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        from osiris_cli import zenodo_client
+        query = body.get("query")
+        if not isinstance(query, str) or not query.strip():
+            raise ApiError(400, "INVALID_INPUT", "query must be a non-empty string")
+        try:
+            hits = zenodo_client.search(query, int(body.get("size", 10)))
+        except OSError as e:
+            raise ApiError(502, "UPSTREAM_UNAVAILABLE", f"Zenodo unreachable: {type(e).__name__}")
+        return {"read_only": True, "hits": hits}
+
 
 ROUTES = {
     ("GET", "/api/v1/meta"): "meta",
@@ -772,6 +803,9 @@ ROUTES = {
     ("POST", "/api/v1/tasks/node/run"): "tasks_node_execute",
     ("POST", "/api/v1/tasks/node/cancel"): "tasks_node_cancel",
     ("GET", "/api/v1/tasks/events"): "tasks_events",
+    ("GET", "/api/v1/models"): "models",
+    ("POST", "/api/v1/route/explain"): "route_explain",
+    ("POST", "/api/v1/zenodo/search"): "zenodo_search",
 }
 
 

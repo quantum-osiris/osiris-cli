@@ -503,7 +503,7 @@ def test_ide_api_task_graph_routes_match_contract_v1_7_0_and_rest_aliases(tmp_pa
     """End-to-end HTTP test of /api/v1/tasks/* routes and REST aliases against osiris-ide-api-v1.json 1.7.0."""
     jsonschema = pytest.importorskip("jsonschema")
     contract = json.loads(Path(ide_api.CONTRACT_PATH).read_text(encoding="utf-8"))
-    assert contract["api_version"] == "1.7.0" and ide_api.API_VERSION == "1.7.0"
+    assert contract["api_version"] == "1.8.0" and ide_api.API_VERSION == "1.8.0"
 
     workdir = tmp_path / "repo"
     workdir.mkdir()
