@@ -106,7 +106,8 @@ class TestRtx5050Harness:
         mod = _load_script()
         monkeypatch.setattr(mod, "is_node_beta", lambda: (True, "osiris_hardware_mesh: NODE_BETA_COMPUTE"))
         monkeypatch.setattr(mod, "ollama_installed_models",
-                            lambda timeout=2.0: ["qwen3.5:9b", "qwen3.5:4b", "gemma4:e4b", "qwen2.5-coder:7b"])
+                            lambda timeout=2.0: ["qwen3.5:9b", "qwen3.5:4b", "gemma4:e4b", "qwen2.5-coder:7b",
+                                                 "nemotron-mini"])
         assert mod.preflight() == 0
         out = capsys.readouterr().out
         assert mod.RTX_ENV["OLLAMA_FLASH_ATTENTION"] == "1"
@@ -143,5 +144,6 @@ class TestRtx5050Harness:
 
     def test_expected_model_set(self):
         mod = _load_script()
-        assert set(mod.EXPECTED_MODELS) == {"qwen3.5:9b", "qwen3.5:4b", "gemma4:e4b", "qwen2.5-coder:7b"}
+        assert set(mod.EXPECTED_MODELS) == {"qwen3.5:9b", "qwen3.5:4b", "gemma4:e4b", "qwen2.5-coder:7b",
+                                             "nemotron-mini"}
         assert mod.QUICK_TASKS == ("gaps", "claims", "backlog")
