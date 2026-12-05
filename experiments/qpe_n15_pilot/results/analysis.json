@@ -1,0 +1,44 @@
+{
+  "G1_fixture_fraction": 0.97021484375,
+  "G1_pass": true,
+  "G2_peak_mass_pass": true,
+  "H1_pass": true,
+  "H2_pass": true,
+  "nomult_m4": {
+    "direct_recovery": 0.0556640625,
+    "excess_over_uniform": -0.0693359375,
+    "peak_mass_0_4_8_12": 0.91552734375,
+    "shots": 2048,
+    "tvd_to_ideal": 0.16748046875,
+    "uniform_null": 0.125,
+    "wilson95": [
+      0.046540782198835215,
+      0.06645111484943891
+    ]
+  },
+  "protocol": "OSIRIS-QPE-N15-PILOT",
+  "qpe_m2": {
+    "direct_recovery": 0.505859375,
+    "excess_over_uniform": 0.005859375,
+    "peak_mass_0_4_8_12": null,
+    "shots": 2048,
+    "tvd_to_ideal": 0.01123046875,
+    "uniform_null": 0.5,
+    "wilson95": [
+      0.4842154209513865,
+      0.5274813891974275
+    ]
+  },
+  "qpe_m4": {
+    "direct_recovery": 0.443359375,
+    "excess_over_uniform": 0.318359375,
+    "peak_mass_0_4_8_12": 0.9130859375,
+    "shots": 2048,
+    "tvd_to_ideal": 0.0869140625,
+    "uniform_null": 0.125,
+    "wilson95": [
+      0.42196995102843343,
+      0.4649608841996981
+    ]
+  }
+}
