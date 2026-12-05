@@ -420,7 +420,7 @@ class ToolPolicyMiddleware(FunctionMiddleware):
                 found = ", ".join(f"{v.kind} {v.name} (line {v.line})" for v in violations[:5]) or "does not parse"
                 meter.note(False)
                 return self._refuse(context, f"SYS-025 AST firewall refused '{name}': {found}")
-        if tool.approval_mode == APPROVAL_ALWAYS:
+        if tool.approval_mode == APPROVAL_ALWAYS or "write" in tool.effects:
             granted = await ask_approval(self.config.approval_handler, ApprovalRequest(
                 "tool", f"call tool '{tool.name}'",
                 {"arguments": dict(context.arguments), "effects": list(tool.effects)}))
