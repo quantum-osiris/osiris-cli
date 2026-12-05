@@ -173,13 +173,14 @@ def test_e0_l5_critic_catches_claims_unsourced_number_false_confidence_and_repai
     assert hidden_ok is True, hidden_out
 
 
-def test_e0_bench_trial_l5_verifier_mode_scores_against_hidden_acceptance_and_preserves_runner_hash(
+def test_e0_bench_trial_l5_verifier_mode_scores_against_hidden_acceptance_and_pins_the_runner_hash(
     tmp_path, monkeypatch
 ):
     # L5 verifier mode lives in bench_trial.py and must not change the runner. The expected value is
-    # the audited pin from tests/test_sprint0_routing_and_code_agent.py (af49b2bd, owner-reviewed in
-    # 078d43e8); this WIP was written against the earlier e48927f3 pin.
-    assert osiris_bench.runner_sha256() == "af49b2bd7707c36ff94cc0f87d307846294afefb5a35cb808f8524d41e53264c"
+    # the audited pin from tests/test_sprint0_routing_and_code_agent.py; af49b2bd (owner-reviewed in
+    # 078d43e8) was superseded by the deliberate mistral-backend bump and stays comparable via
+    # protege.COMPATIBLE_RUNNERS.
+    assert osiris_bench.runner_sha256() == "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322"
     assert "contract-critic-v2" in prompt_strategies.STRATEGIES
 
     osiris_mod = osiris_bench._load_osiris()

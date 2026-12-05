@@ -5839,6 +5839,41 @@ def query_model(prompt: str, model: str, stream: bool = True, timeout: float = N
 _last_backend = {"name": None, "model": None}
 
 
+def _mistral_model() -> str:
+    """The pinned Mistral model id (OSIRIS_MISTRAL_MODEL); '' when unset. Codestral lives on
+    the Mistral API, not in Ollama's local tags."""
+    return os.environ.get("OSIRIS_MISTRAL_MODEL", "").strip()
+
+
+def _mistral_synth(prompt: str, system_prompt: str, structured: bool, model: str) -> str:
+    """One synthesis call to the Mistral API through the OpenAI-compatible client. Cloud-burst
+    is explicit: only _synthesize_only("mistral", ...) -- the bench's --backend mistral --
+    reaches this, never the auto chain."""
+    from osiris_cli.providers import ProviderRequest
+    from osiris_cli.providers.openai_compat import OpenAICompatProvider
+    if os.environ.get("OSIRIS_NO_CLOUD", "").strip().lower() in ("1", "true", "yes") or \
+            os.environ.get("OSIRIS_LOCAL_ONLY", "").strip().lower() in ("1", "true", "yes"):
+        _last_backend["error"] = "OSIRIS_NO_CLOUD / OSIRIS_LOCAL_ONLY is set: Mistral runs off-device"
+        return ""
+    if not os.environ.get("MISTRAL_API_KEY", "").strip():
+        _last_backend["error"] = "MISTRAL_API_KEY is not set"
+        return ""
+    if not model:
+        _last_backend["error"] = ("no Mistral model selected (pass --model or set "
+                                  "OSIRIS_MISTRAL_MODEL, e.g. codestral-latest)")
+        return ""
+    full = f"{system_prompt}\n\n{prompt}" if system_prompt else prompt
+    req = ProviderRequest(prompt=full, model=model, max_tokens=SYNTHESIS_MAX_TOKENS,
+                          response_schema=structured_proposal.PROPOSAL_SCHEMA if structured else None)
+    resp = OpenAICompatProvider("mistral", model=model).generate(req)
+    if resp.error or not resp.is_success:
+        _last_backend["error"] = resp.error or f"finish_reason={resp.finish_reason.value}"
+        return ""
+    _last_backend["model"] = model
+    _last_backend["error"] = None  # a successful call clears a stale error
+    return resp.content
+
+
 def _synthesize(prompt: str, system_prompt: str = "", structured: bool = False,
                 only: str = None, ollama_model: str = None) -> str:
     """Engine 2 hot-swap chain: Gemini cloud-burst -> Gemma substrate -> local Ollama."""
@@ -5889,7 +5924,8 @@ def _synthesize(prompt: str, system_prompt: str = "", structured: bool = False,
 def _synthesize_only(backend: str, prompt: str, system_prompt: str, structured: bool,
                      ollama_model: str = None) -> str:
     _last_backend.update(name=backend, model={"gemini": gemini_bridge.model_name(),
-                                              "ollama": ollama_model or CODE_MODEL}.get(backend))
+                                              "ollama": ollama_model or CODE_MODEL,
+                                              "mistral": ollama_model or _mistral_model()}.get(backend))
     if backend == "gateway":
         _last_backend["error"] = "the AI Gateway is removed from OSIRIS"
         return ""
@@ -5902,10 +5938,13 @@ def _synthesize_only(backend: str, prompt: str, system_prompt: str, structured: 
             full = f"{system_prompt}\n\n{prompt}" if system_prompt else prompt
             return query_model(full, ollama_model or CODE_MODEL, stream=False,
                                fmt=structured_proposal.PROPOSAL_SCHEMA if structured else None)
+        if backend == "mistral":
+            return _mistral_synth(prompt, system_prompt, structured,
+                                  ollama_model or _mistral_model())
     except gemini_bridge.GeminiUnavailable as e:
         _last_backend["error"] = str(e)
         return ""
-    raise ValueError(f"unknown backend {backend!r} (expected gemini or ollama)")
+    raise ValueError(f"unknown backend {backend!r} (expected gemini, mistral or ollama)")
 
 
 def extract_code(raw: str) -> str:

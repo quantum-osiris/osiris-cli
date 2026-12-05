@@ -68,6 +68,10 @@ COMPATIBLE_RUNNERS = {
     # pre-run Ollama preflight (model-installed check); prompts, the candidate
     # loop and the gates are byte-identical, so rounds stay comparable.
     "e48927f381297e3d05f7f0e9c42226548c905998390939293bdf45fb720d8f96",
+    # af49b2bd runner. Its successor adds osiris_bench's explicit --backend mistral
+    # (the codestral cloud code mentor) and that backend's preflight; prompts, the
+    # candidate loop and the gates are byte-identical, so rounds stay comparable.
+    "af49b2bd7707c36ff94cc0f87d307846294afefb5a35cb808f8524d41e53264c",
 }
 
 

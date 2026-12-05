@@ -33,6 +33,7 @@ Usage:
   python3 ~/bin/osiris_bench.py                             # Engine 2's normal fallback chain
   python3 ~/bin/osiris_bench.py --backend gemini --k 3
   python3 ~/bin/osiris_bench.py --backend ollama --model qwen2.5-coder:7b --tasks gaps,claims
+  python3 ~/bin/osiris_bench.py --backend mistral --model codestral-latest --tasks gaps,claims
 Exit code: 0 ran (or suite valid), 1 suite invalid / setup failure, 2 bad args,
 3 the proot sandbox cannot run here (e.g. inside proot-distro) -- nothing scored
 or recorded.
@@ -52,7 +53,7 @@ HOME_DIR = os.path.dirname(BIN)
 TASKS_DIR = os.path.join(BIN, "bench_tasks")
 DEFAULT_OUT = os.path.join(os.path.expanduser("~"), ".osiris", "bench")  # protege.BENCH_DIR reads it here
 from genome_ledger import LEDGER_SRC  # noqa: E402  one resolver for dnalang-core's ledger.py
-BACKENDS = ("auto", "gateway", "gemini", "ollama")
+BACKENDS = ("auto", "gateway", "gemini", "ollama", "mistral")
 
 sys.path.insert(0, BIN)
 import payload_gate  # noqa: E402
@@ -318,6 +319,7 @@ def check_suite(tasks, run=None):
 
 
 OLLAMA_TAGS_URL = "http://localhost:11434/api/tags"
+MISTRAL_MODELS_URL = "https://api.mistral.ai/v1/models"
 
 
 def ollama_preflight(model, fetch=None):
@@ -346,6 +348,44 @@ def ollama_preflight(model, fetch=None):
         return None
     return (f"Ollama model '{model}' is not installed (every call would return HTTP 404). "
             f"Installed: {', '.join(installed) or 'none'}. Run 'ollama pull {model}' or pick one with --model.")
+
+
+def mistral_preflight(model, fetch=None):
+    """None when the Mistral API answers and `model` is in its model listing;
+    otherwise a one-line diagnosis naming the cause (cloud disabled by
+    OSIRIS_NO_CLOUD / OSIRIS_LOCAL_ONLY, MISTRAL_API_KEY missing, API unreachable,
+    unreadable listing, or a model id the listing does not name). `fetch` returns
+    the raw /models body (injected by tests)."""
+    for flag in ("OSIRIS_NO_CLOUD", "OSIRIS_LOCAL_ONLY"):
+        if os.environ.get(flag, "").strip().lower() in ("1", "true", "yes"):
+            return (f"Backend mistral runs off-device, but {flag} is set. "
+                    f"Remove it or use --backend ollama.")
+    if not os.environ.get("MISTRAL_API_KEY", "").strip():
+        return "Backend mistral is not configured: MISTRAL_API_KEY is not set."
+    if not model:
+        return ("No Mistral model selected (pass --model or set OSIRIS_MISTRAL_MODEL, "
+                "e.g. codestral-latest).")
+    if fetch is None:
+        import urllib.request
+
+        def fetch():
+            key = os.environ["MISTRAL_API_KEY"]
+            req = urllib.request.Request(MISTRAL_MODELS_URL, headers={"Authorization": f"Bearer {key}"})
+            with urllib.request.urlopen(req, timeout=5.0) as r:
+                return r.read()
+    try:
+        body = fetch()
+    except Exception as e:
+        return (f"Backend mistral is unreachable at {MISTRAL_MODELS_URL} ({e}). "
+                f"Check the network or the MISTRAL_API_KEY.")
+    try:
+        listed = sorted(m["id"] for m in json.loads(body)["data"] if m.get("id"))
+    except (ValueError, KeyError, TypeError) as e:
+        return f"Backend mistral answered {MISTRAL_MODELS_URL} with an unreadable model list ({e})."
+    if model in listed:
+        return None
+    return (f"Mistral model '{model}' is not in the API's model listing. "
+            f"Listed: {', '.join(listed) or 'none'}. Pick one with --model or OSIRIS_MISTRAL_MODEL.")
 
 
 def run_suite(tasks, k=1, backend="auto", model=None, runner=None, on_task=None):
@@ -468,7 +508,9 @@ def main(argv=None) -> int:
     ap.add_argument("--k", type=int, default=1, help="candidates per task, as /sprint execute --k")
     ap.add_argument("--backend", default="auto", choices=BACKENDS,
                     help="auto = Engine 2's normal fallback chain; otherwise that backend alone")
-    ap.add_argument("--model", default=None, help="Ollama model for --backend ollama (default: CODE_MODEL)")
+    ap.add_argument("--model", default=None,
+                    help="model for --backend ollama (default: CODE_MODEL) or --backend mistral "
+                         "(default: OSIRIS_MISTRAL_MODEL)")
     ap.add_argument("--out", default=DEFAULT_OUT, help="results ledger directory")
     ap.add_argument("--events", action="store_true", help="also print machine-readable progress events")
     args = ap.parse_args(argv)
@@ -476,8 +518,8 @@ def main(argv=None) -> int:
     if args.k < 1:
         print("[!] --k must be >= 1", file=sys.stderr)
         return 2
-    if args.model and args.backend != "ollama":
-        print("[!] --model only applies to --backend ollama", file=sys.stderr)
+    if args.model and args.backend not in ("ollama", "mistral"):
+        print("[!] --model only applies to --backend ollama or mistral", file=sys.stderr)
         return 2
     try:
         tasks = load_tasks([t for t in args.tasks.split(",") if t] or None)
@@ -504,6 +546,8 @@ def main(argv=None) -> int:
     model = args.model
     if args.backend == "ollama" and model is None:
         model = _load_osiris().CODE_MODEL
+    if args.backend == "mistral" and model is None:
+        model = os.environ.get("OSIRIS_MISTRAL_MODEL", "").strip() or None
     print(f"Backend {args.backend}{f' ({model})' if model else ''}, k={args.k}")
 
     if args.backend == "ollama":
@@ -512,6 +556,16 @@ def main(argv=None) -> int:
         # a missing model with HTTP 404 on every call, which would otherwise be
         # recorded as a "complete" round of coding failures.
         problem = ollama_preflight(model)
+        if problem:
+            print(f"[!] {problem}\n"
+                  f"    Refusing to execute to prevent evidence ledger contamination.", file=sys.stderr)
+            return 1
+    elif args.backend == "mistral":
+        # Same fail-closed rule for the cloud code mentor: refuse to start or
+        # log to the ledger when cloud is disabled, the key is missing, the API
+        # is unreachable or the model is not in its listing. A typo would
+        # otherwise be recorded as a "complete" round of coding failures.
+        problem = mistral_preflight(model)
         if problem:
             print(f"[!] {problem}\n"
                   f"    Refusing to execute to prevent evidence ledger contamination.", file=sys.stderr)
