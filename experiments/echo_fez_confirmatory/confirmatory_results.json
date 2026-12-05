@@ -1,0 +1,36 @@
+{
+  "pilot_windows_excluded": {
+    "P1": "dc35e35s2omc738cvcug",
+    "P2": "dc38nreq4uuc73a6g0k0"
+  },
+  "preregistration_md_sha256": "7ec047a288e5d5addfd923e30dcfe5ab218ae3b5949621be1c540a0dae3b331a",
+  "primary_vs_fresh_calibration": {
+    "mean_delta": 0.11313133333333332,
+    "n_windows": 3,
+    "verdict": "INCOMPLETE (n = 3)"
+  },
+  "protocol_id": "OSIRIS-ECHO-FEZ-CONFIRM",
+  "schema": "osiris.echo_fez_confirm.results/1",
+  "secondary_vs_frozen_calibration": {
+    "mean_delta": 0.024242333333333328,
+    "n_windows": 3,
+    "verdict": "INCOMPLETE (n = 3)"
+  },
+  "windows": {
+    "W1": {
+      "delta_primary": -0.121212,
+      "delta_secondary": -0.181818,
+      "job_id": "dc6opmuq4uuc73abuvdg"
+    },
+    "W2": {
+      "delta_primary": 0.242424,
+      "delta_secondary": 0.169697,
+      "job_id": "dc75jsthdvas73btfqr0"
+    },
+    "W3": {
+      "delta_primary": 0.218182,
+      "delta_secondary": 0.084848,
+      "job_id": "dc7gav5hdvas73bu3ch0"
+    }
+  }
+}
