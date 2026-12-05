@@ -103,7 +103,7 @@ class Agent:
         elif isinstance(governance, GovernanceConfig):
             self.governance = GovernanceStack.build(governance)
         elif isinstance(governance, GovernanceStack):
-            self.governance = governance
+            self.governance = GovernanceStack.build(governance.config)
         else:
             raise TypeError("governance must be a GovernanceConfig, a GovernanceStack, None, or False")
         user: Dict[str, List[Any]] = {KIND_AGENT: [], KIND_CHAT: [], KIND_FUNCTION: []}
