@@ -1,0 +1,127 @@
+{
+  "clean_ancilla_vchain_lower_bound": {
+    "oracles": {
+      "x16": {
+        "all_to_all_cz": 1170,
+        "all_to_all_depth": 4107,
+        "verified_exhaustive_32x2_anc0": true
+      },
+      "x2": {
+        "all_to_all_cz": 935,
+        "all_to_all_depth": 3281,
+        "verified_exhaustive_32x2_anc0": true
+      },
+      "x4": {
+        "all_to_all_cz": 1170,
+        "all_to_all_depth": 4106,
+        "verified_exhaustive_32x2_anc0": true
+      }
+    },
+    "qpe": {
+      "m5": {
+        "all_to_all_cz": 5635,
+        "all_to_all_depth": 19725,
+        "total_qubits": 14
+      },
+      "m6": {
+        "all_to_all_cz": 6815,
+        "all_to_all_depth": 23837,
+        "total_qubits": 15
+      },
+      "m8": {
+        "all_to_all_cz": 9181,
+        "all_to_all_depth": 32063,
+        "total_qubits": 17
+      }
+    }
+  },
+  "cost": {
+    "ibm_fez": {
+      "m5": {
+        "cz": 7647,
+        "depth": 20014,
+        "est_success": 7.77297547046383e-09
+      },
+      "m6": {
+        "cz": 9247,
+        "depth": 24063,
+        "est_success": 7.87643139652943e-11
+      },
+      "m8": {
+        "cz": 12325,
+        "depth": 32145,
+        "est_success": 5.617574349047021e-14
+      },
+      "single_x2_oracle_cz": 1616
+    },
+    "ibm_kingston": {
+      "m5": {
+        "cz": 7647,
+        "depth": 20012,
+        "est_success": 8.621244542286988e-06
+      },
+      "m6": {
+        "cz": 9247,
+        "depth": 24084,
+        "est_success": 7.518433354518036e-07
+      },
+      "m8": {
+        "cz": 12325,
+        "depth": 32033,
+        "est_success": 4.955837177380827e-09
+      },
+      "single_x2_oracle_cz": 1616
+    },
+    "ibm_marrakesh": {
+      "m5": {
+        "cz": 7647,
+        "depth": 19952,
+        "est_success": 7.623080943286369e-08
+      },
+      "m6": {
+        "cz": 9247,
+        "depth": 23991,
+        "est_success": 2.278219979270015e-09
+      },
+      "m8": {
+        "cz": 12325,
+        "depth": 31991,
+        "est_success": 1.2936395882148358e-12
+      },
+      "single_x2_oracle_cz": 1616
+    }
+  },
+  "oracles": {
+    "x16": {
+      "controls_histogram": {
+        "2": 10,
+        "3": 8,
+        "4": 14,
+        "5": 8
+      },
+      "mct_gates": 40,
+      "verified_exhaustive_32x2": true
+    },
+    "x2": {
+      "controls_histogram": {
+        "2": 10,
+        "3": 5,
+        "4": 11,
+        "5": 7
+      },
+      "mct_gates": 33,
+      "verified_exhaustive_32x2": true
+    },
+    "x4": {
+      "controls_histogram": {
+        "2": 10,
+        "3": 8,
+        "4": 14,
+        "5": 8
+      },
+      "mct_gates": 40,
+      "verified_exhaustive_32x2": true
+    }
+  },
+  "qpe_m5_statevector_max_err": 7.380207556195728e-14
+}

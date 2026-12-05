@@ -1,0 +1,129 @@
+{
+  "approval_string": "QPE-PILOT:c5f5760dd978f8e1",
+  "backend": "ibm_kingston",
+  "backend_candidates": [
+    {
+      "backend": "ibm_fez",
+      "layout_m4": [
+        23,
+        1,
+        24,
+        22,
+        4,
+        2,
+        3,
+        16
+      ],
+      "qpe_m4_cz": 132,
+      "qpe_m4_depth": 382,
+      "qpe_m4_est_success": 0.7036252283201154
+    },
+    {
+      "backend": "ibm_marrakesh",
+      "layout_m4": [
+        107,
+        89,
+        106,
+        108,
+        86,
+        88,
+        87,
+        97
+      ],
+      "qpe_m4_cz": 132,
+      "qpe_m4_depth": 382,
+      "qpe_m4_est_success": 0.7168617572492721
+    },
+    {
+      "backend": "ibm_kingston",
+      "layout_m4": [
+        69,
+        73,
+        78,
+        68,
+        58,
+        72,
+        71,
+        70
+      ],
+      "qpe_m4_cz": 132,
+      "qpe_m4_depth": 381,
+      "qpe_m4_est_success": 0.7740648239884553
+    }
+  ],
+  "bundle_sha256": "c5f5760dd978f8e1ce31f514b4a241762c127bfdfc5ac5c45a8a14c8f5706dfa",
+  "est_circuit_durations_s": [
+    1.528000000000004e-05,
+    1.3884000000000027e-05,
+    4.808e-06,
+    2.2119999999999997e-06,
+    2.2119999999999997e-06
+  ],
+  "est_qpu_seconds_local": 7.6386350080000005,
+  "hardware": false,
+  "isa_depths": [
+    381,
+    340,
+    73,
+    2,
+    2
+  ],
+  "isa_ops": [
+    {
+      "cz": 132,
+      "measure": 4,
+      "rz": 152,
+      "sx": 225,
+      "x": 15
+    },
+    {
+      "cz": 114,
+      "measure": 2,
+      "rz": 128,
+      "sx": 190,
+      "x": 13
+    },
+    {
+      "cz": 30,
+      "measure": 4,
+      "rz": 35,
+      "sx": 61,
+      "x": 1
+    },
+    {
+      "measure": 4,
+      "x": 2
+    },
+    {
+      "measure": 4,
+      "x": 4
+    }
+  ],
+  "layout_m4": [
+    69,
+    73,
+    78,
+    68,
+    58,
+    72,
+    71,
+    70
+  ],
+  "optimization_level": 3,
+  "prereg_sha256": "11a943a09f1aaf67bbec47c5a4609f1e4def6fa7d81eeea8ca67781d3a30f148",
+  "protocol": "OSIRIS-QPE-N15-PILOT",
+  "pub_names": [
+    "qpe_m4",
+    "qpe_m2",
+    "nomult_m4",
+    "fixture_y5_m4",
+    "ones_y15_m4"
+  ],
+  "qpy_sha256": "d0c17368aeee36d810efdd742a4b7b687aa88f7f05c5e31b0a95a4eeb197dca2",
+  "quota_gate_pass": true,
+  "quota_remaining_s_at_stage": 562.0,
+  "seed_transpiler": 20261201,
+  "shots_per_pub": 2048,
+  "staged_utc": "2026-12-01T12:46:08.045674+00:00",
+  "status": "STAGED_NOT_SUBMITTED"
+}
