@@ -169,6 +169,7 @@ if _lv_mod is not None:
     LEGACY_VERSION = _lv_mod.LEGACY_VERSION
     CURRENT_VERSION = _lv_mod.CURRENT_VERSION
     SUPPORTED_VERSIONS = _lv_mod.SUPPORTED_VERSIONS
+    JCS_VERSION = getattr(_lv_mod, "JCS_VERSION", 3)
     UnsupportedVersionError = _lv_mod.UnsupportedVersionError
     check_version = _lv_mod.check_version
     entry_version = _lv_mod.entry_version
@@ -176,7 +177,8 @@ if _lv_mod is not None:
 else:
     LEGACY_VERSION = 1
     CURRENT_VERSION = 2
-    SUPPORTED_VERSIONS = (LEGACY_VERSION, CURRENT_VERSION)
+    JCS_VERSION = 3
+    SUPPORTED_VERSIONS = (LEGACY_VERSION, CURRENT_VERSION, JCS_VERSION)
 
     class UnsupportedVersionError(ValueError):
         """Semantic rejection of a ledger entry's payload schema version."""
@@ -204,6 +206,10 @@ else:
         check_version(version)
         if "v" in payload:
             raise ValueError("payload already carries a 'v' key")
+        if version == JCS_VERSION:
+            # Same rule as dnalang's append_versioned: the base Ledger hashes the legacy
+            # preimage, so it would write a "v": 3 record that is not RFC 8785-hashed.
+            raise UnsupportedVersionError(f"{version} (v3 records need dnalang's JCSLedger)")
         return ledger.append(kind, {"v": version, **payload})
 
 
@@ -214,10 +220,22 @@ def _canon(d):
     return json.dumps(d, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+def _jcs_canon(d):
+    """RFC 8785 canonical form, the preimage of a v3 entry (dnalang.ledger_version.jcs_canon)."""
+    import rfc8785
+
+    return rfc8785.dumps(dict(d)).decode("utf-8")
+
+
 def _dnalang_hash(prev, entry):
-    """The hash dnalang's Ledger gives an entry: sha256(prev + canonical body without prev/hash)."""
+    """The hash dnalang gives an entry: sha256(prev + canonical body without prev/hash). The body is
+    serialized as RFC 8785 when it carries "v": 3 and with the legacy _canon otherwise, the rule
+    dnalang's JCSLedger.verify applies. An unsupported "v" keeps the legacy preimage here; rejecting
+    it is validated_entries()' job, not the hash chain's."""
     body = {k: v for k, v in entry.items() if k not in ("prev", "hash")}
-    return hashlib.sha256((prev + _canon(body)).encode()).hexdigest()
+    v = body.get("v")
+    canon = _jcs_canon if type(v) is int and v == JCS_VERSION else _canon
+    return hashlib.sha256((prev + canon(body)).encode()).hexdigest()
 
 
 def _antigravity_inline_hash(entry):
@@ -265,7 +283,11 @@ def check_chain(entries):
     for i, e in enumerate(entries):
         if e.get("prev") != prev:
             return f"entry {i}: prev-hash mismatch", notes
-        want = _dnalang_hash(prev, e)
+        try:
+            want = _dnalang_hash(prev, e)
+        except Exception as exc:  # noqa: BLE001 - any failure to hash is a failed verification
+            # A v3 body that RFC 8785 cannot serialize (or rfc8785 missing) cannot be verified.
+            return f"entry {i}: cannot compute its v3 (RFC 8785) hash: {type(exc).__name__}: {exc}", notes
         if e.get("hash") != want:
             accepted = None
             if e.get("kind") != SUPERSESSION_KIND:
@@ -314,7 +336,7 @@ class GenomeLedger:
         return list(self._ledger)
 
     def validated_entries(self):
-        """Return all entries after validating each entry's semantic payload version (v1 or v2)."""
+        """Return all entries after validating each entry's semantic payload version (v1, v2 or v3)."""
         rows = list(self._ledger)
         for e in rows:
             entry_version(e)
