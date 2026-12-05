@@ -43,6 +43,7 @@ KNOWN_ENDPOINTS: Dict[str, Dict[str, str]] = {
     "mistral": {"base_url": "https://api.mistral.ai/v1", "key_env": "MISTRAL_API_KEY"},
     "qwen": {"base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "key_env": "DASHSCOPE_API_KEY",
              "json_mode": "json_object"},
+    "nvidia": {"base_url": "https://integrate.api.nvidia.com/v1", "key_env": "NVIDIA_API_KEY"},
 }
 
 # Keyless OpenAI-compatible servers the operator runs. base_url comes only from the environment.

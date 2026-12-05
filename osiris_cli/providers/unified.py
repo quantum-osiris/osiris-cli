@@ -1,7 +1,7 @@
 """One client interface over every model provider OSIRIS can route to.
 
 Providers: ``ollama`` (local), ``gemini`` (through osiris_cli.gemini_gateway only), ``mistral``,
-``qwen`` (DashScope), ``openai`` and the keyless local OpenAI-compatible servers ``local`` and
+``qwen`` (DashScope), ``nvidia`` (NVIDIA NIM), ``openai`` and the keyless local OpenAI-compatible servers ``local`` and
 ``gemma`` (see openai_compat.LOCAL_ENDPOINTS). Which provider and model to use is decided elsewhere
 (osiris_cli.skill_router or policy_router); this client only executes an ordered list of targets.
 
@@ -39,17 +39,19 @@ PROVIDERS: Dict[str, str] = {  # name -> tool/wire flavor
     "gemini": "gemini",
     "mistral": "openai",
     "qwen": "openai",
+    "nvidia": "openai",
     "openai": "openai",
     "local": "openai",
     "gemma": "openai",
 }
-CLOUD_PROVIDERS = frozenset({"gemini", "mistral", "qwen", "openai"})
+CLOUD_PROVIDERS = frozenset({"gemini", "mistral", "qwen", "openai", "nvidia"})
 
 # Names-only environment discovery: these are the variables the router reads. Values are never
 # returned; URLs are reported without any userinfo.
 ENV_VARIABLES = (
     ("GEMINI_API_KEY", "gemini", True), ("GOOGLE_API_KEY", "gemini", True),
     ("MISTRAL_API_KEY", "mistral", True), ("DASHSCOPE_API_KEY", "qwen", True),
+    ("NVIDIA_API_KEY", "nvidia", True),
     ("OPENAI_API_KEY", "openai", True), ("OLLAMA_HOST", "ollama", False),
     ("OSIRIS_LOCAL_BASE_URL", "local", False), ("OSIRIS_GEMMA_ENDPOINT", "gemma", False),
     ("OSIRIS_NO_CLOUD", "policy", False), ("OSIRIS_LOCAL_ONLY", "policy", False),

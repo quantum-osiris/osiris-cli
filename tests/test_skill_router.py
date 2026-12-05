@@ -174,3 +174,32 @@ def test_live_discovery_never_contacts_cloud_for_local_routes(monkeypatch):
     assert len(seen) == 1 and seen[0]["OSIRIS_NO_CLOUD"] == "1"
     sr.resolve("deploy-to-vercel", resources=RES)
     assert len(seen) == 2 and "OSIRIS_NO_CLOUD" not in seen[1]
+
+
+def test_code_family_hints_rank_coder_variants_first_within_a_family():
+    models = [
+        pr.ModelRecord("ollama", "qwen2.5:7b", "qwen", "local", size_bytes=5 * GB),
+        pr.ModelRecord("ollama", "qwen2.5-coder:7b", "qwen", "local", size_bytes=5 * GB),
+        pr.ModelRecord("ollama", "nemotron-mini", "nemotron", "local", size_bytes=3 * GB),
+        pr.ModelRecord("ollama", "llama3.2:3b", "llama", "local", size_bytes=2 * GB),
+    ]
+    d = sr.resolve("osiris-sandbox-patch",
+                   discovery=pr.Discovery(models=models, providers={"ollama": {"status": "healthy"}}),
+                   resources=RES)
+    assert d["status"] == "SELECTED"
+    # A local-only route is capped at three targets (resolve(): chosen = local[:3]);
+    # the cap, not the ranking, is what leaves llama3.2:3b out.
+    assert picks(d) == ["ollama:qwen2.5-coder:7b", "ollama:qwen2.5:7b", "ollama:nemotron-mini"]
+
+
+def test_codestral_cloud_code_mentor_ranks_first_in_the_mistral_family(monkeypatch):
+    models = [
+        pr.ModelRecord("mistral", "codestral-latest", "mistral", "cloud"),
+        pr.ModelRecord("mistral", "mistral-large-latest", "mistral", "cloud"),
+    ]
+    disc_mistral = pr.Discovery(models=models, providers={"mistral": {"status": "healthy"}})
+    d = sr.resolve("osiris-sandbox-patch", provider="mistral", discovery=disc_mistral, resources=RES)
+    assert picks(d)[0] == "mistral:codestral-latest"
+    monkeypatch.setenv("OSIRIS_MISTRAL_MODEL", "mistral-large-latest")
+    d = sr.resolve("osiris-sandbox-patch", provider="mistral", discovery=disc_mistral, resources=RES)
+    assert picks(d)[0] == "mistral:mistral-large-latest"  # the operator pin still wins

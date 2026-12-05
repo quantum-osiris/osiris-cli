@@ -220,3 +220,11 @@ def test_section14_cli_commands_and_governance_invariants(capsys, monkeypatch, t
     doc_st = json.loads(capsys.readouterr().out)
     assert doc_st["healthy"] is True
 
+
+
+def test_nemotron_and_nvidia_family_classification():
+    assert pr.classify_family("nemotron-mini") == "nemotron"
+    assert pr.classify_family("nemotron-nano-9b-v2") == "nemotron"
+    assert pr.classify_family("nvidia/nemotron-nano-9b-v2") == "nemotron"
+    # unchanged: codestral stays folded into the mistral family
+    assert pr.classify_family("codestral-latest") == "mistral"
