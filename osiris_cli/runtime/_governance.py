@@ -352,8 +352,9 @@ class ToolPolicyMiddleware(FunctionMiddleware):
 
     Order: task budget, effects against the run's permissions, path arguments (workspace
     confinement, credential names, governance-protected write targets), code arguments (SYS-025 AST
-    firewall), then approval for ``always_require`` tools. A refusal does not run the tool; the model
-    is told why and may continue."""
+    firewall), then approval for ``always_require`` tools and for every tool with the ``write``
+    effect (``propose_writes`` permits writes; each write still needs the operator's approval). A
+    refusal does not run the tool; the model is told why and may continue."""
 
     def __init__(self, config: GovernanceConfig, policy: Mapping[str, Any]) -> None:
         self.config = config

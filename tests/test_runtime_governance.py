@@ -138,14 +138,37 @@ def test_writes_to_governance_files_are_refused(tmp_path):
         """Write text to a workspace file."""
         return len(text)
 
-    config = governed(tmp_path, propose_writes=True)
+    asked = []
+
+    def approve(request):
+        asked.append(request)
+        return True
+
+    # The operator would approve, yet governance files are refused before anyone is asked.
+    config = governed(tmp_path, propose_writes=True, approval_handler=approve)
     for target in ("AGENTS.md", "osiris_cli/policy/runtime_policy.json"):
         client = FakeChatClient([call_response("write_file", {"path": target, "text": "x"}), "ok"])
         response = run(Agent(client, tools=[write_file], governance=config).run("edit the file"))
         assert "governance" in _results(response)[0].exception
+    assert asked == []
     ok = run(Agent(FakeChatClient([call_response("write_file", {"path": "notes.md", "text": "hi"}), "ok"]),
                    tools=[write_file], governance=config).run("write notes"))
     assert _results(ok)[0].result == 2
+    assert [request.kind for request in asked] == ["tool"]
+
+
+@pytest.mark.parametrize("handler", [None, lambda request: False, lambda request: "yes"])
+def test_writes_need_an_exact_approval_even_when_writes_are_permitted(tmp_path, handler):
+    @tool(effects=("write",), write_params=("path",))
+    def write_file(path: str, text: str) -> int:
+        """Write text to a workspace file."""
+        return len(text)
+
+    config = governed(tmp_path, propose_writes=True, approval_handler=handler)
+    client = FakeChatClient([call_response("write_file", {"path": "notes.md", "text": "hi"}), "ok"])
+    result = _results(run(Agent(client, tools=[write_file], governance=config).run("write notes")))[0]
+    assert result.result is None
+    assert "requires approval" in result.exception
 
 
 def test_code_arguments_must_pass_the_ast_firewall(tmp_path):
