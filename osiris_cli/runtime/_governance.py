@@ -385,6 +385,12 @@ class ToolPolicyMiddleware(FunctionMiddleware):
 
     async def process(self, context: FunctionInvocationContext, call_next: CallNext) -> None:
         tool: FunctionTool = context.function
+        parameters = inspect.signature(tool.func).parameters
+        for name in tool.path_params + tool.write_params + tool.code_params:
+            parameter = parameters.get(name)
+            if name not in context.arguments and parameter is not None \
+                    and parameter.default is not inspect.Parameter.empty:
+                context.arguments[name] = parameter.default
         tctx = _require(context, "task_context", "ToolPolicyMiddleware")
         meter = _require(context, "meter", "ToolPolicyMiddleware")
         stop = meter.begin_tool_call()
