@@ -71,7 +71,10 @@ class FileHistoryProvider(HistoryProvider):
     def path_for(self, session_id: str) -> Path:
         if not SESSION_ID_RE.match(session_id):
             raise ValueError(f"session id {session_id!r} must match {SESSION_ID_RE.pattern}")
-        return self.directory / f"{session_id}.jsonl"
+        path = (self.directory / f"{session_id}.jsonl").resolve()
+        if not path.is_relative_to(self.directory):
+            raise ValueError("session history path resolves outside its directory")
+        return path
 
     def _read(self, session_id: str) -> List[Dict[str, Any]]:
         path = self.path_for(session_id)
