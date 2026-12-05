@@ -251,6 +251,7 @@ class RunRecordMiddleware(AgentMiddleware):
                 "refusals": len(run.governance.get("refusals", [])),
                 "tool_calls_allowed": len(run.governance.get("tool_calls", [])),
                 "model_calls": len(run.governance.get("provenance", [])),
+                "provenance": list(run.governance.get("provenance", [])),
             }
             try:
                 ledger.close(tctx, status, stop=run.stop, usage=usage, detail=f"agent {run.agent_name}")
