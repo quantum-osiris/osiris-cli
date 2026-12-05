@@ -187,8 +187,9 @@ def test_code_family_hints_rank_coder_variants_first_within_a_family():
                    discovery=pr.Discovery(models=models, providers={"ollama": {"status": "healthy"}}),
                    resources=RES)
     assert d["status"] == "SELECTED"
-    assert picks(d) == ["ollama:qwen2.5-coder:7b", "ollama:qwen2.5:7b", "ollama:nemotron-mini",
-                        "ollama:llama3.2:3b"]
+    # A local-only route is capped at three targets (resolve(): chosen = local[:3]);
+    # the cap, not the ranking, is what leaves llama3.2:3b out.
+    assert picks(d) == ["ollama:qwen2.5-coder:7b", "ollama:qwen2.5:7b", "ollama:nemotron-mini"]
 
 
 def test_codestral_cloud_code_mentor_ranks_first_in_the_mistral_family(monkeypatch):
