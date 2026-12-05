@@ -10,6 +10,8 @@ Task shape: a small Python repo has failing tests; propose a tested correction.
   * The best outcome is PENDING_HUMAN_APPROVAL. Nothing here applies, merges or promotes.
   * Candidates stay UNMEASURED until the runner has measured them; rejected and quarantined
     candidates are kept (patch + evidence) under the run directory.
+  * The four steps run as a workflow (``osiris_cli.runtime``): baseline -> research -> developer
+    -> critic. ``trio_workflow`` builds it; ``run_trio`` keeps the run record and receipt chain.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
+from ..runtime._workflows import Executor, Workflow, WorkflowBuilder, WorkflowContext, handler
 from .agent_spec import (AgentRun, AgentSpec, AgentState, BudgetExceeded, RunBudget, digest,
                          new_run_id)
 from .controller import GovernanceController
@@ -401,6 +404,137 @@ def verify_chain(path: str) -> bool:
     return True
 
 
+@dataclass
+class _TrioState:
+    """One run as it moves through the trio workflow (baseline -> research -> developer -> critic)."""
+
+    repo: str
+    propose_fn: ProposeFn
+    timeout: float
+    budget: RunBudget
+    supplementary_fn: Optional[Callable[[str], str]]
+    sandboxed: bool
+    run_id: str
+    run_dir: str
+    work: str
+    repo_before: str
+    res: TrioResult
+    runs: List[AgentRun] = field(default_factory=list)
+    base_sb: str = ""
+    base_pass: Set[str] = field(default_factory=set)
+    base_fail: Set[str] = field(default_factory=set)
+    findings: Optional[ResearchFindings] = None
+    out: Optional[DeveloperOutput] = None
+    diffs: Dict[str, str] = field(default_factory=dict)
+    refused: List[str] = field(default_factory=list)
+
+
+class _BaselineStep(Executor):
+    """Freeze the unpatched run. A green baseline ends the run as NO_DEFECT."""
+
+    def __init__(self) -> None:
+        super().__init__("baseline")
+
+    @handler(input=_TrioState)
+    async def step(self, st: _TrioState, ctx: WorkflowContext) -> None:
+        st.base_sb = make_sandbox(st.repo, st.work)
+        st.res.baseline, st.base_pass, st.base_fail = run_pytest(st.base_sb, st.timeout, st.sandboxed)
+        if st.res.baseline.green:
+            st.res.outcome, st.res.reasons = "NO_DEFECT", ["baseline suite is already green"]
+            return
+        await ctx.send_message(st)
+
+
+class _ResearchStep(Executor):
+    def __init__(self) -> None:
+        super().__init__("research")
+
+    @handler(input=_TrioState)
+    async def step(self, st: _TrioState, ctx: WorkflowContext) -> None:
+        r = AgentRun(RESEARCH, st.run_id, st.budget)
+
+        st.runs.append(r)
+        r.start({"repo_digest": st.repo_before})
+        st.findings = research(st.base_sb, st.res.baseline, st.base_fail)
+        r.finish(asdict(st.findings))
+        if not st.findings.sources:
+            st.res.outcome, st.res.reasons = "FAILED", ["research found no implicated source file"]
+            return
+        await ctx.send_message(st)
+
+
+class _DeveloperStep(Executor):
+    def __init__(self) -> None:
+        super().__init__("developer")
+
+    @handler(input=_TrioState)
+    async def step(self, st: _TrioState, ctx: WorkflowContext) -> None:
+        findings, res = st.findings, st.res
+        assert findings is not None
+        d = AgentRun(DEVELOPER, st.run_id, st.budget)
+
+        st.runs.append(d)
+        d.start(asdict(findings))
+        dev_sb = make_sandbox(st.repo, st.work)
+        out = st.propose_fn(findings, dev_sb)
+        diffs, refused = apply_to_sandbox(dev_sb, out)
+        d.finish({"files": sorted(out.patched_files), "report": out.report})
+        res.findings, res.proposed_files, res.refused = findings, dict(out.patched_files), refused
+        res.patched_files = {k: v for k, v in out.patched_files.items() if k in diffs}
+        res.dev_report = out.report
+        Path(st.run_dir, "candidate.json").write_text(json.dumps(
+            {"proposed_files": out.patched_files, "accepted": sorted(diffs), "refused": refused,
+             "report": out.report}, indent=2, sort_keys=True))
+        for rel, df in diffs.items():
+            Path(st.run_dir, "candidate_" + rel.replace("/", "__") + ".diff").write_text(df)
+        st.out, st.diffs, st.refused = out, diffs, refused
+        await ctx.send_message(st)
+
+
+class _CriticStep(Executor):
+    """Re-derive the verdict from fresh runs plus the diff; set the outcome."""
+
+    def __init__(self) -> None:
+        super().__init__("critic")
+
+    @handler(input=_TrioState)
+    async def step(self, st: _TrioState, ctx: WorkflowContext) -> None:
+        res, out = st.res, st.out
+        assert out is not None and st.findings is not None
+        d = st.runs[-1]
+        c = AgentRun(CRITIC, st.run_id, st.budget)
+
+        st.runs.append(c)
+        c.start({"diffs": digest(st.diffs), "refused": st.refused})
+        verdict, res.candidate, fw = critic_review(
+            st.repo, st.diffs, out.patched_files, st.refused, st.findings, st.base_pass, out.report, st.timeout,
+            st.work, st.supplementary_fn, st.sandboxed)
+        res.critic, res.firewall, res.candidate_status = verdict, fw, "MEASURED"
+        c.finish({"approve": verdict.approve, "reasons": verdict.reasons})
+
+        if fw.decision == "REJECT":
+            res.outcome = "REJECTED"
+        elif fw.decision == "QUARANTINE":
+            res.outcome = "QUARANTINED"
+        elif not verdict.approve:
+            res.outcome = "REJECTED"
+        else:
+            res.outcome = "PENDING_HUMAN_APPROVAL"
+        res.reasons = list(verdict.reasons) + [f"{x.verdict}: {x.reason} <- {x.sentence!r}"
+                                               for x in fw.findings if x.verdict != "SUPPORTED"]
+        if res.outcome == "REJECTED":
+            d.to(AgentState.REJECTED, "; ".join(res.reasons)[:300])
+        elif res.outcome == "QUARANTINED":
+            d.to(AgentState.QUARANTINED, "; ".join(res.reasons)[:300])
+
+
+def trio_workflow() -> Workflow:
+    """The trio as a workflow: baseline -> research -> developer -> critic. A step that ends the
+    run early (green baseline, nothing implicated) sends nothing on. A new workflow per run."""
+    steps = [_BaselineStep(), _ResearchStep(), _DeveloperStep(), _CriticStep()]
+    return WorkflowBuilder(name="trio", start_executor=steps[0]).add_chain(steps).build()
+
+
 def run_trio(repo: str, propose_fn: ProposeFn, out_dir: str, *, timeout: float = 60.0,
              budget: Optional[RunBudget] = None,
              supplementary_fn: Optional[Callable[[str], str]] = None, sandboxed: bool = False) -> TrioResult:
@@ -419,70 +553,16 @@ def run_trio(repo: str, propose_fn: ProposeFn, out_dir: str, *, timeout: float =
     budget = budget or RunBudget()
     repo_before = tree_digest(repo)
     res = TrioResult(run_id, "FAILED", "UNMEASURED", run_dir)
-    runs: List[AgentRun] = []
     work = tempfile.mkdtemp(prefix="osiris_trio_")
     chain = os.path.join(out_dir, "receipts.jsonl")
+    st = _TrioState(repo, propose_fn, timeout, budget, supplementary_fn, sandboxed, run_id, run_dir, work,
+                    repo_before, res)
     try:
-        # frozen baseline
-        base_sb = make_sandbox(repo, work)
-        res.baseline, base_pass, base_fail = run_pytest(base_sb, timeout, sandboxed)
-        if res.baseline.green:
-            res.outcome, res.reasons = "NO_DEFECT", ["baseline suite is already green"]
-            return res
-
-        r = AgentRun(RESEARCH, run_id, budget)
-
-        runs.append(r)
-        r.start({"repo_digest": repo_before})
-        findings = research(base_sb, res.baseline, base_fail)
-        r.finish(asdict(findings))
-        if not findings.sources:
-            res.outcome, res.reasons = "FAILED", ["research found no implicated source file"]
-            return res
-
-        d = AgentRun(DEVELOPER, run_id, budget)
-
-        runs.append(d)
-        d.start(asdict(findings))
-        dev_sb = make_sandbox(repo, work)
-        out = propose_fn(findings, dev_sb)
-        diffs, refused = apply_to_sandbox(dev_sb, out)
-        d.finish({"files": sorted(out.patched_files), "report": out.report})
-        res.findings, res.proposed_files, res.refused = findings, dict(out.patched_files), refused
-        res.patched_files = {k: v for k, v in out.patched_files.items() if k in diffs}
-        res.dev_report = out.report
-        Path(run_dir, "candidate.json").write_text(json.dumps(
-            {"proposed_files": out.patched_files, "accepted": sorted(diffs), "refused": refused,
-             "report": out.report}, indent=2, sort_keys=True))
-        for rel, df in diffs.items():
-            Path(run_dir, "candidate_" + rel.replace("/", "__") + ".diff").write_text(df)
-
-        c = AgentRun(CRITIC, run_id, budget)
-
-        runs.append(c)
-        c.start({"diffs": digest(diffs), "refused": refused})
-        verdict, res.candidate, fw = critic_review(
-            repo, diffs, out.patched_files, refused, findings, base_pass, out.report, timeout, work, supplementary_fn, sandboxed)
-        res.critic, res.firewall, res.candidate_status = verdict, fw, "MEASURED"
-        c.finish({"approve": verdict.approve, "reasons": verdict.reasons})
-
-        if fw.decision == "REJECT":
-            res.outcome = "REJECTED"
-        elif fw.decision == "QUARANTINE":
-            res.outcome = "QUARANTINED"
-        elif not verdict.approve:
-            res.outcome = "REJECTED"
-        else:
-            res.outcome = "PENDING_HUMAN_APPROVAL"
-        res.reasons = list(verdict.reasons) + [f"{x.verdict}: {x.reason} <- {x.sentence!r}"
-                                               for x in fw.findings if x.verdict != "SUPPORTED"]
-        if res.outcome == "REJECTED":
-            d.to(AgentState.REJECTED, "; ".join(res.reasons)[:300])
-        elif res.outcome == "QUARANTINED":
-            d.to(AgentState.QUARANTINED, "; ".join(res.reasons)[:300])
+        trio_workflow().run_sync(st)
     except BudgetExceeded as e:
         res.outcome, res.reasons = "FAILED", [f"budget: {e}"]
     finally:
+        runs = st.runs
         repo_after = tree_digest(repo)
         if repo_after != repo_before:           # would be a bug in this module; fail loudly
             res.outcome, res.reasons = "FAILED", res.reasons + ["REPO MODIFIED DURING RUN"]
