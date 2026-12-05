@@ -1519,6 +1519,16 @@ def execute_osiris_status() -> None:
     print()
 
 
+def _print_ollama_bootstrap_status() -> None:
+    """Installed/pulling/skipped lines from the launch bootstrap, without starting anything."""
+    try:
+        from osiris_cli.ollama_bootstrap import ensure_ollama
+        for note in ensure_ollama(spawn=False):
+            print(f"  · {note}")
+    except Exception as e:  # noqa: BLE001 - status only
+        print(f"  · bootstrap status unavailable: {e}")
+
+
 def execute_ollama(state: Optional[OsirisReplState] = None, prompt: Optional[str] = None) -> None:
     """Connects to local Ollama instance or displays available models."""
     try:
@@ -1527,7 +1537,7 @@ def execute_ollama(state: Optional[OsirisReplState] = None, prompt: Optional[str
         status = client.status()
         if not status.available:
             print("\033[1;33m[OLLAMA] Service offline at localhost:11434.\033[0m")
-            print("  To activate: start 'ollama serve' or run 'ollama pull gemma3:4b'")
+            _print_ollama_bootstrap_status()
             return
 
         if prompt:
@@ -1540,7 +1550,9 @@ def execute_ollama(state: Optional[OsirisReplState] = None, prompt: Optional[str
         else:
             print("\n\033[1;32m[OLLAMA::ONLINE]\033[0m")
             print(f"  Active Model:    {status.selected_model or 'None'}")
-            print(f"  Detected Models: {', '.join(status.models) if status.models else 'None'}\n")
+            print(f"  Detected Models: {', '.join(status.models) if status.models else 'None'}")
+            _print_ollama_bootstrap_status()
+            print()
     except Exception as e:
         print(f"[OSIRIS::ERROR] Ollama connection error: {e}")
 

@@ -7,6 +7,10 @@
    (its output goes to ``$OSIRIS_HOME/logs/ollama-serve.log``) and polled for a few seconds.
 3. Models in the default set that are not installed yet are pulled by one detached background
    process, so the console never waits on a download. A lock file keeps it to one puller.
+   The default set is fitted to the device: a model whose weights exceed the RAM (+ GPU memory)
+   budget or the free disk is skipped and named, so a phone does not try codestral:22b.
+4. Every start prints one status line (installed N/M, still pulling, last failures), so a
+   re-exec after /update says what is going on even when there is nothing new to start.
 
 Environment:
     OSIRIS_OLLAMA            endpoint (default http://localhost:11434)
@@ -42,6 +46,20 @@ DEFAULT_MODELS: tuple[str, ...] = (
     "codestral:22b",
 )
 
+# Approximate download size in GB (~= resident memory when loaded). Used only to fit the
+# default set to the device and to pull smallest-first.
+MODEL_SIZE_GB: dict[str, float] = {
+    "gemma3:1b": 0.8,
+    "llama3.2:3b": 2.0,
+    "nemotron-mini:4b": 2.7,
+    "gemma3:4b": 3.3,
+    "mistral:7b": 4.4,
+    "qwen2.5-coder:7b": 4.7,
+    "qwen3:8b": 5.2,
+    "codestral:22b": 12.6,
+}
+_DISK_RESERVE_GB = 2.0
+
 _LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -63,6 +81,70 @@ def desired_models() -> List[str]:
     if raw is not None:
         return [m.strip() for m in raw.split(",") if m.strip()]
     return list(DEFAULT_MODELS)
+
+
+def _ram_gb() -> Optional[float]:
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemTotal:"):
+                return int(line.split()[1]) / 1024 / 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def _vram_gb() -> float:
+    exe = shutil.which("nvidia-smi")
+    if not exe:
+        return 0.0
+    try:
+        out = subprocess.run([exe, "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=3).stdout
+        return sum(float(x) for x in out.split()) / 1024
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0.0
+
+
+def memory_budget_gb() -> Optional[float]:
+    """Usable model memory: 85% of RAM plus GPU memory; None when RAM is unknown."""
+    ram = _ram_gb()
+    return None if ram is None else 0.85 * ram + _vram_gb()
+
+
+def _models_dir() -> Path:
+    raw = os.environ.get("OLLAMA_MODELS")
+    d = Path(raw).expanduser() if raw else Path.home() / ".ollama"
+    while not d.exists() and d != d.parent:
+        d = d.parent
+    return d
+
+
+def free_disk_gb() -> Optional[float]:
+    try:
+        return shutil.disk_usage(_models_dir()).free / 1024 ** 3
+    except OSError:
+        return None
+
+
+def plan_pull(missing: Sequence[str], mem_gb: Optional[float], disk_gb: Optional[float],
+              sizes: Optional[dict] = None) -> tuple[List[str], List[str]]:
+    """Order `missing` smallest-first and drop what does not fit. Returns (pull, skipped notes)."""
+    sizes = MODEL_SIZE_GB if sizes is None else sizes
+    pull: List[str] = []
+    skipped: List[str] = []
+    room = None if disk_gb is None else disk_gb - _DISK_RESERVE_GB
+    for m in sorted(missing, key=lambda m: sizes.get(m, 0.0)):
+        size = sizes.get(m)
+        if size is not None and mem_gb is not None and size > mem_gb:
+            skipped.append(f"{m} (~{size:g} GB > {mem_gb:.1f} GB memory)")
+            continue
+        if size is not None and room is not None:
+            if size > room:
+                skipped.append(f"{m} (~{size:g} GB > {max(room, 0):.1f} GB free disk)")
+                continue
+            room -= size
+        pull.append(m)
+    return pull, skipped
 
 
 def is_loopback(base: str) -> bool:
@@ -129,19 +211,40 @@ def _lock_path() -> Path:
     return _home() / "run" / "ollama-pull.lock"
 
 
-def _puller_running() -> bool:
+def _result_path() -> Path:
+    return _home() / "run" / "ollama-pull.last.json"
+
+
+def _pull_log() -> Path:
+    return _home() / "logs" / "ollama-pull.log"
+
+
+def _puller_pid() -> Optional[int]:
+    """PID of a live background puller, else None."""
     lock = _lock_path()
     try:
         pid = int(lock.read_text().strip())
     except (OSError, ValueError):
-        return False
+        return None
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
-        return False
+        return None
     except PermissionError:
-        return True
-    return True
+        return pid
+    return pid
+
+
+def _puller_running() -> bool:
+    return _puller_pid() is not None
+
+
+def last_failures() -> List[str]:
+    try:
+        data = json.loads(_result_path().read_text())
+        return [m for m in data.get("failed", []) if isinstance(m, str)]
+    except (OSError, ValueError, AttributeError):
+        return []
 
 
 def spawn_puller(models: Sequence[str]) -> Optional[str]:
@@ -149,16 +252,21 @@ def spawn_puller(models: Sequence[str]) -> Optional[str]:
     if not models or _puller_running():
         return None
     proc = _detached([sys.executable, "-m", "osiris_cli.ollama_bootstrap", "--pull", *models],
-                     _home() / "logs" / "ollama-pull.log")
+                     _pull_log())
     lock = _lock_path()
     lock.parent.mkdir(parents=True, exist_ok=True)
     lock.write_text(str(proc.pid))
-    return f"pulling {len(models)} model(s) in the background: {', '.join(models)}"
+    return (f"pulling {len(models)} model(s) in the background, smallest first: {', '.join(models)} "
+            f"(progress: tail -f {_pull_log()})")
 
 
-def ensure_ollama(base: Optional[str] = None) -> List[str]:
-    """Start Ollama and queue missing models if allowed. Returns status lines to print."""
-    if os.environ.get("PYTEST_CURRENT_TEST"):
+def ensure_ollama(base: Optional[str] = None, spawn: bool = True) -> List[str]:
+    """Start Ollama and queue missing models if allowed. Returns status lines to print.
+
+    With ``spawn=False`` nothing is started or pulled; the lines only describe the state
+    (used by ``/ollama``).
+    """
+    if os.environ.get("PYTEST_CURRENT_TEST") and spawn:
         return []
     base = (base or _base()).rstrip("/")
     notes: List[str] = []
@@ -166,16 +274,39 @@ def ensure_ollama(base: Optional[str] = None) -> List[str]:
     if not up:
         if not is_loopback(base):
             return [f"Ollama at {base} is not answering (remote endpoint; not started from here)"]
-        if not _enabled("OSIRIS_OLLAMA_AUTOSTART"):
-            return []
+        if not spawn or not _enabled("OSIRIS_OLLAMA_AUTOSTART"):
+            return [f"Ollama is not running at {base} (OSIRIS starts it on launch unless "
+                    f"OSIRIS_OLLAMA_AUTOSTART=0)"]
         notes.append(start_server(base))
         up = reachable(base)
-    if up and is_loopback(base) and _enabled("OSIRIS_OLLAMA_AUTOPULL"):
-        have = installed_models(base)
-        if have is not None:
-            note = spawn_puller(missing_models(desired_models(), have))
-            if note:
-                notes.append(note)
+        if not up:
+            return notes
+    have = installed_models(base)
+    if have is None:
+        return notes + [f"Ollama up at {base}, but its model list could not be read"]
+    wanted = desired_models()
+    missing = missing_models(wanted, have)
+    notes.append(f"Ollama up at {base} · {len(wanted) - len(missing)}/{len(wanted)} models installed")
+    if not missing or not is_loopback(base):
+        return notes
+    custom = os.environ.get("OSIRIS_OLLAMA_MODELS") is not None
+    pull, skipped = plan_pull(missing, None if custom else memory_budget_gb(), free_disk_gb())
+    if skipped:
+        notes.append("skipped on this device: " + ", ".join(skipped)
+                     + " (set OSIRIS_OLLAMA_MODELS to choose the list yourself)")
+    failed = [m for m in last_failures() if m in pull]
+    if failed:
+        notes.append(f"last pull failed for {', '.join(failed)}; retrying (log: {_pull_log()})")
+    pid = _puller_pid()
+    if pull and pid is not None:
+        notes.append(f"still pulling in the background (pid {pid}): {', '.join(pull)} "
+                     f"(progress: tail -f {_pull_log()})")
+    elif pull and spawn and _enabled("OSIRIS_OLLAMA_AUTOPULL"):
+        note = spawn_puller(pull)
+        if note:
+            notes.append(note)
+    elif pull:
+        notes.append(f"not installed yet: {', '.join(pull)}")
     return notes
 
 
@@ -184,13 +315,20 @@ def _pull_all(models: Sequence[str]) -> int:
     if not exe:
         print("ollama is not installed", flush=True)
         return 1
-    failed = 0
+    ok: List[str] = []
+    failed: List[str] = []
     try:
         for m in models:
             print(f"== {time.strftime('%Y-%m-%dT%H:%M:%S')} pull {m}", flush=True)
             rc = subprocess.run([exe, "pull", m], stdin=subprocess.DEVNULL).returncode
             print(f"== {m}: {'ok' if rc == 0 else f'failed (exit {rc})'}", flush=True)
-            failed += rc != 0
+            (ok if rc == 0 else failed).append(m)
+            try:
+                _result_path().parent.mkdir(parents=True, exist_ok=True)
+                _result_path().write_text(json.dumps({"ok": ok, "failed": failed,
+                                                       "at": time.strftime('%Y-%m-%dT%H:%M:%S')}))
+            except OSError:
+                pass
     finally:
         try:
             if _lock_path().read_text().strip() == str(os.getpid()):
