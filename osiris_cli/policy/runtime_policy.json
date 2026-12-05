@@ -1,0 +1,19 @@
+{
+  "schema": "osiris.runtime-policy.v1",
+  "governance_required": true,
+  "blocked_risk_tiers": ["CRITICAL"],
+  "grant_required_risk_tiers": ["HIGH"],
+  "credential_name_patterns": [
+    ".env",
+    ".env.*",
+    "apikey.json",
+    "*credentials*",
+    "*secret*",
+    "*token*",
+    "id_rsa*",
+    "id_ed25519*",
+    "*.pem",
+    "*.key",
+    ".netrc"
+  ]
+}
