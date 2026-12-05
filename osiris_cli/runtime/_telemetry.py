@@ -93,7 +93,9 @@ class SpanRecorder:
     @contextlib.contextmanager
     def span(self, name: str, operation: str, attributes: Optional[Dict[str, Any]] = None) -> Iterator[SpanRecord]:
         record = SpanRecord(name, operation, {OPERATION: operation, **(attributes or {})}, start_ns=time.monotonic_ns())
-        otel_cm = self.tracer.start_as_current_span(name) if self.tracer is not None else contextlib.nullcontext()
+        otel_cm = self.tracer.start_as_current_span(
+            name, record_exception=False, set_status_on_exception=False
+        ) if self.tracer is not None else contextlib.nullcontext()
         with otel_cm as otel_span:
             try:
                 yield record
@@ -101,7 +103,7 @@ class SpanRecorder:
                 record.status = "ERROR"
                 record.error = type(exc).__name__
                 if otel_span is not None:
-                    otel_span.record_exception(exc)
+                    otel_span.add_event("exception", {"exception.type": record.error})
                 raise
             finally:
                 record.end_ns = time.monotonic_ns()
