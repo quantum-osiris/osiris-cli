@@ -147,6 +147,76 @@ def test_genome_ledger_emits_v2_and_validates_semantic_versions(tmp_path):
         run_record.orphans(led.chain, runs_dir=str(tmp_path))
     with pytest.raises(gl.UnsupportedVersionError):
         run_record.stats(led.chain, runs_dir=str(tmp_path))
-    for bad_v in (0, 3, -1, True, False, "2", None, 2.0):
+    for bad_v in (0, 4, -1, True, False, "2", "3", None, 2.0, 3.0):
         with pytest.raises(gl.UnsupportedVersionError):
             gl.check_version(bad_v)
+    for good_v in (1, 2, 3):
+        assert gl.check_version(good_v) == good_v
+
+
+def _write_raw(path, entry):
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def _v3_entry(prev, preimage):
+    """A "v": 3 entry hashed with the given preimage function. The float 1.0 is where RFC 8785 ("1")
+    and the legacy _canon ("1.0") disagree, so the two hashes differ."""
+    entry = {"prev": prev, "ts": "2026-12-05T00:00:00Z", "kind": "RECEIPT", "v": 3,
+             "payload": {"ratio": 1.0, "name": "v3 receipt"}}
+    body = {k: v for k, v in entry.items() if k != "prev"}
+    entry["hash"] = __import__("hashlib").sha256((prev + preimage(body)).encode()).hexdigest()
+    return entry
+
+
+def test_v3_entry_verifies_only_under_its_rfc8785_preimage(tmp_path):
+    assert gl._jcs_canon({"x": 1.0}) != gl._canon({"x": 1.0})
+    path = str(tmp_path / "v3.jsonl")
+    led = gl.GenomeLedger(path)
+    e1 = led.append("MODERN_OP", {"step": 1})
+    e3 = _v3_entry(e1["hash"], gl._jcs_canon)
+    _write_raw(path, e3)
+    assert led.verify(), led.problem()
+    rows = led.validated_entries()
+    assert [gl.entry_version(r) for r in rows] == [2, 3]
+
+    # The same "v": 3 body hashed with the legacy preimage is not a valid v3 record.
+    bad = str(tmp_path / "v3_legacy.jsonl")
+    led_bad = gl.GenomeLedger(bad)
+    b1 = led_bad.append("MODERN_OP", {"step": 1})
+    _write_raw(bad, _v3_entry(b1["hash"], gl._canon))
+    assert not led_bad.verify()
+    assert led_bad.problem() == "entry 1: hash mismatch"
+
+
+def test_v3_entry_that_rfc8785_cannot_serialize_fails_closed(tmp_path):
+    path = str(tmp_path / "v3_nan.jsonl")
+    led = gl.GenomeLedger(path)
+    e1 = led.append("MODERN_OP", {"step": 1})
+    entry = {"prev": e1["hash"], "ts": "2026-12-05T00:00:00Z", "kind": "RECEIPT", "v": 3,
+             "payload": {"ratio": float("nan")}, "hash": "0" * 64}
+    _write_raw(path, entry)
+    assert not led.verify()
+    assert led.problem().startswith("entry 1: cannot compute its v3 (RFC 8785) hash")
+
+
+def test_genome_ledger_does_not_write_v3_through_the_legacy_ledger(tmp_path):
+    led = gl.GenomeLedger(str(tmp_path / "no_v3_write.jsonl"))
+    with pytest.raises(gl.UnsupportedVersionError):
+        led.append("RECEIPT", {"step": 1}, version=3)
+    assert led.chain == []
+
+
+def test_record_written_by_dnalang_jcsledger_verifies_in_genome_ledger(tmp_path):
+    lv = pytest.importorskip("dnalang.ledger_version")
+    if not hasattr(lv, "JCSLedger"):
+        pytest.skip("installed dnalang has no JCSLedger (predates ledger v3)")
+    path = str(tmp_path / "jcs.jsonl")
+    led = gl.GenomeLedger(path)
+    led.append("MODERN_OP", {"step": 1})
+    jl = lv.JCSLedger(path)
+    written = lv.append_versioned(jl, "RECEIPT", {"payload": {"ratio": 1.0}}, version=3)
+    assert written["v"] == 3
+    assert jl.verify() is None
+    assert led.verify(), led.problem()
+    assert [gl.entry_version(r) for r in led.validated_entries()] == [2, 3]

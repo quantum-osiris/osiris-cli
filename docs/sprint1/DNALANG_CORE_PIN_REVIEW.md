@@ -39,3 +39,7 @@ What changes for this repo, from a static read of both trees:
 - `dnalang/passes/wen_plaquette_pass.py` imports `pytket` at module top, but dnalang-core does not declare `pytket`. The package init does not import `passes`, so `import dnalang` works without it; importing the Wen pass does not.
 
 The CI run on the PR that makes this change is the test of record.
+
+### Ledger v3 (decided 2026-12-05: accept v3)
+
+At `7a0e5434`, `genome_ledger.py` takes dnalang's `ledger_version`, whose supported versions are 1, 2 and 3 (v3 = RFC 8785 preimage). The genome ledger now accepts v3 on read: `check_chain` hashes a `"v": 3` body with RFC 8785 and any other body with the legacy `_canon`, the same rule as dnalang's `JCSLedger.verify`, so a v3 record hashed the legacy way fails. Writing stays at v2: `GenomeLedger.append(version=3)` raises `UnsupportedVersionError`, because the base `Ledger` it wraps would write a legacy preimage. The local fallback (no dnalang `ledger_version`, e.g. Python 3.9) supports v3 the same way.
