@@ -244,6 +244,43 @@ def test_held_messages_carry_their_transport():
     assert [(m, m.pasted) for m in o.held] == [("typed line", False), ("pasted\nblock", True)]
 
 
+def test_several_unmarked_lines_during_a_reply_are_held_as_unknown_transport():
+    # 2026-12-05: a PowerShell transcript pasted during a reply arrived without paste markers.
+    o, out = _holder()
+    o._hold(living.keys_typed("PS C:\\Users\\x> hostname\nworkstation\nPS C:\\Users\\x> adb version\n"))
+    assert o.held == ["PS C:\\Users\\x> hostname", "workstation", "PS C:\\Users\\x> adb version"]
+    assert [(m.transport, m.pasted) for m in o.held] == [("unknown", False)] * 3
+    assert "3 lines arrived together" in "".join(out) and "not learned" in "".join(out)
+    o, out = _holder()
+    o._hold(living.keys_typed("one typed line\n"))
+    assert [(m, m.transport) for m in o.held] == [("one typed line", "typed")] and out == []
+
+
+def test_held_transport_is_one_of_the_known_kinds():
+    assert Held("x").transport == "typed" and Held("x", pasted=True).transport == "bracketed_paste"
+    assert Held("x", transport="unknown").transport == "unknown"
+    with pytest.raises(ValueError):
+        Held("x", transport="bracketed_paste")       # a paste is said with pasted=True, not claimed
+
+
+def test_an_unmarked_held_line_is_recorded_but_never_trained_on(tmp_path, monkeypatch):
+    core = FakeCore()
+    o, out = make(tmp_path, core=core)
+    monkeypatch.setattr(osiris_repl, "get_living", lambda: o)
+    if osiris_repl.otc is not None:                    # the REPL loop marks every unpasted held line "typed"
+        monkeypatch.setattr(osiris_repl.otc, "_last_input", {"pasted": False}, raising=False)
+    o.converse("first question")                       # exchange 0 is held out either way
+    osiris_repl.dispatch_held(osiris_repl.OsirisReplState(),
+                              Held("Get-CimInstance Win32_Processor printed these columns", transport="unknown"))
+    assert core.learned == []
+    assert "the core trains on this exchange" not in "".join(out)
+    records = [json.loads(line) for line in open(o.log_path, encoding="utf-8").read().splitlines()]
+    assert (records[-1]["input_transport"], records[-1]["learnable"]) == ("unknown", False)
+    assert osiris_repl._HELD_TRANSPORT is None          # scoped to that one dispatch
+    osiris_repl.dispatch_held(osiris_repl.OsirisReplState(), Held("and this one I typed myself"))
+    assert len(core.learned) == 1                      # a typed held line still trains, as before
+
+
 def _feed(chunks):
     """read/ready over a queue of (arrives_after_idle_wait, bytes)."""
     queue = list(chunks)
