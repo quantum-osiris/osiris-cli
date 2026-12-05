@@ -299,7 +299,9 @@ def test_reading_a_trial_needs_no_backend(console, monkeypatch, capsys):
     assert "BACKEND UNREACHABLE" not in capsys.readouterr().out
 
 
-def test_the_runner_the_scorecard_compares_by_is_untouched():
-    """osiris_bench.py is part of runner_sha256; this fix does not edit it, so recorded rounds stay
-    comparable. The pin is the audited one in tests/test_edge_provisioning_and_e0_e3.py."""
-    assert osiris_bench.runner_sha256() == "af49b2bd7707c36ff94cc0f87d307846294afefb5a35cb808f8524d41e53264c"
+def test_the_runner_the_scorecard_compares_by_is_pinned_and_previous_runners_stay_comparable():
+    """osiris_bench.py is part of runner_sha256; the mistral-backend bump is deliberate, so the new
+    hash is pinned here and the previous runners stay comparable via protege.COMPATIBLE_RUNNERS
+    (the audited pin history lives in tests/test_sprint0_routing_and_code_agent.py)."""
+    assert osiris_bench.runner_sha256() == "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322"
+    assert "af49b2bd7707c36ff94cc0f87d307846294afefb5a35cb808f8524d41e53264c" in protege.COMPATIBLE_RUNNERS
