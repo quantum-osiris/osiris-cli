@@ -296,16 +296,21 @@ class EvidenceFirewallMiddleware(AgentMiddleware):
     response (``governance['evidence']``), never silently dropped."""
 
     async def process(self, context: AgentContext, call_next: CallNext) -> None:
-        await call_next()
-        result = context.result
-        if not isinstance(result, AgentResponse) or not result.text:
-            return
-        firewall = check_report(result.text, evidence=context.run.metadata.get("execution_evidence"),
-                                artifacts=context.run.metadata.get("evidence_artifacts"))
-        decision = firewall.decision
-        result.governance["evidence"] = {"decision": decision,
-                                         "findings": [dataclasses.asdict(f) for f in firewall.findings]}
-        context.run.governance["evidence_decision"] = decision
+        try:
+            await call_next()
+        except MiddlewareTermination as termination:
+            if context.result is None:
+                context.result = termination.result
+            raise
+        finally:
+            result = context.result
+            if isinstance(result, AgentResponse) and result.text:
+                firewall = check_report(result.text, evidence=context.run.metadata.get("execution_evidence"),
+                                        artifacts=context.run.metadata.get("evidence_artifacts"))
+                decision = firewall.decision
+                result.governance["evidence"] = {"decision": decision,
+                                                 "findings": [dataclasses.asdict(f) for f in firewall.findings]}
+                context.run.governance["evidence_decision"] = decision
 
 
 class BudgetChatMiddleware(ChatMiddleware):
