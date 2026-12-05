@@ -28,6 +28,7 @@ import json
 import math
 import os
 import re
+import sys
 import time
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -988,7 +989,9 @@ MAX_SIM_QUBITS = 16
 MAX_SHOTS = 1 << 20
 MAX_SAFE_SEED = (1 << 53) - 1
 _GATE_1Q_RE = re.compile(r"^(h|x|y|z|s|sdg|t|tdg|sx)\s+(\w+)\[(\d+)\]$")
-_GATE_2Q_RE = re.compile(r"^(cx|cz)\s+(\w+)\[(\d+)\]\s*,\s*(\w+)\[(\d+)\]$")
+_GATE_2Q_RE = re.compile(r"^(cx|cz|swap)\s+(\w+)\[(\d+)\]\s*,\s*(\w+)\[(\d+)\]$")
+_GATE_2Q_ROT_RE = re.compile(r"^(rzz)\(([^)]+)\)\s+(\w+)\[(\d+)\]\s*,\s*(\w+)\[(\d+)\]$")
+_GATE_3Q_RE = re.compile(r"^(ccx)\s+(\w+)\[(\d+)\]\s*,\s*(\w+)\[(\d+)\]\s*,\s*(\w+)\[(\d+)\]$")
 _GATE_ROT_RE = re.compile(r"^(rx|ry|rz|p)\(([^)]+)\)\s+(\w+)\[(\d+)\]$")
 _MEASURE_RE = re.compile(r"^(\w+(\[\d+\])?\s*=\s*)?measure\s+\w+(\[\d+\])?(\s*->\s*\w+(\[\d+\])?)?$")
 _QUBIT_DECL_RE = re.compile(r"^(?:qubit\[(\d+)\]\s+(\w+)|qreg\s+(\w+)\[(\d+)\])$")
@@ -1038,10 +1041,22 @@ def parse_openqasm3_subset(qasm: str) -> tuple[int, list[str]]:
         indices: list[int] = []
         names: list[str] = []
         m = _GATE_2Q_RE.match(stmt)
+        m3 = _GATE_3Q_RE.match(stmt)
+        m2r = _GATE_2Q_ROT_RE.match(stmt)
         if m:
             names, indices = [m.group(2), m.group(4)], [int(m.group(3)), int(m.group(5))]
             if indices[0] == indices[1]:
                 raise ValueError(f"Two-qubit gate needs distinct qubits: {stmt!r}")
+        elif m2r:
+            _parse_angle(m2r.group(2))
+            names, indices = [m2r.group(3), m2r.group(5)], [int(m2r.group(4)), int(m2r.group(6))]
+            if indices[0] == indices[1]:
+                raise ValueError(f"Two-qubit gate needs distinct qubits: {stmt!r}")
+        elif m3:
+            names = [m3.group(2), m3.group(4), m3.group(6)]
+            indices = [int(m3.group(3)), int(m3.group(5)), int(m3.group(7))]
+            if len(set(indices)) != 3:
+                raise ValueError(f"Three-qubit gate needs distinct qubits: {stmt!r}")
         else:
             m = _GATE_1Q_RE.match(stmt)
             if m:
@@ -1099,14 +1114,55 @@ def simulate_openqasm3_mulberry32(qasm: str, shots: int, seed: int) -> tuple[int
                 re_vec[idx] = -re_vec[idx]
                 im_vec[idx] = -im_vec[idx]
 
+    # swap, rzz and ccx mirror quantum-ide lib/quantum/engine.ts term for term, so a capsule
+    # exported by the IDE samples the same distribution here.
+    def apply_swap(q0: int, q1: int) -> None:
+        m0 = 1 << q0
+        m1 = 1 << q1
+        for idx in range(dim):
+            if (idx & m0) and not (idx & m1):
+                j = (idx ^ m0) | m1
+                re_vec[idx], re_vec[j] = re_vec[j], re_vec[idx]
+                im_vec[idx], im_vec[j] = im_vec[j], im_vec[idx]
+
+    def apply_rzz(q0: int, q1: int, theta: float) -> None:
+        m0 = 1 << q0
+        m1 = 1 << q1
+        c = math.cos(theta / 2.0)
+        s = math.sin(theta / 2.0)
+        for idx in range(dim):
+            sign = -1.0 if (bool(idx & m0) == bool(idx & m1)) else 1.0
+            ar, ai = re_vec[idx], im_vec[idx]
+            re_vec[idx] = ar * c - ai * sign * s
+            im_vec[idx] = ar * sign * s + ai * c
+
+    def apply_ccx(c0: int, c1: int, tgt: int) -> None:
+        c_mask = (1 << c0) | (1 << c1)
+        t_mask = 1 << tgt
+        for idx in range(dim):
+            if (idx & c_mask) == c_mask and not (idx & t_mask):
+                j = idx | t_mask
+                re_vec[idx], re_vec[j] = re_vec[j], re_vec[idx]
+                im_vec[idx], im_vec[j] = im_vec[j], im_vec[idx]
+
     for line in gate_lines:
-        m_cx = re.match(r"^(cx|cz)\s+\w+\[(\d+)\]\s*,\s*\w+\[(\d+)\]$", line)
+        m_cx = re.match(r"^(cx|cz|swap)\s+\w+\[(\d+)\]\s*,\s*\w+\[(\d+)\]$", line)
         if m_cx:
             op, q0, q1 = m_cx.group(1), int(m_cx.group(2)), int(m_cx.group(3))
             if op == "cx":
                 apply_cx(q0, q1)
             elif op == "cz":
                 apply_cz(q0, q1)
+            else:
+                apply_swap(q0, q1)
+            continue
+        m_rzz = _GATE_2Q_ROT_RE.match(line)
+        if m_rzz:
+            apply_rzz(int(m_rzz.group(4)), int(m_rzz.group(6)), _parse_angle(m_rzz.group(2)))
+            continue
+        m_ccx = _GATE_3Q_RE.match(line)
+        if m_ccx:
+            apply_ccx(int(m_ccx.group(3)), int(m_ccx.group(5)), int(m_ccx.group(7)))
             continue
         m_1q = re.match(r"^(h|x|y|z|s|sdg|t|tdg|sx)\s+\w+\[(\d+)\]$", line)
         if m_1q:
@@ -1599,12 +1655,83 @@ def _execute_after_start(
     }
 
 
+_CAPSULE_DIGEST_RE = re.compile(r"^[0-9a-fA-F]{12,64}$")
+
+
+def _capsule_search_dirs() -> list[Path]:
+    """Where a browser download of a capsule usually lands: cwd, ~/Downloads, and (under WSL)
+    each Windows profile's Downloads folder."""
+    dirs = [Path.cwd(), Path.home() / "Downloads"]
+    win_users = Path("/mnt/c/Users")
+    if win_users.is_dir():
+        try:
+            dirs.extend(sorted(d / "Downloads" for d in win_users.iterdir() if (d / "Downloads").is_dir()))
+        except OSError:
+            pass
+    seen: list[Path] = []
+    for d in dirs:
+        if d not in seen and d.is_dir():
+            seen.append(d)
+    return seen
+
+
+def resolve_capsule_path(arg: str, search_dirs: list[Path] | None = None) -> Path:
+    """Map what the user typed after --capsule to a capsule file.
+
+    Accepts a path, a bare file name from the IDE (``osiris-capsule-<12 hex>.json``), or the
+    capsule SHA-256 digest (or a 12+ hex prefix of it). A digest only resolves to a file whose
+    own ``capsule_sha256`` field starts with it; ``verify_capsule`` still re-derives the hash.
+    Raises FileNotFoundError with a message that says where it looked.
+    """
+    direct = Path(arg).expanduser()
+    if direct.is_file():
+        return direct
+    dirs = list(search_dirs) if search_dirs is not None else _capsule_search_dirs()
+    digest = arg.lower() if _CAPSULE_DIGEST_RE.match(arg) else None
+    candidates: list[Path] = []
+    for d in dirs:
+        if digest:
+            candidates.extend(sorted(d.glob(f"osiris-capsule-{digest[:12]}*.json")))
+        else:
+            hit = d / direct.name
+            if hit.is_file():
+                candidates.append(hit)
+            candidates.extend(sorted(d.glob(f"{direct.stem} (*){direct.suffix}")))  # browser "(1)" copies
+    for c in candidates:
+        if not digest:
+            return c
+        try:
+            field = json.loads(c.read_text(encoding="utf-8")).get("capsule_sha256", "")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(field, str) and field.lower().startswith(digest):
+            return c
+    where = ", ".join(str(d) for d in dirs) or "(no folders)"
+    what = "a capsule with that digest" if digest else f"'{arg}'"
+    raise FileNotFoundError(
+        f"could not find {what}. Looked in: {where}. Download the capsule from the "
+        "Run-in-CLI dialog, then pass its path: osiris run --capsule ./osiris-capsule-<id>.json"
+    )
+
+
 def dispatch_capsule_cli(argv: list[str]) -> int:
+    try:
+        return _dispatch_capsule_cli(argv)
+    except FileNotFoundError as e:
+        print(f"osiris: {e.strerror or e}" + (f": {e.filename}" if e.filename else ""), file=sys.stderr)
+        return 2
+    except OSError as e:
+        print(f"osiris: cannot read file: {e}", file=sys.stderr)
+        return 2
+
+
+def _dispatch_capsule_cli(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="osiris", description="OSIRIS Unified Capsule & Receipt CLI")
     sub = parser.add_subparsers(dest="subcmd", required=True)
 
     p_run = sub.add_parser("run")
-    p_run.add_argument("--capsule", required=True, help="Path to capsule JSON file")
+    p_run.add_argument("--capsule", required=True,
+                       help="Capsule JSON path, its file name in Downloads, or its capsule_sha256 digest")
     p_run.add_argument("--out", help="Optional output path for EvidenceReceiptBundleV2 JSON")
     p_run.add_argument("--sign-key", help="Optional Ed25519 PKCS#8 private key PEM path")
     p_run.add_argument("--pub-key", help="Optional Ed25519 SPKI public key PEM path")
@@ -1658,13 +1785,16 @@ def dispatch_capsule_cli(argv: list[str]) -> int:
         return 0 if rep["ok"] else 1
 
     if args.subcmd == "verify-capsule":
-        raw = Path(args.capsule).read_text(encoding="utf-8")
+        raw = resolve_capsule_path(args.capsule).read_text(encoding="utf-8")
         rep = verify_capsule(raw)
         print(json.dumps(rep, indent=2))
         return 0 if rep["ok"] else 1
 
     if args.subcmd == "run":
-        raw = Path(args.capsule).read_text(encoding="utf-8")
+        capsule_path = resolve_capsule_path(args.capsule)
+        if str(capsule_path) != args.capsule:
+            print(f"osiris: using capsule {capsule_path}", file=sys.stderr)
+        raw = capsule_path.read_text(encoding="utf-8")
         priv_pem = Path(args.sign_key).read_text(encoding="utf-8") if args.sign_key else None
         pub_pem = Path(args.pub_key).read_text(encoding="utf-8") if args.pub_key else None
         outcome = execute_capsule_bundle(
