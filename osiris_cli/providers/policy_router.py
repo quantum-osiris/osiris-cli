@@ -24,8 +24,9 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 from .openai_compat import KNOWN_ENDPOINTS, LOCAL_ENDPOINTS, OpenAICompatProvider, is_on_device_url, local_base_url
 
 POLICY_VERSION = "osiris.model-routing.v1"
-FAMILY_PREFIXES = ("gemma", "qwen", "deepseek", "mistral", "mixtral", "codestral", "ministral", "magistral",
-                   "devstral", "llama", "phi", "gemini", "gpt", "o1", "o3", "o4", "smollm")
+FAMILY_PREFIXES = ("gemma", "qwen", "deepseek", "nemotron", "nvidia", "mistral", "mixtral", "codestral",
+                   "ministral", "magistral", "devstral", "llama", "phi", "gemini", "gpt", "o1", "o3", "o4",
+                   "smollm")
 
 
 class Policy(str, enum.Enum):

@@ -13,6 +13,7 @@ into governed commands (`osiris_cli/vercel_deploy.py`).
 | `gemini` | `osiris_cli.gemini_gateway` only (redaction, token budget, call ledger) | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | cloud | the gateway's model listing; only `gemini-*` ids are routable |
 | `mistral` | OpenAI-compatible | `MISTRAL_API_KEY` | cloud | `/models` |
 | `qwen` | OpenAI-compatible (DashScope, `json_object` mode) | `DASHSCOPE_API_KEY`; region via `OSIRIS_QWEN_BASE_URL` | cloud | `/models`, or the operator pin `OSIRIS_QWEN_MODEL` when the listing is unavailable |
+| `nvidia` | OpenAI-compatible (NVIDIA NIM) | `NVIDIA_API_KEY` | cloud | `/models`, or the operator pin `OSIRIS_NVIDIA_MODEL` when the listing is unavailable |
 | `openai` | OpenAI-compatible | `OPENAI_API_KEY` | cloud | `/models` |
 | `local` | OpenAI-compatible, keyless (llama.cpp, LM Studio, vLLM) | `OSIRIS_LOCAL_BASE_URL` (optional `OSIRIS_LOCAL_API_KEY`) | on device only for loopback/private hosts | `/v1/models` or `OSIRIS_LOCAL_MODEL` |
 | `gemma` | OpenAI-compatible Gemma endpoint, keyless | `OSIRIS_GEMMA_ENDPOINT` (optional `OSIRIS_GEMMA_API_KEY`) | on device only for loopback/private hosts | `/v1/models` or `OSIRIS_GEMMA_MODEL` |
@@ -28,7 +29,7 @@ operator. `osiris providers env` shows which variables are set (names only, neve
 | `osiris-preflight-check` | validation | edge | no | gemma, qwen, llama, phi, smollm |
 | `osiris-claims-grounding-audit` | validation | edge | no | qwen, gemma, llama |
 | `osiris-dual-node-sync` | parsing | edge | no | gemma, qwen, llama |
-| `osiris-sandbox-patch` | code | workstation | no | qwen, deepseek, llama, gemma, mistral |
+| `osiris-sandbox-patch` | code | workstation | no | qwen, deepseek, nemotron, llama, gemma, mistral |
 | `deep-research` | research | frontier | yes, when a key is set | gemini, mistral, qwen |
 | `exotic-physics-paper` | writing | frontier | yes, when a key is set | gemini, mistral, qwen |
 | `deploy-to-vercel` | orchestration (tools + JSON) | frontier | yes, when a key is set | gemini, mistral, qwen |
@@ -37,6 +38,10 @@ operator. `osiris providers env` shows which variables are set (names only, neve
 - **workstation:** local only; the largest model that fits free RAM/VRAM first (Node Beta).
 - **frontier:** the best cloud model of the first available family, then the best model of another cloud
   provider, then two local models as the offline fallback.
+- **code hints:** for skills that set `family_hints` (currently `osiris-sandbox-patch`), model ids
+  containing a hint (e.g. `coder`, `codestral`) rank above the vendor tier naming within the same
+  family, below the operator pin. A naming convention, not a measured ranking: the bench ledger
+  holds the measured evidence.
 
 Within a cloud family the operator's `OSIRIS_<PROVIDER>_MODEL` pin wins, then the vendor's tier naming
 (`pro`, `large`/`medium`, `max`/`plus`), then the model id. The tier naming is a naming convention, not a

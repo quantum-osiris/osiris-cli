@@ -26,6 +26,7 @@ _REGISTRY: Dict[str, Type[BaseModelProvider]] = {
     "ollama": OllamaCompatibilityProvider,
     "openai": OpenAICompatProvider,
     "mistral": lambda **kw: OpenAICompatProvider("mistral", **kw),
+    "nvidia": lambda **kw: OpenAICompatProvider("nvidia", **kw),
 }
 
 _ACTIVE_PROVIDER: Optional[BaseModelProvider] = None

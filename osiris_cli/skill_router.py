@@ -22,6 +22,9 @@ Within a cloud family the order is: the operator's ``OSIRIS_<PROVIDER>_MODEL`` p
 vendor's own tier naming (e.g. "pro", "large", "max"), then the model id. The decision labels the
 naming hint as a vendor convention; it is not a measured quality ranking.
 
+For skills that set "family_hints", ids naming those hints (e.g. "coder", "codestral") rank above
+the vendor tier naming within the same family -- again a naming convention, not a measured ranking.
+
     python -m osiris_cli.skill_router deploy-to-vercel --json
 """
 
@@ -45,7 +48,7 @@ ROUTER_VERSION = "osiris.skill-router.v1"
 TIERS = ("edge", "workstation", "frontier")
 VENDOR_TIER_HINTS: Dict[str, Tuple[str, ...]] = {"gemini": ("pro",), "mistral": ("large", "medium"),
                                                   "qwen": ("max", "plus"), "openai": ()}
-LOCAL_FAMILIES = ("qwen", "gemma", "llama", "mistral", "deepseek", "phi")
+LOCAL_FAMILIES = ("qwen", "gemma", "llama", "mistral", "deepseek", "phi", "nemotron")
 CACHE_TTL_S = 60.0
 
 
@@ -55,6 +58,7 @@ class SkillRoute:
     tier: str
     families: Tuple[str, ...]
     local_families: Tuple[str, ...] = ()
+    family_hints: Tuple[str, ...] = ()
     needs_tools: bool = False
     needs_json: bool = False
     rationale: str = ""
@@ -73,7 +77,8 @@ class SkillRoute:
 
     def to_dict(self) -> Dict[str, Any]:
         return {"task_class": self.task_class, "tier": self.tier, "families": list(self.families),
-                "local_families": list(self.fallback_families), "needs_tools": self.needs_tools,
+                "local_families": list(self.fallback_families), "family_hints": list(self.family_hints),
+                "needs_tools": self.needs_tools,
                 "needs_json": self.needs_json, "cloud_by_default": self.cloud_by_default,
                 "rationale": self.rationale}
 
@@ -91,9 +96,12 @@ SKILL_ROUTES: Dict[str, SkillRoute] = {
         "parsing", "edge", ("gemma", "qwen", "llama"),
         rationale="Parses transport and commit-SHA status on Node Alpha; stays local."),
     "osiris-sandbox-patch": SkillRoute(
-        "code", "workstation", ("qwen", "deepseek", "llama", "gemma", "mistral"),
+        "code", "workstation", ("qwen", "deepseek", "nemotron", "llama", "gemma", "mistral"),
+        family_hints=("coder", "codestral"),
         rationale="Source code stays on device unless the operator names a cloud provider; the largest "
-                  "local model that fits free memory is tried first."),
+                  "local model that fits free memory is tried first. Within a family, ids naming "
+                  "code-tuned variants (coder/codestral) rank first -- a naming convention, not a "
+                  "measured quality ranking."),
     "deep-research": SkillRoute(
         "research", "frontier", ("gemini", "mistral", "qwen"), LOCAL_FAMILIES,
         rationale="Long multi-source synthesis: a frontier cloud model when permitted, local models offline."),
@@ -206,12 +214,15 @@ def resolve(skill: str, *, provider: Optional[str] = None, model: Optional[str] 
     def named_tier(m: pr.ModelRecord) -> int:
         return 0 if any(h in m.model_id.lower() for h in VENDOR_TIER_HINTS.get(m.provider, ())) else 1
 
+    def hinted(m: pr.ModelRecord) -> int:
+        return 0 if any(h in m.model_id.lower() for h in route.family_hints) else 1
+
     cloud_rank, local_rank = rank(route.families), rank(route.fallback_families)
-    cloud.sort(key=lambda m: (pinned(m), cloud_rank(m), named_tier(m), m.model_id))
+    cloud.sort(key=lambda m: (pinned(m), cloud_rank(m), hinted(m), named_tier(m), m.model_id))
     if route.tier == "edge":
-        local.sort(key=lambda m: (local_rank(m), m.size_bytes or float("inf"), m.key))
+        local.sort(key=lambda m: (local_rank(m), hinted(m), m.size_bytes or float("inf"), m.key))
     else:
-        local.sort(key=lambda m: (local_rank(m), -(m.size_bytes or 0), m.key))
+        local.sort(key=lambda m: (local_rank(m), hinted(m), -(m.size_bytes or 0), m.key))
     if cloud:
         # The second cloud target comes from another provider when there is one: if the first
         # provider is down, another model behind the same API usually is too.

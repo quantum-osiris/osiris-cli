@@ -35,7 +35,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-EXPECTED_MODELS = ("qwen3.5:9b", "qwen3.5:4b", "gemma4:e4b", "qwen2.5-coder:7b")
+EXPECTED_MODELS = ("qwen3.5:9b", "qwen3.5:4b", "gemma4:e4b", "qwen2.5-coder:7b", "nemotron-mini")
 QUICK_TASKS = ("gaps", "claims", "backlog")
 OLLAMA_BASE = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
 RTX_ENV = {"OLLAMA_FLASH_ATTENTION": "1", "OLLAMA_KV_CACHE_TYPE": "q8_0"}
