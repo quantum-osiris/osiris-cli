@@ -691,9 +691,12 @@ class OllamaMentor:
     def installed(self) -> List[str]:
         try:
             with urllib.request.urlopen(self.base + "/api/tags", timeout=2.0) as r:
-                return [m["name"] for m in json.load(r).get("models", [])]
-        except (OSError, ValueError, KeyError):
-            return []
+                models = json.load(r).get("models", [])
+            names = [m["name"] for m in models]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return []                              # unreachable, timed out, or not an Ollama tags payload
+        # A malformed listing (non-string or empty names) is not evidence of a usable model.
+        return names if all(isinstance(n, str) and n for n in names) else []
 
     def model(self) -> Optional[str]:
         installed = self.installed()

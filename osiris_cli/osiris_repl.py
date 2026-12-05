@@ -641,15 +641,22 @@ def execute_ignite(state: Optional[OsirisReplState] = None, dry_run: bool = Fals
 
     # 2. Cognitive Substrate & Speaking Gate
     print("  \033[1;37m── Cognitive Substrate: Mentor Engine & NCLM-1 Speaking Gate ──\033[0m")
+    # Mentor reachability and the SYS-026 gate are independent facts: a gate failure must not be
+    # reported as a mentor outage, and a mentor outage must not hide the gate's state.
+    living = None
     try:
         living = get_living()
-        from osiris_cli.living import Osiris
         mentor_model = living.mentor.model() or "none reachable"
+    except Exception:
+        mentor_model = "offline"
+    try:
+        if living is None:
+            raise RuntimeError("runtime unavailable")
+        from osiris_cli.living import Osiris
         gate = living.gate()
         gate_note = Osiris.gate_brief(gate)
         gate_open = gate.get("open", False)
     except Exception as e:
-        mentor_model = "offline"
         gate_note = f"offline ({e})"
         gate_open = False
     print(f"  ├─ Mentor Substrate: {mentor_model}")
@@ -2724,9 +2731,33 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         handle_livlm_prompt(state, line_clean)
 
 
+def capsule_command_argv(line: str) -> Optional[List[str]]:
+    """Capsule commands typed inside the console (`osiris run --capsule X`, `verify-receipt X`)
+    run the capsule CLI instead of being sent to the mentor as chat."""
+    import shlex
+    try:
+        parts = shlex.split(line)
+    except ValueError:
+        return None
+    if parts and parts[0] == "osiris":
+        parts = parts[1:]
+    if not parts:
+        return None
+    if (parts[0] == "run" and "--capsule" in parts) or parts[0] in ("verify-receipt", "verify-capsule"):
+        return parts
+    return None
+
+
 def boot_repl() -> None:
     """Launches continuous interactive OSIRIS apex REPL."""
+    try:
+        from osiris_cli.ollama_bootstrap import ensure_ollama
+        ollama_notes = ensure_ollama()
+    except Exception as e:  # noqa: BLE001 - the console still works without a local mentor
+        ollama_notes = [f"Ollama auto-start skipped: {e}"]
     print_banner()
+    for note in ollama_notes:
+        print(f"\033[2m  · {note}\033[0m")
     if otc is not None:
         # Bracketed paste: a paste reaches OSIRIS as one message, whatever its size
         # or how the terminal splits it (the console turns this on; the REPL did not).
@@ -2789,6 +2820,12 @@ def boot_repl() -> None:
         if line.lower() in ("/exit", "/quit", "exit", "quit"):
             print("[OSIRIS] Session closed.")
             break
+
+        capsule_argv = capsule_command_argv(line)
+        if capsule_argv is not None:
+            from osiris_cli.execution_capsule import dispatch_capsule_cli
+            dispatch_capsule_cli(capsule_argv)
+            continue
 
         try:
             dispatch_capturing(SESSION, line)
