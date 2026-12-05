@@ -5870,6 +5870,7 @@ def _mistral_synth(prompt: str, system_prompt: str, structured: bool, model: str
         _last_backend["error"] = resp.error or f"finish_reason={resp.finish_reason.value}"
         return ""
     _last_backend["model"] = model
+    _last_backend["error"] = None  # a successful call clears a stale error
     return resp.content
 
 
