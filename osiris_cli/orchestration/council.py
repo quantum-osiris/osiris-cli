@@ -21,6 +21,9 @@ model is used only when the request says ``allow_cloud`` and only through
 ``osiris_cli.gemini_gateway``. Each role's route record (requested and resolved model, runtime,
 whether the request left the device, every candidate tried) is returned and receipted.
 
+The roles run as a workflow (``osiris_cli.runtime``): AURA -> AIDEN -> IRIS -> OSIRIS, where a
+role whose model call fails sends the task straight to OSIRIS. ``council_workflow`` builds it.
+
 "OSIRIS decides" means the workflow disposition of a proposal, nothing more. No decision here
 authorizes execution; anything that acts goes through the separate approval gates.
 """
@@ -31,8 +34,19 @@ import hashlib
 import os
 import re
 import secrets
+from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from ..runtime._workflows import (
+    COMPLETED,
+    Case,
+    Default,
+    Executor,
+    Workflow,
+    WorkflowBuilder,
+    WorkflowContext,
+    handler,
+)
 from ..trio_authz import Receipts
 from .evidence_firewall import check_report
 
@@ -168,6 +182,160 @@ def decide(firewall: Dict[str, str], verdict: Optional[str], *, verdict_conflict
     return "REVISION_REQUESTED", "AIDEN gave no verdict line"
 
 
+@dataclass
+class _CouncilTask:
+    """One task as it moves through the council workflow (AURA -> AIDEN -> IRIS -> OSIRIS)."""
+
+    task_id: str
+    objective: str
+    context: str
+    claims: List[str]
+    allow_cloud: bool
+    model_fn: ModelFn
+    base: str
+    events: List[Dict[str, Any]] = field(default_factory=list)
+    outputs: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    firewall: Dict[str, str] = field(default_factory=dict)
+    failure: Optional[str] = None
+    failed_routes: Dict[str, Any] = field(default_factory=dict)
+
+    def emit(self, actor: str, event: str, detail: str) -> None:
+        self.events.append({"seq": len(self.events) + 1, "actor": actor, "event": event, "detail": detail})
+
+    def prompt(self, role: str) -> str:
+        if role == "AURA":
+            return self.base
+        if role == "AIDEN":
+            return f"{self.base}\n\nAURA's proposal:\n{self.outputs['AURA']['text']}"
+        return (f"{self.base}\n\nAURA's proposal:\n{self.outputs['AURA']['text']}\n\n"
+                f"AIDEN's review:\n{self.outputs['AIDEN']['text']}")
+
+
+_STAGE = {"AURA": "PROPOSAL", "AIDEN": "REVIEW", "IRIS": "BRIEF"}
+
+
+class _RoleExecutor(Executor):
+    """One role's model call, output checks and firewall pass. A failure goes straight to OSIRIS."""
+
+    def __init__(self, role: str) -> None:
+        self.role = role
+        super().__init__(role)
+
+    @handler(input=_CouncilTask)
+    async def take(self, task: _CouncilTask, ctx: WorkflowContext) -> None:
+        self._run_role(task)
+        await ctx.send_message(task)
+
+    def _fail(self, task: _CouncilTask, failure: str, route: Dict[str, Any]) -> None:
+        task.failure = failure
+        task.failed_routes[self.role] = route
+        task.emit("OSIRIS", "MODEL_UNAVAILABLE", failure)
+
+    def _run_role(self, task: _CouncilTask) -> None:
+        role = self.role
+        route: Optional[Dict[str, Any]] = None
+        try:
+            reply = task.model_fn(role, _system(role, task.claims), task.prompt(role))
+            if not isinstance(reply, (tuple, list)) or len(reply) < 2:
+                return self._fail(task, f"{role}: malformed model reply ({type(reply).__name__})",
+                                  {"status": "MALFORMED_REPLY", "type": type(reply).__name__})
+            text, provider = reply[0], reply[1]
+            route = reply[2] if len(reply) > 2 and isinstance(reply[2], dict) else None
+        except Exception as e:  # noqa: BLE001 - any model failure ends the task; no key material is in e
+            return self._fail(task, f"{role}: {type(e).__name__}: {str(e)[:400]}",
+                              getattr(e, "route", None) or {"status": "EXCEPTION", "error": type(e).__name__})
+        if not isinstance(text, str):
+            return self._fail(task, f"{role}: the model call returned {type(text).__name__}, not text",
+                              route or {"status": "MALFORMED_OUTPUT", "type": type(text).__name__})
+        text = (text or "").strip()[:MAX_OUTPUT]
+        if not text:
+            return self._fail(task, f"{role}: the model returned no text", route or {"status": "EMPTY_OUTPUT"})
+        if _is_mock_output(provider, route, text):
+            return self._fail(task, f"{role}: mock model output refused; cannot masquerade as live model output",
+                              route or {"status": "MOCK_OUTPUT_REFUSED", "provider": str(provider)[:80]})
+        result = check_report(text)
+        task.firewall[role] = result.decision
+        findings = [{"kind": f.kind, "verdict": f.verdict, "reason": f.reason, "sentence": f.sentence[:240]}
+                    for f in result.findings]
+        task.outputs[role] = {"role": role, "text": text, "provider": str(provider)[:80], "text_sha256": _sha(text),
+                              "firewall": result.decision, "findings": findings, "route": route}
+        where = "" if route is None else (" (left this device)" if route.get("left_device") else " (on this device)")
+        task.emit(role, _STAGE[role], f"{len(text)} characters via {str(provider)[:80]}{where}")
+        task.emit("OSIRIS", "FIREWALL_" + result.decision, f"{role}: {len(findings)} finding(s)")
+
+
+class _DecisionExecutor(Executor):
+    """OSIRIS: derive the decision, write the receipt, yield the task result."""
+
+    def __init__(self, receipts_path: str) -> None:
+        self.receipts_path = receipts_path
+        super().__init__("OSIRIS")
+
+    @handler(input=_CouncilTask)
+    async def decide_task(self, task: _CouncilTask, ctx: WorkflowContext) -> None:
+        await ctx.yield_output(_finish(task, self.receipts_path))
+
+
+def _finish(task: _CouncilTask, receipts_path: str) -> Dict[str, Any]:
+    outputs = task.outputs
+    verdict, verdict_conflicted, all_verdicts = parse_aiden_verdict(outputs["AIDEN"]["text"]) \
+        if "AIDEN" in outputs else (None, False, [])
+    if task.failure:
+        decision, reason = "FAILED", task.failure
+    else:
+        detail = f"conflicting ({', '.join(all_verdicts)}) -> {verdict}" if verdict_conflicted else (verdict or "none given")
+        task.emit("AIDEN", "VERDICT", detail)
+        decision, reason = decide(task.firewall, verdict, verdict_conflicted=verdict_conflicted)
+    task.emit("OSIRIS", "DECISION_" + decision, reason)
+
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(receipts_path)), mode=0o700, exist_ok=True)
+        row = Receipts(receipts_path).append(RECEIPT_KIND, {
+            "task_id": task.task_id, "objective_sha256": _sha(task.objective), "context_sha256": _sha(task.context),
+            "evidence_class": EVIDENCE_CLASS, "decision": decision, "reason": reason, "aiden_verdict": verdict,
+            "allow_cloud": task.allow_cloud,
+            "roles": [{"role": r, "provider": outputs[r]["provider"], "text_sha256": outputs[r]["text_sha256"],
+                       "firewall": outputs[r]["firewall"], "findings": len(outputs[r]["findings"]),
+                       "route": outputs[r]["route"]}
+                      for r in ROLES if r in outputs],
+            "failed_routes": task.failed_routes,
+            "events": len(task.events) + 1, "executed": False,
+        })
+        chain_valid = Receipts.verify(receipts_path)
+    except Exception as e:  # noqa: BLE001 - an unreceipted task is not reported as a result
+        raise ReceiptError(f"the task receipt could not be written ({type(e).__name__}); no result is reported") from e
+    task.emit("OSIRIS", "RECEIPT_RECORDED", f"{RECEIPT_KIND} {row['hash'][:16]}")
+
+    return {
+        "schema": "osiris-agent-task/v1", "task_id": task.task_id, "objective": task.objective,
+        "evidence_class": EVIDENCE_CLASS, "orchestrator": "osiris_cli.orchestration.council",
+        "decision": decision, "reason": reason, "aiden_verdict": verdict, "allow_cloud": task.allow_cloud,
+        "failed_routes": task.failed_routes,
+        "authority": {"execution": "NONE", "executed": False,
+                      "note": "Model text is not an approval or evidence. The operator decides what happens next."},
+        "agents": [outputs[r] for r in ROLES if r in outputs],
+        "events": task.events,
+        "receipt": {"kind": row["kind"], "hash": row["hash"], "prev": row["prev"],
+                    "chain_valid": chain_valid},
+    }
+
+
+def _failed(task: Any) -> bool:
+    return task.failure is not None
+
+
+def council_workflow(receipts_path: str) -> Workflow:
+    """The council as a workflow: AURA -> AIDEN -> IRIS -> OSIRIS, where a role that fails sends
+    the task straight to OSIRIS. A new workflow per task: executors keep no state between tasks."""
+    aura, aiden, iris = (_RoleExecutor(r) for r in ROLES)
+    osiris = _DecisionExecutor(receipts_path)
+    return (WorkflowBuilder(name="council", start_executor=aura)
+            .add_switch_case_edge_group(aura, [Case(_failed, osiris), Default(aiden)])
+            .add_switch_case_edge_group(aiden, [Case(_failed, osiris), Default(iris)])
+            .add_edge(iris, osiris)
+            .build())
+
+
 def run_task(objective: Any, context: Any = None, *, receipts_path: str, model_fn: Optional[ModelFn] = None,
              claims: Optional[List[str]] = None, allow_cloud: Any = False) -> Dict[str, Any]:
     if not isinstance(objective, str) or not objective.strip():
@@ -185,109 +353,15 @@ def run_task(objective: Any, context: Any = None, *, receipts_path: str, model_f
 
     model_fn = model_fn or routed_model_fn(allow_cloud)
     claims = claim_lines() if claims is None else claims
-    task_id = "task-" + secrets.token_hex(6)
-    events: List[Dict[str, Any]] = []
-
-    def emit(actor: str, event: str, detail: str) -> None:
-        events.append({"seq": len(events) + 1, "actor": actor, "event": event, "detail": detail})
-
-    emit("OSIRIS", "TASK_ACCEPTED", f"{task_id}: objective {_sha(objective)[:16]}, {len(claims)} claims in context, "
-                                    f"cloud {'allowed' if allow_cloud else 'not allowed'}")
-
-    outputs: Dict[str, Dict[str, Any]] = {}
-    firewall: Dict[str, str] = {}
-    failure: Optional[str] = None
-    failed_routes: Dict[str, Any] = {}
-    base = f"Objective:\n{objective}" + (f"\n\nContext from the workspace:\n{context}" if context else "")
-    prompts = {
-        "AURA": lambda: base,
-        "AIDEN": lambda: f"{base}\n\nAURA's proposal:\n{outputs['AURA']['text']}",
-        "IRIS": lambda: (f"{base}\n\nAURA's proposal:\n{outputs['AURA']['text']}\n\n"
-                         f"AIDEN's review:\n{outputs['AIDEN']['text']}"),
-    }
-    stage = {"AURA": "PROPOSAL", "AIDEN": "REVIEW", "IRIS": "BRIEF"}
-
-    for role in ROLES:
-        route: Optional[Dict[str, Any]] = None
-        try:
-            reply = model_fn(role, _system(role, claims), prompts[role]())
-            if not isinstance(reply, (tuple, list)) or len(reply) < 2:
-                failure = f"{role}: malformed model reply ({type(reply).__name__})"
-                failed_routes[role] = {"status": "MALFORMED_REPLY", "type": type(reply).__name__}
-                emit("OSIRIS", "MODEL_UNAVAILABLE", failure)
-                break
-            text, provider = reply[0], reply[1]
-            route = reply[2] if len(reply) > 2 and isinstance(reply[2], dict) else None
-        except Exception as e:  # noqa: BLE001 - any model failure ends the task; no key material is in e
-            failure = f"{role}: {type(e).__name__}: {str(e)[:400]}"
-            failed_routes[role] = getattr(e, "route", None) or {"status": "EXCEPTION", "error": type(e).__name__}
-            emit("OSIRIS", "MODEL_UNAVAILABLE", failure)
-            break
-        if not isinstance(text, str):
-            failure = f"{role}: the model call returned {type(text).__name__}, not text"
-            failed_routes[role] = route or {"status": "MALFORMED_OUTPUT", "type": type(text).__name__}
-            emit("OSIRIS", "MODEL_UNAVAILABLE", failure)
-            break
-        text = (text or "").strip()[:MAX_OUTPUT]
-        if not text:
-            failure = f"{role}: the model returned no text"
-            failed_routes[role] = route or {"status": "EMPTY_OUTPUT"}
-            emit("OSIRIS", "MODEL_UNAVAILABLE", failure)
-            break
-        if _is_mock_output(provider, route, text):
-            failure = f"{role}: mock model output refused; cannot masquerade as live model output"
-            failed_routes[role] = route or {"status": "MOCK_OUTPUT_REFUSED", "provider": str(provider)[:80]}
-            emit("OSIRIS", "MODEL_UNAVAILABLE", failure)
-            break
-        result = check_report(text)
-        firewall[role] = result.decision
-        findings = [{"kind": f.kind, "verdict": f.verdict, "reason": f.reason, "sentence": f.sentence[:240]}
-                    for f in result.findings]
-        outputs[role] = {"role": role, "text": text, "provider": str(provider)[:80], "text_sha256": _sha(text),
-                         "firewall": result.decision, "findings": findings, "route": route}
-        where = "" if route is None else (" (left this device)" if route.get("left_device") else " (on this device)")
-        emit(role, stage[role], f"{len(text)} characters via {str(provider)[:80]}{where}")
-        emit("OSIRIS", "FIREWALL_" + result.decision, f"{role}: {len(findings)} finding(s)")
-
-    verdict, verdict_conflicted, all_verdicts = parse_aiden_verdict(outputs["AIDEN"]["text"]) if "AIDEN" in outputs else (None, False, [])
-    if failure:
-        decision, reason = "FAILED", failure
-    else:
-        detail = f"conflicting ({', '.join(all_verdicts)}) -> {verdict}" if verdict_conflicted else (verdict or "none given")
-        emit("AIDEN", "VERDICT", detail)
-        decision, reason = decide(firewall, verdict, verdict_conflicted=verdict_conflicted)
-    emit("OSIRIS", "DECISION_" + decision, reason)
-
-    try:
-        os.makedirs(os.path.dirname(os.path.abspath(receipts_path)), mode=0o700, exist_ok=True)
-        row = Receipts(receipts_path).append(RECEIPT_KIND, {
-            "task_id": task_id, "objective_sha256": _sha(objective), "context_sha256": _sha(context),
-            "evidence_class": EVIDENCE_CLASS, "decision": decision, "reason": reason, "aiden_verdict": verdict,
-            "allow_cloud": allow_cloud,
-            "roles": [{"role": r, "provider": outputs[r]["provider"], "text_sha256": outputs[r]["text_sha256"],
-                       "firewall": outputs[r]["firewall"], "findings": len(outputs[r]["findings"]),
-                       "route": outputs[r]["route"]}
-                      for r in ROLES if r in outputs],
-            "failed_routes": failed_routes,
-            "events": len(events) + 1, "executed": False,
-        })
-        chain_valid = Receipts.verify(receipts_path)
-    except Exception as e:  # noqa: BLE001 - an unreceipted task is not reported as a result
-        raise ReceiptError(f"the task receipt could not be written ({type(e).__name__}); no result is reported") from e
-    emit("OSIRIS", "RECEIPT_RECORDED", f"{RECEIPT_KIND} {row['hash'][:16]}")
-
-    return {
-        "schema": "osiris-agent-task/v1", "task_id": task_id, "objective": objective,
-        "evidence_class": EVIDENCE_CLASS, "orchestrator": "osiris_cli.orchestration.council",
-        "decision": decision, "reason": reason, "aiden_verdict": verdict, "allow_cloud": allow_cloud,
-        "failed_routes": failed_routes,
-        "authority": {"execution": "NONE", "executed": False,
-                      "note": "Model text is not an approval or evidence. The operator decides what happens next."},
-        "agents": [outputs[r] for r in ROLES if r in outputs],
-        "events": events,
-        "receipt": {"kind": row["kind"], "hash": row["hash"], "prev": row["prev"],
-                    "chain_valid": chain_valid},
-    }
+    task = _CouncilTask(task_id="task-" + secrets.token_hex(6), objective=objective, context=context, claims=claims,
+                        allow_cloud=allow_cloud, model_fn=model_fn,
+                        base=f"Objective:\n{objective}" + (f"\n\nContext from the workspace:\n{context}" if context else ""))
+    task.emit("OSIRIS", "TASK_ACCEPTED", f"{task.task_id}: objective {_sha(objective)[:16]}, {len(claims)} claims in context, "
+                                         f"cloud {'allowed' if allow_cloud else 'not allowed'}")
+    result = council_workflow(receipts_path).run_sync(task)
+    if result.status != COMPLETED or len(result.outputs) != 1:
+        raise CouncilError(f"the council workflow ended {result.status}: {result.reason}")
+    return result.outputs[0]
 
 
 def task_receipts(receipts_path: str) -> Dict[str, Any]:
