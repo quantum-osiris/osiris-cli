@@ -314,9 +314,11 @@ def test_reconciled_console_wp2_paths_sprint_orphans_guard_and_bench_pins(
     assert mod.preflight() == 2
     assert "Refusing" in capsys.readouterr().out
 
-    # 5f. runner_sha256 preserved & suite_sha256 matches PR #55 rotated WP3 suite on origin/main
+    # 5f. runner_sha256 is the audited pin (af49b2bd superseded by the deliberate mistral-backend
+    # bump, still comparable via protege.COMPATIBLE_RUNNERS) & suite_sha256 matches PR #55 rotated
+    # WP3 suite on origin/main
     import osiris_bench
-    assert osiris_bench.runner_sha256() == "af49b2bd7707c36ff94cc0f87d307846294afefb5a35cb808f8524d41e53264c"
+    assert osiris_bench.runner_sha256() == "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322"
     h = osiris_bench.suite_sha256()
     # Registered suite versions, never directly comparable: v1 09037df63614... (restored on
     # main by PR #58) and v2 125a27de6d2fe733... (benchmark-suite-v2-candidate).

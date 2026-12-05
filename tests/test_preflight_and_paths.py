@@ -167,7 +167,7 @@ def test_architecture_l4_reports_installed_vs_uninstalled_models_truthfully(
     assert line.endswith("voice gemma3:1b")
 
 
-def test_termux_split_layout_and_runner_sha256_preserved(
+def test_termux_split_layout_and_runner_sha256_pinned(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     home = tmp_path / "termux_home"
@@ -180,4 +180,4 @@ def test_termux_split_layout_and_runner_sha256_preserved(
     monkeypatch.setattr(genome_ledger, "HOME_DIR", str(repos))
     monkeypatch.setattr(genome_ledger.importlib.util, "find_spec", lambda name, package=None: None)
     assert genome_ledger._find_ledger_src() == expected
-    assert osiris_bench.runner_sha256() == "af49b2bd7707c36ff94cc0f87d307846294afefb5a35cb808f8524d41e53264c"
+    assert osiris_bench.runner_sha256() == "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322"
