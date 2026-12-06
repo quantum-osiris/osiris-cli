@@ -106,6 +106,7 @@ class Agent:
             self.governance = GovernanceStack.build(governance.config)
         else:
             raise TypeError("governance must be a GovernanceConfig, a GovernanceStack, None, or False")
+        self._user_middleware: List[Any] = list(middleware)
         user: Dict[str, List[Any]] = {KIND_AGENT: [], KIND_CHAT: [], KIND_FUNCTION: []}
         for item in middleware:
             user[middleware_kind(item)].append(item)
@@ -117,6 +118,17 @@ class Agent:
 
     def __repr__(self) -> str:
         return f"Agent({self.name!r}, tools={[t.name for t in self.tools]}, governed={self.governance is not None})"
+
+    def clone(self, *, name: Optional[str] = None, extra_tools: Sequence[Any] = (),
+              extra_middleware: Sequence[Any] = ()) -> "Agent":
+        """A new agent with this one's client, instructions, governance configuration, settings and
+        middleware, plus ``extra_tools`` and ``extra_middleware`` (placed after this agent's own,
+        still inside the governance stack). Orchestrations use it to add handoff tools."""
+        return Agent(self.client, name=name or self.name, instructions=self.instructions,
+                     tools=list(self.tools) + list(extra_tools),
+                     middleware=list(self._user_middleware) + list(extra_middleware),
+                     governance=self.governance.config if self.governance is not None else False,
+                     context_providers=self.context_providers, invocation=self.invocation, options=self.options)
 
     @property
     def pipelines(self) -> Dict[str, List[str]]:
