@@ -1362,10 +1362,108 @@ def execute_publish(state: Optional[OsirisReplState] = None, target: str = "scim
 # LIVING LANGUAGE MODEL INTERACTION & OLLAMA CONNECTIONS
 # ═══════════════════════════════════════════════════════════════════════════════
 
+def execute_ingest(state: Optional[OsirisReplState], rest_arg: str) -> None:
+    """Lossless byte-exact file ingestion (`/ingest <path>` | `/ingest verify <sha256>`)."""
+    from osiris_cli import artifact_ingest
+
+    living_obj = get_living()
+    rest = (rest_arg or "").strip()
+    if not rest:
+        print(
+            "\n[OSIRIS] Usage:\n"
+            "  /ingest <file-path>          Ingest exact raw file bytes + RFC 8785 SHA-256 manifest\n"
+            "  /ingest verify <sha256>      Verify stored artifact blob against its manifest\n"
+        )
+        return
+
+    tokens = rest.split(None, 1)
+    if tokens[0].lower() == "verify":
+        target_ref = tokens[1].strip().strip('\'"') if len(tokens) > 1 else ""
+        if not target_ref:
+            print("\n[OSIRIS] Usage: /ingest verify <sha256 | manifest-path>\n")
+            return
+        ok_v, code_v, manifest_v = artifact_ingest.verify_ingested_artifact(
+            target_ref, osiris_home=living_obj.home
+        )
+        if ok_v and manifest_v is not None:
+            print(
+                f"\n[OSIRIS] Artifact VERIFIED ({code_v})\n"
+                f"  sha256      : {manifest_v['sha256']}\n"
+                f"  byte_length : {manifest_v['byte_length']:,} bytes\n"
+                f"  line_count  : {manifest_v['line_count']:,} lines\n"
+                f"  source_name : {manifest_v['source_name']}\n"
+            )
+        else:
+            print(f"\n[!] Artifact verification FAILED: {code_v}\n")
+        return
+
+    raw_path_arg = rest
+    if len(raw_path_arg) >= 2 and raw_path_arg[0] == raw_path_arg[-1] and raw_path_arg[0] in ('"', "'"):
+        raw_path_arg = raw_path_arg[1:-1]
+    try:
+        art = artifact_ingest.ingest_file_artifact(raw_path_arg, osiris_home=living_obj.home)
+    except (OSError, artifact_ingest.ArtifactIngestError) as exc:
+        print(f"\n[!] /ingest refused: {exc}\n")
+        return
+
+    with open(art.blob_path, "rb") as blob_fh:
+        decoded_text = blob_fh.read().decode("utf-8", errors="replace")
+    idx = living_obj.stats.get("exchanges", 0)
+    living_obj.stats["exchanges"] = idx + 1
+    reply_note = (
+        f"[Ingested lossless artifact {art.source_name!r} -> sha256:{art.sha256[:16]}... "
+        f"({art.byte_length:,} bytes, {art.line_count:,} lines, learnable=False)]"
+    )
+    rec_data = {
+        "t": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "voice": "code",
+        "heldout": False,
+        "learnable": False,
+        "user": decoded_text,
+        "reply": reply_note,
+        "index": idx,
+        "input_transport": "file_ingest",
+        "is_multiline": "\n" in decoded_text,
+        "char_count": len(decoded_text),
+        "byte_length": art.byte_length,
+        "line_count": art.line_count,
+        "artifact_sha256": art.sha256,
+        "artifact_blob_path": art.blob_path,
+        "artifact_manifest_path": art.manifest_path,
+        "source_type": "file_ingest",
+        "pasted": True,
+    }
+    key = living_obj._record(rec_data)
+    living_obj.last_paste = dict(rec_data, hash=key)
+    living_obj._save_stats()
+    if state is not None:
+        state.log_event(
+            "ARTIFACT_INGEST",
+            {"source": art.source_name, "sha256": art.sha256, "bytes": art.byte_length, "lines": art.line_count},
+        )
+    print(
+        f"\n[OSIRIS] Lossless artifact ingested (learnable=False):\n"
+        f"  source      : {art.source_name}\n"
+        f"  sha256      : {art.sha256}\n"
+        f"  bytes/lines : {art.byte_length:,} bytes · {art.line_count:,} lines "
+        f"(crlf={art.has_crlf}, trailing_nl={art.has_trailing_newline})\n"
+        f"  blob        : {art.blob_path}\n"
+        f"  manifest    : {art.manifest_path}\n"
+        f"  Run '/review' to analyze sections or '/learn last' to propose governed promotion.\n"
+    )
+
+
 def execute_digest(state: Optional[OsirisReplState], filepath: str) -> None:
     """Ingest a file or document directly into the living context without line-by-line REPL triggering."""
     if not filepath:
         print("\033[1;33m[DIGEST] Usage: /digest <filepath>\033[0m")
+        return
+    from osiris_cli import artifact_ingest
+    from osiris_cli.living import Held
+
+    denial_raw = artifact_ingest.is_forbidden_secret_path(filepath)
+    if denial_raw:
+        print(f"\033[1;31m[DIGEST] Refused protected credential path: {denial_raw}\033[0m")
         return
     resolved_path = os.path.expanduser(filepath)
     if not os.path.isabs(resolved_path):
@@ -1381,6 +1479,10 @@ def execute_digest(state: Optional[OsirisReplState], filepath: str) -> None:
                 break
         else:
             resolved_path = candidates[0]
+    denial_resolved = artifact_ingest.is_forbidden_secret_path(resolved_path)
+    if denial_resolved:
+        print(f"\033[1;31m[DIGEST] Refused protected credential path: {denial_resolved}\033[0m")
+        return
     if not os.path.exists(resolved_path):
         print(f"\033[1;31m[DIGEST] File not found: {resolved_path}\033[0m")
         return
@@ -1390,7 +1492,7 @@ def execute_digest(state: Optional[OsirisReplState], filepath: str) -> None:
         byte_len = len(content.encode("utf-8"))
         line_count = len(content.splitlines())
         print(f"\n\033[1;36m[DIGEST] Ingesting '{os.path.basename(resolved_path)}' ({byte_len} bytes, {line_count} lines)...\033[0m")
-        handle_livlm_prompt(state or SESSION, content)
+        handle_livlm_prompt(state or SESSION, Held(content, pasted=True))
         if state is not None:
             state.log_event("DOCUMENT_DIGEST", {"file": resolved_path, "bytes": byte_len, "lines": line_count})
     except Exception as e:
@@ -2192,10 +2294,14 @@ def dispatch_held(state: OsirisReplState, line: str) -> None:
     global _HELD_TRANSPORT
     transport = getattr(line, "transport", None)
     is_pasted = bool(getattr(line, "pasted", False))
-    if (is_pasted or transport == "unknown") and "\n" in line.strip():
+    if (is_pasted or transport == "unknown") and "\n" in str(line).strip("\n"):
         try:
             from osiris_cli.living import Held
-            held_msg = Held(line.strip(), pasted=True) if is_pasted else Held(line.strip(), transport="unknown")
+            held_msg = (
+                line
+                if isinstance(line, Held)
+                else (Held(str(line), pasted=True) if is_pasted else Held(str(line), transport="unknown"))
+            )
             handle_livlm_prompt(state, held_msg)
         except Exception as exc:  # noqa: BLE001 - as safe_dispatch: the session continues
             print(f"\n[!] the held paste failed: {type(exc).__name__}: {str(exc)[:200]}\n")
@@ -2221,7 +2327,8 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         first_tok = line_clean.split()[0].lower()
         if first_tok not in _MULTILINE_COMMAND_ALLOWLIST:
             from osiris_cli.living import Held
-            handle_livlm_prompt(state, Held(line_clean, pasted=True))
+            preserved = str(line).strip("\n")
+            handle_livlm_prompt(state, Held(preserved, pasted=True))
             return
 
     # 1. Menu keys. A key on the menu on screen runs its command; a lettered tool
@@ -2272,7 +2379,9 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
                     otc._discard_pending_write()
                     from osiris_cli import code_agent
                     code_agent.discard_repl_acceptance()
-            elif cmd in ("/digest", "/ingest") and (len(parts) > 1 or cmd == "/ingest"):
+            elif cmd == "/ingest":
+                execute_ingest(state, line_clean[len(parts[0]):].strip())
+            elif cmd == "/digest" and len(parts) > 1:
                 execute_digest(state, line_clean[len(parts[0]):].strip().strip('\'\"'))
             elif cmd in ("/run", "/runs") and parts[1:2] == ["--orphans"]:
                 otc._runs_orphans()
@@ -2431,6 +2540,8 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         reason = " ".join(reason_parts) if reason_parts else "user_request"
         ok, msg = paste_learning.unlearn(get_living().home, target_id=target_id, reason=reason, confirm=confirm)
         print(f"\n{msg}\n")
+    elif cmd in ("/ingest", "ingest"):
+        execute_ingest(state, line_clean[len(parts[0]):].strip())
     elif cmd in ("/dna", "dna"):
         intent = line_clean[len(parts[0]):].strip().strip('\'"')
         execute_dna(state, intent=intent or "Synthesize error repair gene for K8 tau-sweep")
@@ -2723,7 +2834,7 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
     elif cmd in ("/forge", "forge"):
         geom = parts[1] if len(parts) > 1 else "tetrahedral"
         execute_forge(geom)
-    elif cmd in ("/digest", "digest", "/ingest", "ingest"):
+    elif cmd in ("/digest", "digest"):
         filepath = line_clean[len(parts[0]):].strip().strip('\'"')
         execute_digest(state, filepath)
     elif cmd in ("/status", "status"):

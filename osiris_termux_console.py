@@ -5175,7 +5175,17 @@ def _detect_proot(status_path: str = "/proc/self/status") -> str:
 
 
 def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
-    """Structured read-only PRoot containment diagnostic (`SANDBOX_READY` vs `SANDBOX_BLOCKED`)."""
+    """Structured read-only containment diagnostic.
+
+    Never labels a CPython audit-hook fallback as ``SANDBOX_READY``:
+    - ``SANDBOX_READY`` requires OS-level ``proot`` path virtualization (``os_isolation=True``,
+      ``untrusted_execution_allowed=True``, ``security_class="OS_CONTAINMENT"``).
+    - Without ``proot`` off Termux (e.g. WSL2), returns ``status="DEFENSE_IN_DEPTH_ONLY"``
+      (``containment_mode="CPYTHON_AUDIT_HOOK"``, ``os_isolation=False``,
+      ``untrusted_execution_allowed=False``, ``security_class="DEFENSE_IN_DEPTH"``).
+    - Nested ptrace, unwritable ``PROOT_TMP_DIR``, or missing ``proot`` on Termux returns
+      ``status="SANDBOX_BLOCKED"``.
+    """
     tracer_pid = _read_tracer_pid(status_path)
     raw_proot = _find_raw_proot_binary()
     is_termux = os.path.exists("/data/data/com.termux/files")
@@ -5186,6 +5196,11 @@ def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
     if tracer_pid != 0:
         return {
             "status": "SANDBOX_BLOCKED",
+            "mode": "none",
+            "containment_mode": "NONE",
+            "os_isolation": False,
+            "untrusted_execution_allowed": False,
+            "security_class": "BLOCKED",
             "reason": f"nested ptrace detected (TracerPid={tracer_pid}); proot cannot nest",
             "proot_bin": raw_proot,
             "tracer_pid": tracer_pid,
@@ -5196,6 +5211,11 @@ def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
         if not tmp_writable:
             return {
                 "status": "SANDBOX_BLOCKED",
+                "mode": "none",
+                "containment_mode": "NONE",
+                "os_isolation": False,
+                "untrusted_execution_allowed": False,
+                "security_class": "BLOCKED",
                 "reason": f"PROOT_TMP_DIR {tmp_dir!r} is missing or not writable",
                 "proot_bin": raw_proot,
                 "tracer_pid": 0,
@@ -5205,6 +5225,10 @@ def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
         return {
             "status": "SANDBOX_READY",
             "mode": "proot",
+            "containment_mode": "PROOT_OS_SANDBOX",
+            "os_isolation": True,
+            "untrusted_execution_allowed": True,
+            "security_class": "OS_CONTAINMENT",
             "isolation": "proot path virtualization + CPython audit hook",
             "proot_bin": raw_proot,
             "tracer_pid": 0,
@@ -5214,18 +5238,31 @@ def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
     if is_termux:
         return {
             "status": "SANDBOX_BLOCKED",
+            "mode": "none",
+            "containment_mode": "NONE",
+            "os_isolation": False,
+            "untrusted_execution_allowed": False,
+            "security_class": "BLOCKED",
             "reason": "proot binary missing on Termux substrate (unsandboxed fallback forbidden)",
             "proot_bin": "",
             "tracer_pid": 0,
             "tmp_dir": tmp_dir,
             "tmp_writable": tmp_writable,
         }
-    # No proot off Termux (e.g. WSL): CPython audit hooks only. They stop naive writes, process
-    # creation and sockets, but Python documents them as unsuitable for a sandbox; this mode is
-    # defense in depth for model-written tests, not containment of hostile code.
+    # No proot off Termux (e.g. WSL): CPython audit hooks only. Python documents sys.addaudithook
+    # as unsuitable for an OS security boundary; classify truthfully as DEFENSE_IN_DEPTH_ONLY and
+    # refuse untrusted code execution unless real OS containment is present.
     return {
-        "status": "SANDBOX_READY",
+        "status": "DEFENSE_IN_DEPTH_ONLY",
         "mode": "cpython_audithook",
+        "containment_mode": "CPYTHON_AUDIT_HOOK",
+        "os_isolation": False,
+        "untrusted_execution_allowed": False,
+        "security_class": "DEFENSE_IN_DEPTH",
+        "reason": (
+            "OS containment (proot) unavailable; CPython audit hook provides "
+            "defense-in-depth only (os_isolation=False, untrusted execution blocked)"
+        ),
         "isolation": "best effort: CPython audit hook only (not an OS sandbox)",
         "proot_bin": "",
         "tracer_pid": 0,
@@ -5339,22 +5376,35 @@ SANDBOX_LOG_DIR = _get_sandbox_log_dir()
 _last_sandbox = {"path": None, "passed": None}
 
 
-def _sandbox_probe(timeout: int = 20):
+def _os_isolation_required(untrusted: bool) -> bool:
+    return bool(untrusted) or os.environ.get("OSIRIS_REQUIRE_OS_SANDBOX", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def _sandbox_probe(timeout: int = 20, *, untrusted: bool = False):
     """Runs a trivial script through the same proot command the gate uses.
-    Returns None if the sandbox works, else a one-line reason. Inside a
-    proot-distro session proot cannot start a nested proot ("the loader was
-    not found"), so every candidate -- references included -- 'fails'; a
-    caller that scores candidates must probe first, or it reports an
-    environment problem as a code regression (2026-09-23: osiris_bench --check
-    said "Suite INVALID" in proot-distro, "Suite valid." in native Termux)."""
+    Returns None if the execution harness works for the requested trust level,
+    else a one-line reason. When ``untrusted=True`` (or ``OSIRIS_REQUIRE_OS_SANDBOX=1``),
+    ``DEFENSE_IN_DEPTH_ONLY`` (CPython audit hook without ``proot``) is refused."""
+    diag = diagnose_proot_sandbox()
+    if diag["status"] == "SANDBOX_BLOCKED":
+        return f"{diag['status']}: {diag['reason']}"
+    if _os_isolation_required(untrusted) and not diag.get("untrusted_execution_allowed", False):
+        return (
+            f"SANDBOX_BLOCKED: OS containment required for untrusted execution "
+            f"({diag['status']}: {diag.get('reason', 'os_isolation=False')})"
+        )
+    if diag["status"] not in ("SANDBOX_READY", "DEFENSE_IN_DEPTH_ONLY"):
+        return f"{diag['status']}: {diag.get('reason', 'unknown containment status')}"
+
     import tempfile
     tmpdir = tempfile.mkdtemp(prefix="osiris_probe_")
     decoy_home = os.path.join(tmpdir, "_decoy_home")
     os.makedirs(decoy_home, exist_ok=True)
-    diag = diagnose_proot_sandbox()
-    if diag["status"] != "SANDBOX_READY":
-        shutil.rmtree(tmpdir, ignore_errors=True)
-        return f"{diag['status']}: {diag['reason']}"
     try:
         proot_bin = PROOT_BIN or _detect_proot()
         if proot_bin:
@@ -5378,19 +5428,39 @@ def _sandbox_probe(timeout: int = 20):
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def _run_sandboxed_test(module_basename: str, patched_content: str, test_code: str, timeout: int = 20):
+def _run_sandboxed_test(
+    module_basename: str,
+    patched_content: str,
+    test_code: str,
+    timeout: int = 20,
+    *,
+    untrusted: bool = False,
+):
     """Runs _run_sandboxed_test_inner and writes the COMPLETE outcome (proposed
     module, test, full output) to ~/.osiris/sandbox_logs/, so a failure can be
     diagnosed with /why -- callers only print the first 150 chars, which left
     story #21's failure (2026-09-23) undiagnosable. Logging never changes the
     verdict; a log write failure is reported and ignored."""
-    passed, output = _run_sandboxed_test_inner(module_basename, patched_content, test_code, timeout)
+    diag = diagnose_proot_sandbox()
+    passed, output = _run_sandboxed_test_inner(
+        module_basename,
+        patched_content,
+        test_code,
+        timeout,
+        untrusted=untrusted,
+    )
     try:
         os.makedirs(SANDBOX_LOG_DIR, exist_ok=True)
         name = f"{time.strftime('%Y%m%dT%H%M%S')}_{module_basename}_{'pass' if passed else 'fail'}.log"
         path = os.path.join(SANDBOX_LOG_DIR, name)
         with open(path, "w", encoding="utf-8") as f:
-            f.write(f"module: {module_basename}\nverdict: {'PASS' if passed else 'FAIL'}\n\n")
+            f.write(
+                f"module: {module_basename}\n"
+                f"verdict: {'PASS' if passed else 'FAIL'}\n"
+                f"containment_status: {diag.get('status')}\n"
+                f"containment_mode: {diag.get('containment_mode')}\n"
+                f"os_isolation: {diag.get('os_isolation')}\n\n"
+            )
             f.write(f"=== output ===\n{output}\n\n=== test ===\n{test_code}\n\n"
                     f"=== proposed module ===\n{patched_content}\n")
         _last_sandbox.update(path=path, passed=passed)
@@ -5476,7 +5546,14 @@ def _run_limited(cmd, cwd, env, timeout):
         return proc.returncode, out or "", True
 
 
-def _run_sandboxed_test_inner(module_basename: str, patched_content: str, test_code: str, timeout: int = 20):
+def _run_sandboxed_test_inner(
+    module_basename: str,
+    patched_content: str,
+    test_code: str,
+    timeout: int = 20,
+    *,
+    untrusted: bool = False,
+):
     """Test-driven auto-enhance gate: apply a proposed diff to a TEMP COPY of the
     target (the real file is never touched here) plus the proposed test function,
     and execute the test in a SEPARATE SUBPROCESS with its own tempdir as cwd, so
@@ -5513,6 +5590,18 @@ def _run_sandboxed_test_inner(module_basename: str, patched_content: str, test_c
     if test_reason:
         return False, f"placeholder gate rejected test: {test_reason}"
 
+    diag = diagnose_proot_sandbox()
+    if diag["status"] == "SANDBOX_BLOCKED":
+        return False, f"{diag['status']}: {diag['reason']}"
+    if _os_isolation_required(untrusted) and not diag.get("untrusted_execution_allowed", False):
+        return (
+            False,
+            f"SANDBOX_BLOCKED: OS containment required for untrusted execution "
+            f"({diag['status']}: {diag.get('reason', 'os_isolation=False')})",
+        )
+    if diag["status"] not in ("SANDBOX_READY", "DEFENSE_IN_DEPTH_ONLY"):
+        return False, f"{diag['status']}: {diag.get('reason', 'unknown containment status')}"
+
     import subprocess
     import tempfile
     tmpdir = tempfile.mkdtemp(prefix="osiris_sandbox_")
@@ -5523,9 +5612,6 @@ def _run_sandboxed_test_inner(module_basename: str, patched_content: str, test_c
             f.write(patched_content)
         with open(os.path.join(tmpdir, "test_proposal.py"), "w", encoding="utf-8") as f:
             f.write(test_code)
-        diag = diagnose_proot_sandbox()
-        if diag["status"] != "SANDBOX_READY":
-            return False, f"{diag['status']}: {diag['reason']}"
         runner = os.path.join(tmpdir, "_sandbox_runner.py")
         real_protected = os.path.realpath(SANDBOX_PROTECTED_PREFIX)
         real_tmpdir = os.path.realpath(tmpdir)
