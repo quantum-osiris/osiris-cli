@@ -2199,7 +2199,22 @@ class Osiris:
         # Several finished lines during one reply, with no paste markers, may be a paste whose
         # markers the terminal never sent (2026-12-05: a PowerShell transcript pasted during a
         # reply arrived unmarked, became 28 "typed" messages, and the core trained on them).
-        # Each is still sent, but as unknown transport: recorded, never trained on.
+        # 2-4 lines keep individual unknown-transport entries; bursts >= 5 lines (e.g. a 30-line
+        # Mermaid diagram pasted without bracketed-paste markers) coalesce into one unknown-transport
+        # block (`pasted=False`, `transport="unknown"`, never trained on) so they do not trigger
+        # dozens of sequential model calls.
+        if len(finished) >= 5:
+            burst_lines = [line.rstrip() for line in lines if line.strip()]
+            if partial:
+                burst_lines.append(partial)
+                partial = ""
+            combined = "\n".join(burst_lines)
+            self.held.append(Held(combined, transport="unknown"))
+            self.out(
+                f"  · {len(burst_lines)} unmarked lines arrived together while I answered; "
+                "coalesced as one unknown-transport message (not learned)\n"
+            )
+            return
         transport = "unknown" if len(finished) > 1 else "typed"
         self.held.extend(Held(line, transport=transport) for line in finished)
         if transport == "unknown":
