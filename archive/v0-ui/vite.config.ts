@@ -35,7 +35,12 @@ const localNewsApi = () => ({
   },
 })
 
+// Leading dot matches any subdomain, so every Vercel Sandbox preview host is accepted.
+const allowedHosts = ['.vercel.run']
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), localNewsApi()],
+  server: { allowedHosts },
+  preview: { allowedHosts },
 })
