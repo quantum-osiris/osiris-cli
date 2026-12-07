@@ -23,6 +23,13 @@ SECRET_RULES: Tuple[Tuple[str, re.Pattern[str]], ...] = (
     ("SYS025_JWT_SHAPE", re.compile(r"\beyJ[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{10,}\b")),
     ("SYS025_ENV_ASSIGNMENT", re.compile(r"(?im)^\s*(?:export\s+)?[A-Z0-9_]*(?:SECRET|TOKEN|API_KEY|PASSWORD|POSTGRES_URL|DATABASE_URL|SERVICE_ROLE_KEY|PRIVATE_KEY)[A-Z0-9_]*\s*[:=]")),
     ("SYS025_HEX_CREDENTIAL", re.compile(r"(?i)(?:key|token|secret|password)\s*[:=]\s*['\"]?[0-9a-f]{32,}")),
+    # Required by docs/prereg/VOICE-1.md ("keys, tokens, emails, IBM CRNs, PEM blocks").
+    ("SYS025_PEM_PRIVATE_KEY", re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")),
+    ("SYS025_EMAIL", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b")),
+    ("SYS025_IBM_CRN", re.compile(r"\bcrn:v1:[A-Za-z0-9:/._-]+")),
+    ("SYS025_PROVIDER_KEY_FORMAT", re.compile(r"\b(?:hf_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abposr]-[A-Za-z0-9-]{10,}|AQ\.[A-Za-z0-9_-]{20,}|mstrl_[A-Za-z0-9_-]{16,})")),
+    # Keys passed in headers or flags, e.g. curl -H 'X-goog-api-key: ...'.
+    ("SYS025_KEY_HEADER", re.compile(r"(?i)\b(?:x-[a-z-]*api-key|api[_-]?key|authorization)\s*[:=]\s*['\"]?(?:bearer\s+)?[A-Za-z0-9._~+/=-]{20,}")),
 )
 
 PASTE_STORM_RULES: Tuple[Tuple[str, re.Pattern[str]], ...] = (

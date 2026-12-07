@@ -123,3 +123,58 @@ def test_live_physical_qpu_enforces_grant_budget_replay_and_appends_denied_recei
     rows = [json.loads(ln) for ln in ledger.read_text("utf-8").splitlines() if ln]
     assert [r["disposition"] for r in rows] == ["DENIED", "AUTHORIZED_STAGED", "DENIED"]
     assert rows[0]["seq"] == 1 and rows[1]["seq"] == 2 and rows[2]["seq"] == 3
+
+
+def test_ionq_unknown_targets_fail_closed_to_physical_qpu(tmp_path: Path) -> None:
+    """PR #114 review: an IonQ system the table does not know (e.g. "tempo") was a free simulator."""
+    gw = GovernedQpuGateway(ledger_path=tmp_path / "qpu.jsonl", grant_secret=b"s" * 32)
+    for target in ("tempo", "qpu.forte-enterprise-1", "aria-2"):
+        rec = gw.submit(QpuJobRequest(run_id=f"dry-{target}", provider="ionq",
+                                      target_backend=target, qasm_source=SAMPLE_QASM3))
+        assert rec.execution_class == ExecutionClass.PHYSICAL_QPU and rec.hardware is True, target
+    with pytest.raises(QpuGovernanceDeniedError) as exc:
+        gw.submit(QpuJobRequest(run_id="live-tempo", provider="ionq", target_backend="tempo",
+                                qasm_source=SAMPLE_QASM3, dry_run=False))
+    assert exc.value.reason_code == "TARGET_NOT_ALLOWLISTED"
+
+
+def _authorized_ionq(tmp_path: Path, secret: bytes):
+    grant = mint_qpu_operator_grant(secret=secret, provider="ionq", target_backend="ionq_qpu.aria-1",
+                                    qasm_sha256=QpuJobRequest("x", "ionq", "t", SAMPLE_QASM3).qasm_sha256,
+                                    shots=1000, max_cost_usd=2.50, expires_at_epoch_s=2000)
+    return QpuJobRequest(run_id="ionq-auth", provider="ionq", target_backend="ionq_qpu.aria-1",
+                         qasm_source=SAMPLE_QASM3, shots=1000, dry_run=False, operator_grant_token=grant)
+
+
+def test_grant_single_use_survives_a_new_gateway_process(tmp_path: Path) -> None:
+    """The consumed-grant set used to live only in memory: a new process could replay a grant."""
+    secret = b"0123456789abcdef0123456789abcdef"
+    ledger = tmp_path / "qpu_audit.jsonl"
+    req = _authorized_ionq(tmp_path, secret)
+    first = GovernedQpuGateway(ledger_path=ledger, grant_secret=secret, remaining_budget_usd=5.0)
+    assert first.submit(req, now_epoch_s=1500).disposition == "AUTHORIZED_STAGED"
+
+    second = GovernedQpuGateway(ledger_path=ledger, grant_secret=secret, remaining_budget_usd=5.0)
+    with pytest.raises(QpuGovernanceDeniedError) as exc:
+        second.submit(req, now_epoch_s=1501)
+    assert exc.value.reason_code == "GRANT_REPLAY_DETECTED"
+    assert req.operator_grant_token not in ledger.read_text("utf-8")   # digest only, never the token
+
+
+def test_unreadable_ledger_fails_closed_and_non_finite_grants_are_malformed(tmp_path: Path) -> None:
+    secret = b"0123456789abcdef0123456789abcdef"
+    ledger = tmp_path / "qpu_audit.jsonl"
+    ledger.write_text("{not json\n", encoding="utf-8")
+    gw = GovernedQpuGateway(ledger_path=ledger, grant_secret=secret, remaining_budget_usd=5.0)
+    with pytest.raises(QpuGovernanceDeniedError) as exc:
+        gw.submit(_authorized_ionq(tmp_path, secret), now_epoch_s=1500)
+    assert exc.value.reason_code == "LEDGER_UNREADABLE"
+
+    nan_grant = mint_qpu_operator_grant(secret=secret, provider="ionq", target_backend="ionq_qpu.aria-1",
+                                        qasm_sha256="0" * 64, shots=1, max_cost_usd=float("nan"),
+                                        expires_at_epoch_s=2000)
+    from osiris_cli.providers.qpu_contract import verify_qpu_operator_grant
+    ok, code, _ = verify_qpu_operator_grant(nan_grant, secret=secret, provider="ionq",
+                                            target_backend="ionq_qpu.aria-1", qasm_sha256="0" * 64,
+                                            shots=1, now_epoch_s=1000)
+    assert ok is False and code == "MALFORMED_GRANT_FIELDS"

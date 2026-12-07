@@ -9,8 +9,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Dict, Iterable, List, Sequence, Tuple
 
+# docs/prereg/VOICE-1.md fixes both: the fallback is used only if exporting the untouched base fails.
 PRIMARY_BASE_MODEL = "Qwen/Qwen3.5-4B"
-FALLBACK_BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
+FALLBACK_BASE_MODEL = "google/gemma-4-E4B-it"
 
 CANDIDATE_LINEAR_SUFFIXES: Tuple[str, ...] = (
     "q_proj",
@@ -40,7 +41,7 @@ class VoiceQloraConfig:
     per_device_train_batch_size: int = 2
     gradient_accumulation_steps: int = 8
     learning_rate: float = 1.5e-4
-    num_train_epochs: int = 3
+    num_train_epochs: int = 1  # prereg: "1 epoch first"
     optim: str = "paged_adamw_8bit"
     dataloader_num_workers: int = 0
     dataloader_pin_memory: bool = False

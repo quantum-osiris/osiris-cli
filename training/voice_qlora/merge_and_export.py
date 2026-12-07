@@ -32,7 +32,7 @@ def build_training_receipt(
             "max_shard_size": "2GB",
             "torch_dtype": "bfloat16",
         },
-        "ollama_tag": "osiris-voice:4b-q4_k_m",
+        "ollama_tag": "osiris-voice-1",  # the registered identity (docs/prereg/VOICE-1.md)
         "quantization": quantization,
         "schema": "osiris.voice1.training_receipt.v1",
     }

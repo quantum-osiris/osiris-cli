@@ -18,17 +18,27 @@ import shutil
 import subprocess
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+# The repo's credential-name rule (AGENTS.md / runtime_policy.json) plus signing keystores. A file
+# whose name matches is never read, hashed or copied by `osiris sync`.
 FORBIDDEN_SECRET_PATTERNS: Tuple[str, ...] = (
     ".env",
     ".env.*",
     "*.env",
+    "apikey.json",
     "*apikey*.json",
+    "*credentials*",
+    "*secret*",
+    "*token*",
+    "id_rsa*",
+    "id_ed25519*",
     "*.pem",
     "*.key",
+    "*.age",
+    "*.p12",
+    "*.pfx",
     "*.jks",
     "*.keystore",
-    "id_ed25519",
-    "id_rsa",
+    ".netrc",
 )
 
 
@@ -118,10 +128,12 @@ def run_sync_command(
     p_plan.add_argument("--run-id", required=True)
     p_plan.add_argument("--data-class", default="source_code_dnalang")
     p_plan.add_argument("--artifact", required=True, help="Relative path under sync boundary (e.g. deployments/node_alpha/app.dna)")
-    p_plan.add_argument("--revision", default="44018a08ec344d04b68452290f0c21d3a5c09dd1")
+    p_plan.add_argument("--revision", required=True,
+                        help="Source revision the artifact was built from (e.g. git rev-parse HEAD)")
 
     p_quar = sub.add_parser("quarantine", help="List or stage untrusted files in <sync_root>/quarantine/")
-    p_quar.add_argument("--stage", default=None, help="Path to local file to copy into quarantine after SYS-025 check")
+    p_quar.add_argument("--stage", default=None,
+                        help="Path to a local file to copy into quarantine (credential-named files are refused)")
 
     p_rec = sub.add_parser("reconcile", help="Reconcile queued offline Node Alpha receipts into durable sync ledger")
     p_rec.add_argument("--transport", default="adb-usb", choices=["adb-usb", "adb-wireless-tls"])
@@ -140,8 +152,10 @@ def run_sync_command(
     if subcmd == "quarantine":
         quarantine_dir.mkdir(parents=True, exist_ok=True)
         if args.stage:
-            src = Path(args.stage).resolve()
-            if is_forbidden_secret_filename(src.name):
+            given = Path(args.stage)
+            src = given.resolve()
+            # Both names: a harmless-looking symlink to a key file resolves to the key's name.
+            if is_forbidden_secret_filename(given.name) or is_forbidden_secret_filename(src.name):
                 return 2, {
                     "ok": False,
                     "command": "quarantine",
@@ -152,6 +166,19 @@ def run_sync_command(
                 return 1, {"ok": False, "command": "quarantine", "error": f"File not found: {src}"}
             digest = "sha256:" + hashlib.sha256(src.read_bytes()).hexdigest()
             dest = quarantine_dir / src.name
+            if dest.exists():
+                # Quarantined bytes are evidence: a same-named different file never replaces them.
+                held = "sha256:" + hashlib.sha256(dest.read_bytes()).hexdigest()
+                if held != digest:
+                    return 1, {
+                        "ok": False,
+                        "command": "quarantine",
+                        "code": "QUARANTINE_NAME_COLLISION",
+                        "error": f"{dest.name} is already quarantined with different content ({held}); "
+                                 "rename the file or review the quarantined copy first.",
+                    }
+                return 0, {"ok": True, "command": "quarantine", "staged": str(dest),
+                           "artifact_sha256": digest, "already_staged": True}
             shutil.copy2(str(src), str(dest))
             return 0, {
                 "ok": True,
@@ -187,7 +214,11 @@ def run_sync_command(
         tail_hash = "sha256:" + ("0" * 64)
         pending_q = 0
         if gov_available and ledger_path.exists():
-            entry_count, tail_hash = DurableSyncLedgerStore(ledger_path).verify()
+            try:
+                entry_count, tail_hash = DurableSyncLedgerStore(ledger_path).verify()
+            except SyncContractError as exc:
+                return 2, {"ok": False, "command": "status", "code": exc.code,
+                           "error": f"sync ledger failed verification: {exc}"}
         if gov_available and queue_path.exists():
             pending_q = len(DurableAlphaQueueStore(queue_path).pending_receipts())
         return 0, {
@@ -240,11 +271,30 @@ def run_sync_command(
                 "code": "SYS025_SECRET_BLOCKED",
                 "error": f"Secret-matching artifact path {args.artifact!r} is forbidden.",
             }
-        full_artifact = root / args.artifact
-        if full_artifact.is_file():
-            art_sha = "sha256:" + hashlib.sha256(full_artifact.read_bytes()).hexdigest()
-        else:
-            art_sha = "sha256:" + hashlib.sha256(args.artifact.encode("utf-8")).hexdigest()
+        full_artifact = (root / args.artifact).resolve()
+        if not full_artifact.is_relative_to(root):
+            return 2, {
+                "ok": False,
+                "command": "plan",
+                "code": "ARTIFACT_OUTSIDE_SYNC_ROOT",
+                "error": f"Artifact {args.artifact!r} resolves outside the sync root {root}.",
+            }
+        if is_forbidden_secret_filename(full_artifact.name):
+            return 2, {
+                "ok": False,
+                "command": "plan",
+                "code": "SYS025_SECRET_BLOCKED",
+                "error": f"Artifact {args.artifact!r} resolves to a secret-matching file.",
+            }
+        if not full_artifact.is_file():
+            # A digest of the path string is not a content hash; the plan binds real bytes or nothing.
+            return 1, {
+                "ok": False,
+                "command": "plan",
+                "code": "ARTIFACT_NOT_FOUND",
+                "error": f"No file at {full_artifact}; build the artifact before planning its sync.",
+            }
+        art_sha = "sha256:" + hashlib.sha256(full_artifact.read_bytes()).hexdigest()
         try:
             dry_ledger = SyncLedger()
             rec, manifest_hash = dry_ledger.record_intent(

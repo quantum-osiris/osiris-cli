@@ -5205,6 +5205,7 @@ def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
         return {
             "status": "SANDBOX_READY",
             "mode": "proot",
+            "isolation": "proot path virtualization + CPython audit hook",
             "proot_bin": raw_proot,
             "tracer_pid": 0,
             "tmp_dir": tmp_dir,
@@ -5219,9 +5220,13 @@ def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
             "tmp_dir": tmp_dir,
             "tmp_writable": tmp_writable,
         }
+    # No proot off Termux (e.g. WSL): CPython audit hooks only. They stop naive writes, process
+    # creation and sockets, but Python documents them as unsuitable for a sandbox; this mode is
+    # defense in depth for model-written tests, not containment of hostile code.
     return {
         "status": "SANDBOX_READY",
         "mode": "cpython_audithook",
+        "isolation": "best effort: CPython audit hook only (not an OS sandbox)",
         "proot_bin": "",
         "tracer_pid": 0,
         "tmp_dir": tmp_dir,
@@ -5236,7 +5241,8 @@ SANDBOX_PROTECTED_PREFIX = (
     else os.path.expanduser("~")
 )
 
-_UNSAFE_IMPORT_MODULES = {"subprocess", "socket", "ctypes"}
+# The private C modules behind them too: _posixsubprocess.fork_exec raises no audit event.
+_UNSAFE_IMPORT_MODULES = {"subprocess", "socket", "ctypes", "_posixsubprocess", "_socket", "_ctypes"}
 _UNSAFE_BUILTIN_CALLS = {"eval", "exec", "__import__"}
 _WRITE_METHODS = {"write_text", "write_bytes", "unlink", "rmdir", "rename", "replace"}
 
@@ -5532,14 +5538,23 @@ def _run_sandboxed_test_inner(module_basename: str, patched_content: str, test_c
                 "sys.prefix, sys.base_prefix, os.path.dirname(os.__file__)) if p)\n"
                 "def _in_prefix(path_str, prefix):\n"
                 "    return path_str == prefix or path_str.startswith(prefix + os.sep)\n"
+                # Process creation is blocked at every entry point, not only os.system/Popen: os.execv
+                # and os.posix_spawn ran a shell from a sandboxed test before (PR #114 review).
+                "_BLOCKED_EVENTS = frozenset(('os.system', 'subprocess.Popen', 'os.exec', 'os.posix_spawn',\n"
+                "    'os.spawn', 'os.fork', 'os.forkpty', 'ctypes.dlopen', 'socket.connect', 'socket.bind',\n"
+                "    'socket.sendto', 'socket.sendmsg'))\n"
+                "_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC\n"
                 "def _osiris_audit_gate(event, args):\n"
-                "    if event in ('os.system', 'subprocess.Popen', 'ctypes.dlopen', 'socket.connect', 'socket.bind'):\n"
+                "    if event in _BLOCKED_EVENTS:\n"
                 "        raise PermissionError(f'SYS-025 sandbox blocked {event}')\n"
                 "    if event == 'open':\n"
-                "        p, mode = args[0], (args[1] or 'r')\n"
+                "        p, mode = args[0], args[1]\n"
+                "        flags = args[2] if len(args) > 2 and isinstance(args[2], int) else 0\n"
                 "        if isinstance(p, (str, bytes)):\n"
                 "            rp = os.path.realpath(os.fsdecode(p))\n"
-                "            is_write = any(c in str(mode) for c in ('w', 'a', 'x', '+'))\n"
+                # os.open() reports mode=None; its access mode is in the flags (O_WRONLY|O_CREAT
+                # wrote outside the tmpdir before -- PR #114 review).
+                "            is_write = bool(flags & _WRITE_FLAGS) or (mode is not None and any(c in str(mode) for c in ('w', 'a', 'x', '+')))\n"
                 "            if is_write and not _in_prefix(rp, _TMP):\n"
                 "                raise PermissionError(f'SYS-025 sandbox blocked write outside tmpdir: {rp}')\n"
                 "            if _in_prefix(rp, _PROTECTED) and not _in_prefix(rp, _TMP) and not any(_in_prefix(rp, ap) for ap in _ALLOWED_RO_PREFIXES):\n"
