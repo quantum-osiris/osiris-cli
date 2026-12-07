@@ -40,7 +40,7 @@ LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost"})
 DEFAULT_PORT = 8790
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 DEFAULT_WORKSPACE_ROOT = pathlib.Path(
-    os.environ.get("OSIRIS_WORKSPACE_ROOT", "/home/osiris/src/quantum-osiris")
+    os.environ.get("OSIRIS_WORKSPACE_ROOT", os.path.expanduser("~/src/quantum-osiris"))
 )
 
 REFUTED_LITERALS = (
