@@ -69,3 +69,29 @@ def test_qwen35_hybrid_target_selector_freezes_visual_tower_and_enforces_15gb_ra
     assert ok is True
     ok_oom, reason = check_memory_guardrails(host_rss_mb=9100, cuda_reserved_mb=7400, config=cfg)
     assert ok_oom is False and "HOST_RSS_CEILING_EXCEEDED" in reason
+
+
+def test_sanitizer_drops_every_secret_class_the_preregistration_names(tmp_path: Path) -> None:
+    """docs/prereg/VOICE-1.md: keys, tokens, emails, IBM CRNs and PEM blocks are dropped."""
+    pem = "-----BEGIN OPENSSH " + "PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----"
+    leaks = [
+        pem,
+        "mail me at someone" + "@" + "example.org",
+        "crn:v1:bluemix:public:quantum-computing:us-east:a/0123456789abcdef::",
+        "curl -H 'X-goog-api-key: " + "AQ." + "Ab8RN6LVLbtKtODduMx-N0sw98V4" + "'",
+        "token hf_" + "abcdefghijklmnopqrstuvwxyz",
+        "aws AKIA" + "ABCDEFGHIJKLMNOP",
+    ]
+    records = [{"user": text, "assistant": "Noted.", "curated": True} for text in leaks]
+    report = build_sanitized_corpus(records, output_dir=tmp_path)
+    assert report.accepted_count == 0 and report.rejected_count == len(leaks)
+    on_disk = (tmp_path / "corpus_sanitized.jsonl").read_text("utf-8") + (tmp_path / "corpus_manifest.json").read_text("utf-8")
+    assert "PRIVATE KEY" not in on_disk and "hf_" not in on_disk
+
+
+def test_training_constants_match_the_preregistration() -> None:
+    from training.voice_qlora.train_qlora import FALLBACK_BASE_MODEL, PRIMARY_BASE_MODEL
+
+    assert PRIMARY_BASE_MODEL == "Qwen/Qwen3.5-4B"
+    assert FALLBACK_BASE_MODEL == "google/gemma-4-E4B-it"
+    assert VoiceQloraConfig().num_train_epochs == 1

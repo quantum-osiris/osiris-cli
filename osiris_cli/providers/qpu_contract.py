@@ -24,6 +24,8 @@ from datetime import datetime, timezone
 from enum import Enum
 import hashlib
 import hmac
+import json
+import math
 from pathlib import Path
 import re
 from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Tuple
@@ -103,6 +105,8 @@ def verify_qpu_operator_grant(
         grant_max_usd = float(parts[2])
     except ValueError:
         return False, "MALFORMED_GRANT_FIELDS", 0.0
+    if not math.isfinite(grant_max_usd) or grant_max_usd < 0:
+        return False, "MALFORMED_GRANT_FIELDS", 0.0
     if now_epoch_s > exp_s:
         return False, "GRANT_EXPIRED", 0.0
     expected = mint_qpu_operator_grant(
@@ -117,6 +121,11 @@ def verify_qpu_operator_grant(
     if not hmac.compare_digest(token, expected):
         return False, "GRANT_SIGNATURE_MISMATCH", 0.0
     return True, "OK", grant_max_usd
+
+
+def _grant_digest(token: str) -> str:
+    """Ledgers record this digest, never the bearer grant token itself."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -268,13 +277,22 @@ class IonQQpuBackend(QpuBackend):
 
     provider_name = "ionq"
 
+    _SIM_NAMES = frozenset({"simulator", "ionq_simulator"})
+    _NOISE_MODEL_NAMES = frozenset({"harmony-noise", "aria-noise", "forte-noise"})
+
     def classify_target(self, target_backend: str, *, noise_model_enabled: bool = False) -> ExecutionClass:
+        """Fail closed: only IonQ's named simulator (optionally with a noise model) is not hardware.
+        Any other target -- including a system this table has never seen -- is PHYSICAL_QPU, so it
+        needs the allowlist, a grant and a budget rather than passing as a free simulator."""
         lower = target_backend.lower()
-        if "qpu" in lower or lower.startswith(("aria", "forte", "ionq_qpu")):
-            return ExecutionClass.PHYSICAL_QPU
-        if noise_model_enabled or "harmony-noise" in lower or "aria-noise" in lower:
+        base, _, variant = lower.partition(".")
+        if base in self._SIM_NAMES:
+            if noise_model_enabled or variant.endswith("noise") or variant in self._NOISE_MODEL_NAMES:
+                return ExecutionClass.HARDWARE_EMULATOR
+            return ExecutionClass.CLASSICAL_SIMULATOR
+        if lower in self._NOISE_MODEL_NAMES:
             return ExecutionClass.HARDWARE_EMULATOR
-        return ExecutionClass.CLASSICAL_SIMULATOR
+        return ExecutionClass.PHYSICAL_QPU
 
     def validate(self, request: QpuJobRequest) -> List[str]:
         errs = self._validate_common(request, max_shots=100_000)
@@ -368,6 +386,8 @@ class GovernedQpuGateway:
         reason_code: str,
         provider_job_id: Optional[str],
     ) -> QpuSubmissionReceipt:
+        grant_sha256 = (_grant_digest(request.operator_grant_token)
+                        if request.operator_grant_token else None)
         self._ledger_path.parent.mkdir(parents=True, exist_ok=True)
         prev_hash = GENESIS_HASH
         seq = 1
@@ -383,6 +403,7 @@ class GovernedQpuGateway:
             "dry_run": request.dry_run,
             "estimated_cost_usd": estimate.estimated_cost_usd,
             "execution_class": estimate.execution_class.value,
+            "grant_sha256": grant_sha256,
             "hardware": estimate.hardware,
             "prev_hash": prev_hash,
             "provider": request.provider,
@@ -416,6 +437,25 @@ class GovernedQpuGateway:
             timestamp_utc=ts,
             receipt_sha256=digest,
         )
+
+    def _grant_consumed(self, grant_sha256: str) -> Optional[str]:
+        """None if the grant was never used; GRANT_REPLAY_DETECTED if this gateway or any earlier
+        process authorized it (the ledger is the durable record); LEDGER_UNREADABLE if a ledger
+        line does not parse, since single use cannot then be shown (fail closed)."""
+        if grant_sha256 in self._consumed_grants:
+            return "GRANT_REPLAY_DETECTED"
+        if not self._ledger_path.exists():
+            return None
+        for line in self._ledger_path.read_text("utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                return "LEDGER_UNREADABLE"
+            if row.get("disposition") == "AUTHORIZED_STAGED" and row.get("grant_sha256") == grant_sha256:
+                return "GRANT_REPLAY_DETECTED"
+        return None
 
     def submit(self, request: QpuJobRequest, *, now_epoch_s: Optional[int] = None) -> QpuSubmissionReceipt:
         backend = self._backends.get(request.provider.lower())
@@ -522,17 +562,20 @@ class GovernedQpuGateway:
                 receipt_sha256=rec.receipt_sha256,
             )
 
-        if request.operator_grant_token in self._consumed_grants:
+        replay_code = self._grant_consumed(_grant_digest(request.operator_grant_token))
+        if replay_code is not None:
             rec = self._append_ledger_receipt(
                 request=request,
                 estimate=estimate,
                 disposition="DENIED",
-                reason_code="GRANT_REPLAY_DETECTED",
+                reason_code=replay_code,
                 provider_job_id=None,
             )
             raise QpuGovernanceDeniedError(
-                "Operator grant token has already been consumed",
-                reason_code="GRANT_REPLAY_DETECTED",
+                "Operator grant token has already been consumed"
+                if replay_code == "GRANT_REPLAY_DETECTED"
+                else "QPU ledger is unreadable; grant single use cannot be checked",
+                reason_code=replay_code,
                 receipt_sha256=rec.receipt_sha256,
             )
 
@@ -588,7 +631,7 @@ class GovernedQpuGateway:
                 receipt_sha256=rec.receipt_sha256,
             )
 
-        self._consumed_grants.add(request.operator_grant_token)
+        self._consumed_grants.add(_grant_digest(request.operator_grant_token))
         self._remaining_budget_usd = round(self._remaining_budget_usd - estimate.estimated_cost_usd, 4)
         return self._append_ledger_receipt(
             request=request,

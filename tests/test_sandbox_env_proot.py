@@ -125,3 +125,59 @@ def test_unmarked_multiline_burst_coalesces_as_single_unknown_transport_message(
         osiris_repl.safe_dispatch = orig_safe
     assert len(seen) == 1
     assert seen[0][0] == "talk" and seen[0][2] == "unknown" and seen[0][3] is False
+
+
+def _audithook_only(monkeypatch, otc):
+    monkeypatch.setattr(otc, "PROOT_BIN", "")
+    monkeypatch.setattr(otc, "_detect_proot", lambda status_path="/proc/self/status": "")
+
+
+def test_sandbox_audithook_blocks_os_open_writes_and_process_creation(tmp_path, monkeypatch):
+    """PR #114 review: os.open(O_WRONLY|O_CREAT), os.execv and os.posix_spawn got past the hook."""
+    import shutil
+
+    import osiris_termux_console as otc
+
+    _audithook_only(monkeypatch, otc)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    module_code = "def add(a, b):\n    return a + b\n"
+    sh = shutil.which("sh") or "/bin/sh"
+    bodies = {
+        "os_open": "    fd = os.open(T + '/os_open', os.O_WRONLY | os.O_CREAT, 0o644)\n"
+                   "    os.write(fd, b'x')\n    os.close(fd)\n",
+        "execv": f"    os.execv({sh!r}, ['sh', '-c', 'echo x > ' + T + '/execv'])\n",
+        "posix_spawn": f"    pid = os.posix_spawn({sh!r}, ['sh', '-c', 'echo x > ' + T + '/spawn'], dict(os.environ))\n"
+                       "    os.waitpid(pid, 0)\n",
+    }
+    for name, body in bodies.items():
+        test_code = (f"import os\nfrom mod import add\nT = {str(outside)!r}\n"
+                     "def test_proposal():\n    assert add(1, 2) == 3\n" + body)
+        ok, out = otc._run_sandboxed_test_inner("mod.py", module_code, test_code, timeout=10)
+        assert ok is False, name
+        assert "SYS-025 sandbox blocked" in out, name
+    assert sorted(p.name for p in outside.iterdir()) == []
+
+
+def test_sandbox_audithook_still_passes_a_test_that_writes_inside_its_tmpdir(monkeypatch):
+    import osiris_termux_console as otc
+
+    _audithook_only(monkeypatch, otc)
+    module_code = "def add(a, b):\n    return a + b\n"
+    test_code = (
+        "import os\nfrom mod import add\n"
+        "def test_proposal():\n"
+        "    fd = os.open('scratch.txt', os.O_WRONLY | os.O_CREAT, 0o644)\n"
+        "    os.write(fd, b'ok')\n    os.close(fd)\n"
+        "    with open('scratch.txt') as f:\n        assert f.read() == 'ok'\n"
+        "    assert add(1, 2) == 3\n"
+    )
+    ok, out = otc._run_sandboxed_test_inner("mod.py", module_code, test_code, timeout=10)
+    assert ok is True, out
+
+
+def test_static_gate_rejects_private_process_and_socket_modules():
+    import osiris_termux_console as otc
+
+    for mod in ("_posixsubprocess", "_socket", "_ctypes"):
+        assert "disallowed import" in (otc._static_ast_check(f"import {mod}\n") or ""), mod

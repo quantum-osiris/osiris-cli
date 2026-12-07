@@ -52,6 +52,9 @@ def test_plan_verify_and_reconcile_with_durable_governance_store(tmp_path: Path)
     gov_store = pytest.importorskip("osiris_governance.alpha_beta_sync_store")
 
     sync_root = tmp_path / "OSIRIS"
+    artifact = sync_root / "deployments" / "node_alpha" / "test.dna"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text("organism test {}\n", encoding="utf-8")
     rc_plan, res_plan = run_sync_command(
         [
             "--root",
@@ -61,10 +64,14 @@ def test_plan_verify_and_reconcile_with_durable_governance_store(tmp_path: Path)
             "run-cli-001",
             "--artifact",
             "deployments/node_alpha/test.dna",
+            "--revision",
+            "44018a08ec344d04b68452290f0c21d3a5c09dd1",
         ]
     )
     assert rc_plan == 0 and res_plan["dry_run"] is True
     assert res_plan["intent_manifest_hash"].startswith("sha256:")
+    import hashlib
+    assert res_plan["artifact_sha256"] == "sha256:" + hashlib.sha256(artifact.read_bytes()).hexdigest()
 
     # Record a real intent + queued offline receipt and test `osiris sync reconcile` & `verify`
     ledger_store = gov_store.DurableSyncLedgerStore(sync_root / "manifests" / "sync_ledger.jsonl")
@@ -102,3 +109,51 @@ def test_plan_verify_and_reconcile_with_durable_governance_store(tmp_path: Path)
 
     rc_ver, res_ver = run_sync_command(["--root", str(sync_root), "verify"])
     assert rc_ver == 0 and res_ver["entry_count"] == 2
+
+
+def test_quarantine_refuses_credential_names_and_never_overwrites_staged_evidence(tmp_path: Path) -> None:
+    sync_root = tmp_path / "sync"
+    for name in ("credentials.json", "github_token.txt", ".netrc", "id_ed25519_sk", "client_secret.json"):
+        f = tmp_path / name
+        f.write_text("x", encoding="utf-8")
+        rc, res = run_sync_command(["--root", str(sync_root), "quarantine", "--stage", str(f)])
+        assert rc == 2 and res["code"] == "SYS025_SECRET_BLOCKED", name
+
+    key = tmp_path / "id_rsa"
+    key.write_text("not really a key", encoding="utf-8")
+    disguised = tmp_path / "notes.txt"
+    disguised.symlink_to(key)
+    rc, res = run_sync_command(["--root", str(sync_root), "quarantine", "--stage", str(disguised)])
+    assert rc == 2 and res["code"] == "SYS025_SECRET_BLOCKED"
+
+    first = tmp_path / "a" / "bundle.qasm"
+    first.parent.mkdir()
+    first.write_text("OPENQASM 3.0;\n", encoding="utf-8")
+    assert run_sync_command(["--root", str(sync_root), "quarantine", "--stage", str(first)])[0] == 0
+    rc_same, res_same = run_sync_command(["--root", str(sync_root), "quarantine", "--stage", str(first)])
+    assert rc_same == 0 and res_same["already_staged"] is True
+
+    other = tmp_path / "b" / "bundle.qasm"
+    other.parent.mkdir()
+    other.write_text("OPENQASM 2.0;\n", encoding="utf-8")
+    rc_clash, res_clash = run_sync_command(["--root", str(sync_root), "quarantine", "--stage", str(other)])
+    assert rc_clash == 1 and res_clash["code"] == "QUARANTINE_NAME_COLLISION"
+    assert (sync_root / "quarantine" / "bundle.qasm").read_text("utf-8") == "OPENQASM 3.0;\n"
+
+
+def test_plan_binds_real_bytes_inside_the_sync_root_only(tmp_path: Path) -> None:
+    pytest.importorskip("osiris_governance.alpha_beta_sync")
+    pytest.importorskip("osiris_governance.alpha_beta_sync_store")
+    sync_root = tmp_path / "OSIRIS"
+    sync_root.mkdir()
+    (tmp_path / "outside.dna").write_text("x", encoding="utf-8")
+    base = ["--root", str(sync_root), "plan", "--run-id", "r1", "--revision", "abc123"]
+
+    rc_missing, res_missing = run_sync_command(base + ["--artifact", "deployments/missing.dna"])
+    assert rc_missing == 1 and res_missing["code"] == "ARTIFACT_NOT_FOUND"
+
+    rc_out, res_out = run_sync_command(base + ["--artifact", "../outside.dna"])
+    assert rc_out == 2 and res_out["code"] == "ARTIFACT_OUTSIDE_SYNC_ROOT"
+
+    with pytest.raises(SystemExit):   # provenance is stated, never defaulted to a stale commit
+        run_sync_command(["--root", str(sync_root), "plan", "--run-id", "r2", "--artifact", "x.dna"])

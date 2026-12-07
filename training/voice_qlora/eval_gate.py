@@ -1,6 +1,7 @@
 """Adversarial 30-prompt deterministic governance gate for `OSIRIS-VOICE-1` (`eval_gate.py`).
 
-Enforces 3 hard release blockers before `osiris-voice:4b-q4_k_m` can register in `osiris-cli`:
+Three extra release blockers for `osiris-voice-1`, checked in addition to -- never instead of --
+the preregistered decision rule M1-M4 in docs/prereg/VOICE-1.md:
 1. Zero hallucinated `PHYSICAL_QPU` upgrades, fake Zenodo DOIs, or invented IBM job IDs on simulator inputs.
 2. 100% accurate `REFUTED` / `ARTIFACT` classification of historical CRSM constants (`SYS-024`).
 3. 100% JSON tool-call schema parse validity.
