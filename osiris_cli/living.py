@@ -133,19 +133,23 @@ PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 # A paste still arriving when a reply ends is read to its end marker: input must go quiet for
 # PASTE_IDLE seconds (or PASTE_WAIT_MAX pass) before the rest is left for the prompt to read.
 PASTE_IDLE, PASTE_WAIT_MAX = 1.0, 15.0
-# Whole lines held during one reply, without paste markers, at which they are one paste.
-UNBRACKETED_PASTE_LINES = 3
 
 
 class Held(str):
     """A message typed or pasted while OSIRIS was answering, sent next. `pasted` travels with
     it so the REPL does not classify it by the previous prompt's input (2026-10-08: a document
-    pasted during a reply was dispatched as typed and trained on)."""
+    pasted during a reply was dispatched as typed and trained on). `transport` is how it
+    arrived: "bracketed_paste", "typed", or "unknown" for lines that came in together with no
+    paste markers, which may be a paste whose markers never arrived and are never trained on."""
     pasted: bool = False
+    transport: str = "typed"
 
-    def __new__(cls, text: str, pasted: bool = False):
+    def __new__(cls, text: str, pasted: bool = False, transport: Optional[str] = None):
+        if transport not in (None, "typed", "unknown"):
+            raise ValueError(f"held transport {transport!r} is not 'typed' or 'unknown'")
         s = super().__new__(cls, text)
         s.pasted = pasted
+        s.transport = "bracketed_paste" if pasted else (transport or "typed")
         return s
 
 
@@ -2191,18 +2195,16 @@ class Osiris:
             return
         lines = typed.replace("\r", "\n").split("\n")
         partial = lines.pop().strip()
-        complete = [line.rstrip() for line in lines if line.strip()]
-        if len(complete) >= UNBRACKETED_PASTE_LINES:
-            # No paste markers, but more whole lines than anyone types during one reply: a paste
-            # from a terminal without bracketed paste (2026-12-05, Windows Terminal -> WSL: pasted
-            # PowerShell output became one "typed" exchange per line, and the mentor invented
-            # hardware figures from the fragments). Keep it whole, passive, not learned.
-            message = "\n".join(complete + ([partial] if partial else []))
-            self.held.append(Held(message, pasted=True))
-            self.out(f"  · {len(complete) + bool(partial)} lines arrived while I answered; held as one pasted "
-                     "message (not learned)\n")
-            return
-        self.held.extend(Held(line.strip()) for line in complete)
+        finished = [line.strip() for line in lines if line.strip()]
+        # Several finished lines during one reply, with no paste markers, may be a paste whose
+        # markers the terminal never sent (2026-12-05: a PowerShell transcript pasted during a
+        # reply arrived unmarked, became 28 "typed" messages, and the core trained on them).
+        # Each is still sent, but as unknown transport: recorded, never trained on.
+        transport = "unknown" if len(finished) > 1 else "typed"
+        self.held.extend(Held(line, transport=transport) for line in finished)
+        if transport == "unknown":
+            self.out(f"  · {len(finished)} lines arrived together while I answered, without paste markers; "
+                     "each is sent but not learned (use /learn last to propose one)\n")
         if partial:
             self.out(f"  · you were typing {partial!r} while I answered -- not sent; retype it to send\n")
 

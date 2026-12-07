@@ -51,7 +51,7 @@ BLOCKED = "BLOCKED"
 
 RISK_TIERS = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
 COST_CLASSES = ("read_only", "workspace_write", "external_action", "hardware_action")
-KINDS = ("code", "sprint_story", "capsule")
+KINDS = ("code", "sprint_story", "capsule", "agent", "workflow")  # agent / workflow: osiris_cli.runtime runs
 
 READ_TOOLS = ("grep_code", "list_dir", "read_file")
 WRITE_TOOL = "write_file"

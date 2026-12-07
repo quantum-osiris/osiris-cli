@@ -1450,10 +1450,20 @@ def get_living():
     return _LIVING
 
 
+# Transport of the held message dispatch_held is sending, while it is sent. The command router
+# strips a Held to a plain str before conversation, so its own attribute does not survive.
+_HELD_TRANSPORT: Optional[str] = None
+
+
 def _resolve_input_transport(prompt: str) -> str:
+    own = getattr(prompt, "transport", None)
+    if own in ("bracketed_paste", "typed", "unknown"):
+        return own
     pasted_attr = getattr(prompt, "pasted", None)
     if pasted_attr is not None:
         return "bracketed_paste" if bool(pasted_attr) else "typed"
+    if _HELD_TRANSPORT is not None:
+        return _HELD_TRANSPORT
     if otc is not None and isinstance(getattr(otc, "_last_input", None), dict) and "pasted" in otc._last_input:
         return "bracketed_paste" if bool(otc._last_input.get("pasted")) else "typed"
     return "unknown"
@@ -2177,7 +2187,9 @@ def safe_dispatch(state: OsirisReplState, line: str) -> None:
 def dispatch_held(state: OsirisReplState, line: str) -> None:
     """A message held while OSIRIS answered. A multi-line paste is content: it goes to the
     conversation whole, never to the command router, where a first word such as /apply would
-    run a command and drop the rest. Typed lines and one-line pastes dispatch as usual."""
+    run a command and drop the rest. Typed lines and one-line pastes dispatch as usual, under
+    the held message's own transport (an unmarked line is "unknown": recorded, never learned)."""
+    global _HELD_TRANSPORT
     if getattr(line, "pasted", False) and "\n" in line.strip():
         try:
             from osiris_cli.living import Held
@@ -2185,7 +2197,11 @@ def dispatch_held(state: OsirisReplState, line: str) -> None:
         except Exception as exc:  # noqa: BLE001 - as safe_dispatch: the session continues
             print(f"\n[!] the held paste failed: {type(exc).__name__}: {str(exc)[:200]}\n")
         return
-    safe_dispatch(state, line)
+    _HELD_TRANSPORT = getattr(line, "transport", None)
+    try:
+        safe_dispatch(state, line)
+    finally:
+        _HELD_TRANSPORT = None
 
 
 _MULTILINE_COMMAND_ALLOWLIST = {"/code", "/learn", "learn", "/swarm", "swarm", "/evolve", "evolve"}
@@ -2816,7 +2832,9 @@ def boot_repl() -> None:
             if otc is not None and hasattr(otc, "_last_input"):
                 otc._last_input["pasted"] = pasted
             shown = line if len(line) <= 200 else f"{line[:200]}… ({len(line):,} characters)"
-            print(f"{prompt}{shown}   \033[2m({'pasted' if pasted else 'typed'} while OSIRIS was answering)\033[0m")
+            how = "pasted" if pasted else (
+                "arrived unmarked with other lines" if getattr(line, "transport", "typed") == "unknown" else "typed")
+            print(f"{prompt}{shown}   \033[2m({how} while OSIRIS was answering)\033[0m")
             dispatch_held(SESSION, line)
             continue
         try:

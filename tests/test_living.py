@@ -587,16 +587,6 @@ def test_a_looping_voice_is_stopped_by_code_and_not_learned(tmp_path):
     assert "not learned: incomplete reply" in said
 
 
-def test_an_unbracketed_burst_of_lines_during_a_reply_is_one_pasted_message(tmp_path):
-    # 2026-12-05: PowerShell output pasted into WSL without paste markers became one
-    # "typed" exchange per line; the mentor then invented hardware figures from fragments.
-    o, out = make(tmp_path)
-    o._hold("TotalPhysicalMemory\n-------------------\n16573128704\nNVMe Micron 2500")
-    assert len(o.held) == 1 and o.held[0].pasted is True
-    assert o.held[0] == "TotalPhysicalMemory\n-------------------\n16573128704\nNVMe Micron 2500"
-    assert "4 lines arrived" in "".join(out) and "not learned" in "".join(out)
-
-
 def _fake_chat_stream(chunks):
     import io
     body = "".join(json.dumps(c) + "\n" for c in chunks).encode()
