@@ -137,8 +137,26 @@ from .tket_wrapper import (
     TketCompilationResult,
     compile_for_quantinuum,
 )
+from .bluequbit_adapter import (
+    BlueQubitConfig,
+    BlueQubitDisposition,
+    BlueQubitGovernanceError,
+    GovernedBlueQubitAdapter,
+    generate_tier3_hmac_token,
+    prepare_bluequbit_circuit,
+    select_heterogeneous_backend,
+    verify_bluequbit_disposition_receipt,
+)
 
 __all__.extend([
+    "BlueQubitConfig",
+    "BlueQubitDisposition",
+    "BlueQubitGovernanceError",
+    "GovernedBlueQubitAdapter",
+    "generate_tier3_hmac_token",
+    "prepare_bluequbit_circuit",
+    "select_heterogeneous_backend",
+    "verify_bluequbit_disposition_receipt",
     "GovernanceError",
     "NexusConfig",
     "NexusDisposition",

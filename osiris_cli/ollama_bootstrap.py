@@ -239,6 +239,13 @@ def _puller_running() -> bool:
     return _puller_pid() is not None
 
 
+def pull_in_progress() -> Optional[int]:
+    """PID of the background model puller while it runs, else None. The REPL holds its prewarm
+    while one runs: loading a model during a pull starved the Fold8 and Ollama answered HTTP 500
+    (2026-12-05)."""
+    return _puller_pid()
+
+
 def last_failures() -> List[str]:
     try:
         data = json.loads(_result_path().read_text())

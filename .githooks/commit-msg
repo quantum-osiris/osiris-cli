@@ -1,0 +1,7 @@
+#!/bin/sh
+# SYS-024 claims firewall for commit messages: blocks affirmative use of retracted constants.
+# Install once per clone:  git config core.hooksPath .githooks   (or scripts/install_git_hooks.sh)
+# The gate ships in this repo (osiris_cli/claims_gate.py), so the hook needs no sibling checkout.
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+PY=${OSIRIS_HOOK_PYTHON:-python3}
+PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m osiris_cli.claims_gate --commit-msg "$1"

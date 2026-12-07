@@ -5348,6 +5348,7 @@ def _why():
 _SANDBOX_ENV_KEEP = ("PATH", "PREFIX", "LANG", "LC_ALL", "LD_LIBRARY_PATH", "LD_PRELOAD",
                      "TERM", "SHELL", "USER", "LOGNAME")
 _SANDBOX_ENV_KEEP_PREFIXES = ("ANDROID_", "TERMUX_", "PROOT_")
+_PROOT_PATH_VARS = ("PROOT_LOADER", "PROOT_LOADER_32", "PROOT_TMP_DIR")
 # Defense in depth: even an allowed prefix (TERMUX_, PROOT_, ...) never passes a
 # variable whose name looks like a credential.
 _SECRET_NAME_RE = re.compile(r"KEY|TOKEN|SECRET|PASSW|CREDENTIAL|AUTH|DATABASE|_URL$", re.IGNORECASE)
@@ -5359,6 +5360,12 @@ def _sandbox_env(tmpdir: str) -> dict:
     env = {k: v for k, v in os.environ.items()
            if (k in _SANDBOX_ENV_KEEP or k.startswith(_SANDBOX_ENV_KEEP_PREFIXES))
            and not _SECRET_NAME_RE.search(k)}
+    # Inside proot-distro the outer proot exports host paths (PROOT_LOADER=/data/data/com.termux/...)
+    # that do not exist in the guest; an inner proot handed them stops with "loader not found"
+    # (Fold8, 2026-12-05). A path this filesystem cannot see is dropped so proot uses its own.
+    for key in _PROOT_PATH_VARS:
+        if key in env and not os.path.exists(env[key]):
+            del env[key]
     home = os.path.join(tmpdir, "_home")
     os.makedirs(home, exist_ok=True)
     env.update(HOME=home, TMPDIR=tmpdir, PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1")

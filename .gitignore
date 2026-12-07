@@ -86,3 +86,8 @@ Untitled*
 job-*-info.json
 job-*-result.*
 autoadvance_*.json
+
+# Provider credential files (P0 R3 / SYS-025): never tracked
+apikey.json
+apikey_*.json
+apikey*.json

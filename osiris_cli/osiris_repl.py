@@ -2792,7 +2792,16 @@ def boot_repl() -> None:
         import atexit
         otc._terminal_setup(True)
         atexit.register(otc._terminal_setup, False)
-    if os.environ.get("OSIRIS_PREWARM", "1") != "0":
+    pulling = None
+    try:
+        from osiris_cli import ollama_bootstrap
+        pulling = ollama_bootstrap.pull_in_progress()
+    except Exception:  # noqa: BLE001 - no bootstrap state: prewarm as before
+        pulling = None
+    if pulling is not None and os.environ.get("OSIRIS_PREWARM", "1") != "0":
+        print(f"\033[2m  · not preloading a voice while models download (pid {pulling}); "
+              f"the first reply loads it\033[0m\n")
+    elif os.environ.get("OSIRIS_PREWARM", "1") != "0":
         try:
             warming = get_living().prewarm()
         except Exception:  # noqa: BLE001 - the first reply then just reads everything itself

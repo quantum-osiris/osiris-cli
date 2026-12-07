@@ -506,3 +506,67 @@ def test_h3_heterogeneous_router_and_cli_integration(capsys: pytest.CaptureFixtu
         "bluequbit:pauli-path",
         "bluequbit:quantum",
     }.issubset(backends)
+
+
+def test_offline_local_shor_n15_a7_cswap_cx_and_oidc_guard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify repaired ShorPeriodProbe_N15 (CSWAP + CX 7x mod 15) on offline bluequbit==0.19.1b1 local mode."""
+    import hashlib
+
+    # 1. OIDC / JWT token confusion fails closed
+    fake_jwt = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ2ZXJjZWwtdGVzdCJ9.c2lnbmF0dXJlMTIzNDU2Nzg"
+    with pytest.raises(BlueQubitGovernanceError, match="CREDENTIAL_CONFUSION_BLOCKED"):
+        BlueQubitConfig(api_token=fake_jwt, execution_mode="cloud")
+
+    monkeypatch.setenv("VERCEL_OIDC_TOKEN", "oidc_token_placeholder_value_1234")
+    with pytest.raises(BlueQubitGovernanceError, match="CREDENTIAL_CONFUSION_BLOCKED"):
+        BlueQubitConfig(api_token="oidc_token_placeholder_value_1234", execution_mode="cloud")
+    monkeypatch.delenv("VERCEL_OIDC_TOKEN", raising=False)
+
+    # 2. Local execution mode forbids Tier 3 hardware QPU
+    local_cfg = BlueQubitConfig(execution_mode="local")
+    local_adapter = GovernedBlueQubitAdapter(local_cfg)
+    with pytest.raises(BlueQubitGovernanceError, match="LOCAL_QPU_FORBIDDEN"):
+        local_adapter.run(BELL_QASM3, device="quantum", shots=128)
+
+    # 3. Repaired Shor N=15 a=7 (CSWAP + CX) preset verified via BlueQubit 0.19.1b1 local CPU
+    shor_qasm = (
+        'OPENQASM 2.0;\ninclude "qelib1.inc";\n'
+        "qreg q[8];\ncreg c[4];\n"
+        "h q[0];\nh q[1];\nh q[2];\nh q[3];\nx q[7];\n"
+        "cswap q[3],q[6],q[7];\ncswap q[3],q[5],q[6];\ncswap q[3],q[4],q[5];\n"
+        "cx q[3],q[4];\ncx q[3],q[5];\ncx q[3],q[6];\ncx q[3],q[7];\n"
+        "cswap q[2],q[4],q[6];\ncswap q[2],q[5],q[7];\n"
+        "h q[0];\ncp(-pi/2) q[0],q[1];\nh q[1];\n"
+        "cp(-pi/4) q[0],q[2];\ncp(-pi/2) q[1],q[2];\nh q[2];\n"
+        "cp(-pi/8) q[0],q[3];\ncp(-pi/4) q[1],q[3];\ncp(-pi/2) q[2],q[3];\nh q[3];\n"
+        "swap q[0],q[3];\nswap q[1],q[2];\n"
+        "measure q[0] -> c[3];\nmeasure q[1] -> c[2];\n"
+        "measure q[2] -> c[1];\nmeasure q[3] -> c[0];\n"
+    )
+    preset = models_cli._shor_preset_data("shor_n15_a7", shots=4096)
+    assert preset["circuit_sha256"] == hashlib.sha256(shor_qasm.encode("utf-8")).hexdigest()
+
+    pytest.importorskip("bluequbit")
+    disp = local_adapter.run(shor_qasm, device="cpu", shots=4096)
+    assert disp.disposition == "SIMULATED"
+    assert disp.hardware is False
+    assert disp.hardware_provenance == "SIMULATION_ONLY"
+    assert disp.result_kind in ("exact_probabilities", "sampled_counts")
+    assert verify_bluequbit_disposition_receipt(disp.to_dict()) is True
+    total = sum(disp.counts_or_probabilities.values())
+    marginal_c: Dict[str, float] = {}
+    for bits, val in disp.counts_or_probabilities.items():
+        if val <= 0:
+            continue
+        # bluequbit local CPU samples all 8 qubits q[7..0]; c[3..0] maps to q[0..3] = bits[-4:][::-1]
+        c_bits = bits[-4:][::-1] if len(bits) == 8 else bits
+        marginal_c[c_bits] = marginal_c.get(c_bits, 0.0) + (val / total)
+    assert set(marginal_c.keys()) == {"0000", "0100", "1000", "1100"}
+    for prob in marginal_c.values():
+        assert prob == pytest.approx(0.25, abs=0.04)
+
+    ledger = BlueQubitAuditLedger(ledger_path=tmp_path / "local_shor_bq.jsonl")
+    ledger.append_disposition(disp, timestamp="2026-12-05T18:00:00.000Z")
+    assert ledger.verify()["ok"] is True

@@ -12,12 +12,15 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
-import rfc8785
+try:
+    import rfc8785 as _rfc8785
+except ImportError:  # pragma: no cover - stdlib JCS fallback
+    _rfc8785 = None
 
 from . import execution_capsule
 from .pqc_enclave import PQCEnclaveGate
@@ -91,8 +94,10 @@ class LedgerTruncationError(ConsequenceGovernanceError):
 
 def canonical_jcs_bytes(payload: Any) -> bytes:
     """Serialize `payload` using RFC 8785 JSON Canonicalization Scheme (JCS)."""
-    encoded = rfc8785.dumps(payload)
     cross_check = execution_capsule.jcs_canonicalize(payload).encode("utf-8")
+    if _rfc8785 is None:
+        return cross_check
+    encoded = bytes(_rfc8785.dumps(payload))
     if encoded != cross_check:
         raise ConsequenceGovernanceError("RFC 8785 JCS cross-implementation canonicalization mismatch.")
     return encoded
