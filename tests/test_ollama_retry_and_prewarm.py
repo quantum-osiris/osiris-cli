@@ -238,3 +238,49 @@ def test_pull_in_progress_detects_live_pid_and_clears_stale_pid(tmp_path: Path, 
 
     lock.write_text("99999999", encoding="utf-8")
     assert ollama_bootstrap.pull_in_progress() is None
+    # Stale PID lockfile is auto-reaped on check
+    assert not lock.exists()
+
+
+def test_pull_state_lifecycle_and_memory_fitted_model_selection(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("OSIRIS_HOME", str(tmp_path))
+    lock = tmp_path / "run" / "ollama-pull.lock"
+    state = tmp_path / "run" / "ollama-pull.state.json"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text(str(os.getpid()), encoding="utf-8")
+    state.write_text(
+        json.dumps(
+            {
+                "active_model": "gemma3:4b",
+                "pending_models": ["gemma3:4b", "qwen2.5-coder:7b"],
+                "pid": os.getpid(),
+                "schema": "osiris.ollama.pull.state.v1",
+            }
+        ),
+        encoding="utf-8",
+    )
+    st = ollama_bootstrap.pull_state()
+    assert st is not None and st["active_model"] == "gemma3:4b"
+    assert ollama_bootstrap.is_model_pulling() is True
+    assert ollama_bootstrap.is_model_pulling("qwen2.5-coder:7b") is True
+    assert ollama_bootstrap.is_model_pulling("gemma3:1b") is False
+
+    # Dead PID clears both lock and state JSON
+    lock.write_text("99999998", encoding="utf-8")
+    assert ollama_bootstrap.pull_state() is None
+    assert not lock.exists() and not state.exists()
+
+    # Memory-aware model selection respects live free RAM + VRAM ceilings
+    installed = ["codestral:22b", "qwen3:8b", "qwen2.5-coder:7b", "gemma3:4b", "gemma3:1b"]
+    # Workstation with 8 GiB RAM + 9 GiB free VRAM selects qwen3:8b (5.2 GB <= 15.8 GB)
+    assert (
+        ollama_bootstrap.select_memory_fitted_model(installed, mem_avail_gb=8.0, free_vram_gb=9.0)
+        == "qwen3:8b"
+    )
+    # Constrained edge device with 1.5 GiB free RAM and 0 VRAM skips 7B/4B and selects gemma3:1b (0.8 GB <= 1.275 GB)
+    assert (
+        ollama_bootstrap.select_memory_fitted_model(installed, mem_avail_gb=1.5, free_vram_gb=0.0)
+        == "gemma3:1b"
+    )
+    # Offline / zero models installed returns None cleanly
+    assert ollama_bootstrap.select_memory_fitted_model([], mem_avail_gb=8.0, free_vram_gb=9.0) is None

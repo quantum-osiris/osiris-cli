@@ -417,3 +417,112 @@ def test_tampered_ledger_fails_closed_and_concurrent_gateways_never_fork_or_over
     with pytest.raises(QpuGovernanceDeniedError) as tamper_exc:
         gw_after.submit(QpuJobRequest(run_id="post-tamper", provider="ibm", target_backend="aer_simulator", qasm_source=SAMPLE_QASM3))
     assert tamper_exc.value.reason_code == "LEDGER_CHAIN_TAMPERED"
+
+
+def test_crash_recovery_uncertain_submission_quarantine_and_finite_validation(tmp_path: Path) -> None:
+    """WP4: Two-phase live dispatch quarantines crashed adapter calls and prevents duplicate re-dispatch."""
+    from osiris_cli.providers.qpu_contract import QpuLifecycleState, verify_qpu_gateway_ledger
+
+    secret = b"0123456789abcdef0123456789abcdef"
+    ledger = tmp_path / "crash_recovery.jsonl"
+
+    # Non-finite or invalid constructor bounds fail closed immediately
+    for bad_kw in (
+        {"remaining_budget_usd": float("nan")},
+        {"remaining_budget_usd": -1.0},
+        {"remaining_open_plan_seconds": float("inf")},
+        {"max_shots_ceiling": 0},
+    ):
+        with pytest.raises(ValueError):
+            GovernedQpuGateway(ledger_path=ledger, grant_secret=secret, **bad_kw)
+
+    gw = GovernedQpuGateway(
+        ledger_path=ledger,
+        grant_secret=secret,
+        remaining_budget_usd=10.0,
+        remaining_open_plan_seconds=20.0,
+    )
+    qasm_sha = QpuJobRequest("x", "ibm", "ibm_fez", SAMPLE_QASM3).qasm_sha256
+    grant1 = mint_qpu_operator_grant(
+        secret=secret,
+        provider="ibm",
+        target_backend="ibm_fez",
+        qasm_sha256=qasm_sha,
+        shots=4096,
+        max_cost_usd=5.0,
+        expires_at_epoch_s=2000,
+    )
+    req_crash = QpuJobRequest(
+        run_id="ibm-uncertain-1",
+        provider="ibm",
+        target_backend="ibm_fez",
+        qasm_source=SAMPLE_QASM3,
+        shots=4096,
+        dry_run=False,
+        operator_grant_token=grant1,
+    )
+
+    def _crashing_adapter(_req: QpuJobRequest) -> str:
+        raise TimeoutError("TLS read timed out after POST /jobs")
+
+    with pytest.raises(QpuGovernanceDeniedError) as crash_exc:
+        gw.dispatch_with_adapter(req_crash, _crashing_adapter, now_epoch_s=1500)
+    assert crash_exc.value.reason_code == "UNCERTAIN_SUBMISSION_RECONCILE_REQUIRED"
+    assert gw.reconcile_uncertain_submissions() == ["ibm-uncertain-1"]
+
+    # Attempting to re-submit the same run_id before reconciliation is blocked even with a new grant
+    grant2 = mint_qpu_operator_grant(
+        secret=secret,
+        provider="ibm",
+        target_backend="ibm_fez",
+        qasm_sha256=qasm_sha,
+        shots=4096,
+        max_cost_usd=5.0,
+        expires_at_epoch_s=2001,
+    )
+    with pytest.raises(QpuGovernanceDeniedError) as pending_exc:
+        gw.submit(
+            QpuJobRequest(
+                run_id="ibm-uncertain-1",
+                provider="ibm",
+                target_backend="ibm_fez",
+                qasm_source=SAMPLE_QASM3,
+                shots=4096,
+                dry_run=False,
+                operator_grant_token=grant2,
+            ),
+            now_epoch_s=1501,
+        )
+    assert pending_exc.value.reason_code == "UNCERTAIN_SUBMISSION_PENDING_RECONCILIATION"
+
+    # Reconciling as absent at provider clears uncertainty and refunds reserved budget while keeping grant1 consumed
+    rec_resolved = gw.resolve_uncertain_submission(req_crash, confirmed_provider_job_id=None)
+    assert rec_resolved.lifecycle_state == QpuLifecycleState.RECONCILED_NOT_SUBMITTED
+    assert rec_resolved.provider_job_id is None
+    assert gw.reconcile_uncertain_submissions() == []
+
+    ver = verify_qpu_gateway_ledger(ledger)
+    assert ver.ok is True
+    assert ver.spent_budget_usd == pytest.approx(0.0, abs=1e-4)
+    assert _grant_digest_check(grant1) in ver.consumed_grants
+
+    # Successful two-phase dispatch records real vendor job ID only on PROVIDER_CONFIRMED
+    req_ok = QpuJobRequest(
+        run_id="ibm-confirmed-2",
+        provider="ibm",
+        target_backend="ibm_fez",
+        qasm_source=SAMPLE_QASM3,
+        shots=4096,
+        dry_run=False,
+        operator_grant_token=grant2,
+    )
+    rec_confirmed = gw.dispatch_with_adapter(req_ok, lambda _r: "ibm-job-dcbf3f06", now_epoch_s=1502)
+    assert rec_confirmed.disposition == "PROVIDER_CONFIRMED"
+    assert rec_confirmed.lifecycle_state == QpuLifecycleState.PROVIDER_CONFIRMED
+    assert rec_confirmed.provider_job_id == "ibm-job-dcbf3f06"
+
+
+def _grant_digest_check(token: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
