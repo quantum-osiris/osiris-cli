@@ -91,3 +91,6 @@ autoadvance_*.json
 apikey.json
 apikey_*.json
 apikey*.json
+
+# Windows "downloaded from the internet" markers created when files are copied into WSL
+*:Zone.Identifier
