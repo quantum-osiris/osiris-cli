@@ -29,7 +29,10 @@ import urllib.request
 import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-import rfc8785
+try:
+    import rfc8785 as _rfc8785
+except ImportError:  # pragma: no cover - stdlib JCS fallback
+    _rfc8785 = None
 
 from osiris_cli import edge_ipc_client
 
@@ -83,7 +86,12 @@ def compute_runtime_ack_signature(
 
 
 def compute_jcs_receipt_sha256(receipt_body: Dict[str, Any]) -> str:
-    canonical = rfc8785.dumps(receipt_body)
+    if _rfc8785 is not None:
+        canonical = bytes(_rfc8785.dumps(receipt_body))
+    else:
+        from .execution_capsule import jcs_canonicalize
+
+        canonical = jcs_canonicalize(receipt_body).encode("utf-8")
     return hashlib.sha256(canonical).hexdigest()
 
 

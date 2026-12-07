@@ -23,7 +23,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
-import rfc8785
+try:
+    import rfc8785 as _rfc8785
+except ImportError:  # pragma: no cover - stdlib JCS fallback
+    _rfc8785 = None
 
 from ..pqc_enclave import PQCEnclaveGate
 from ..vaultmind_gate import (
@@ -107,7 +110,13 @@ def _utc_now_iso() -> str:
 
 
 def canonical_jcs_sha256(payload: Any) -> str:
-    return hashlib.sha256(rfc8785.dumps(payload)).hexdigest()
+    if _rfc8785 is not None:
+        raw = bytes(_rfc8785.dumps(payload))
+    else:
+        from ..execution_capsule import jcs_canonicalize
+
+        raw = jcs_canonicalize(payload).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
 
 
 def _assert_no_credentials(obj: Any, secret_values: Sequence[str] = (), path: str = "root") -> None:
