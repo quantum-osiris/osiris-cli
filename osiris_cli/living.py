@@ -143,13 +143,25 @@ class Held(str):
     paste markers, which may be a paste whose markers never arrived and are never trained on."""
     pasted: bool = False
     transport: str = "typed"
+    artifact_sha256: Optional[str] = None
+    artifact_path: Optional[str] = None
 
-    def __new__(cls, text: str, pasted: bool = False, transport: Optional[str] = None):
+    def __new__(
+        cls,
+        text: str,
+        pasted: bool = False,
+        transport: Optional[str] = None,
+        *,
+        artifact_sha256: Optional[str] = None,
+        artifact_path: Optional[str] = None,
+    ):
         if transport not in (None, "typed", "unknown"):
             raise ValueError(f"held transport {transport!r} is not 'typed' or 'unknown'")
         s = super().__new__(cls, text)
         s.pasted = pasted
         s.transport = "bracketed_paste" if pasted else (transport or "typed")
+        s.artifact_sha256 = artifact_sha256
+        s.artifact_path = artifact_path
         return s
 
 
@@ -752,6 +764,15 @@ class OllamaMentor:
                                      headers={"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=max(self.timeout, 300)).read()
 
+    @staticmethod
+    def _close_http_error(exc: BaseException) -> None:
+        close_fn = getattr(exc, "close", None)
+        if callable(close_fn):
+            try:
+                close_fn()
+            except Exception:
+                pass
+
     def stream(self, messages: List[Dict[str, str]], model: Optional[str] = None) -> Iterator[str]:
         model = model or self.model()
         if model is None:
@@ -761,16 +782,26 @@ class OllamaMentor:
         req = urllib.request.Request(self.base + "/api/chat", data=payload,
                                      headers={"Content-Type": "application/json"})
         self.last_done = None
+        deadline = time.monotonic() + float(self.timeout)
         try:
             resp = urllib.request.urlopen(req, timeout=self.timeout)
         except urllib.error.HTTPError as exc:
             # A 5xx before any text is Ollama failing to load the model, usually for memory while a
             # pull or another model holds it (Fold8, 2026-12-05: llama3.2:3b and gemma3:4b answered
             # HTTP 500 during the boot-time pull). Nothing was shown yet, so one retry is safe.
-            if exc.code < 500 or MENTOR_RETRY_5XX_S < 0:
+            self._close_http_error(exc)
+            if not (500 <= exc.code < 600) or MENTOR_RETRY_5XX_S < 0:
                 raise
-            time.sleep(MENTOR_RETRY_5XX_S)
-            resp = urllib.request.urlopen(req, timeout=self.timeout)
+            rem_before_sleep = deadline - time.monotonic()
+            if rem_before_sleep <= 0:
+                raise
+            sleep_s = min(float(MENTOR_RETRY_5XX_S), max(0.0, rem_before_sleep - 0.05))
+            if sleep_s > 0:
+                time.sleep(sleep_s)
+            retry_timeout = deadline - time.monotonic()
+            if retry_timeout <= 0:
+                raise
+            resp = urllib.request.urlopen(req, timeout=retry_timeout)
         with resp:
             for line in resp:
                 if not line.strip():
@@ -1205,7 +1236,7 @@ def keys_typed(raw: str) -> str:
         if ch in "\x7f\x08":
             if kept and kept[-1] not in ("\n", "\r", PASTE_START, PASTE_END):
                 kept.pop()
-        elif ch in "\n\r" or ch.isprintable():
+        elif ch in "\n\r\t" or ch.isprintable():
             kept.append(ch)
     return "".join(kept)
 
@@ -2175,6 +2206,30 @@ class Osiris:
         except OSError:
             pass
 
+    def _seal_held_artifact(
+        self,
+        raw_bytes: bytes,
+        *,
+        transport: str,
+        source_name: str,
+    ) -> Tuple[Optional[str], Optional[str]]:
+        """Persist exact raw paste/burst bytes when a state root is configured; never touch ~/.osiris in bare fixtures."""
+        home_dir = getattr(self, "home", None) or os.environ.get("OSIRIS_HOME")
+        if not home_dir:
+            return hashlib.sha256(raw_bytes).hexdigest(), None
+        try:
+            from osiris_cli import artifact_ingest
+
+            art = artifact_ingest.ingest_bytes_artifact(
+                raw_bytes,
+                source_name=source_name,
+                transport=transport,
+                osiris_home=home_dir,
+            )
+            return art.sha256, art.blob_path
+        except Exception:  # noqa: BLE001 - capture never drops user input on disk error
+            return hashlib.sha256(raw_bytes).hexdigest(), None
+
     def _hold(self, typed: str) -> None:
         """Lines typed during the reply become the next messages, visibly; an
         unfinished line (no Enter) is shown, not sent. A paste is one message,
@@ -2186,30 +2241,48 @@ class Osiris:
             # A paste, whole -- or, with only its end marker here, the tail of a paste whose start
             # was read before this reply. The markers are terminal syntax, never "typing".
             whole = PASTE_START in typed and typed.count(PASTE_START) == typed.count(PASTE_END)
-            message = typed.replace(PASTE_START, "").replace(PASTE_END, "").replace("\r", "\n").strip()
-            if message:
-                self.held.append(Held(message, pasted=True))
+            raw_paste = typed.replace(PASTE_START, "").replace(PASTE_END, "")
+            norm_paste = raw_paste.replace("\r\n", "\n").replace("\r", "\n")
+            message = norm_paste.strip("\n")
+            if message.strip():
+                sha, bpath = self._seal_held_artifact(
+                    raw_paste.encode("utf-8"),
+                    transport="bracketed_paste",
+                    source_name="<bracketed_paste>",
+                )
+                self.held.append(
+                    Held(message, pasted=True, artifact_sha256=sha, artifact_path=bpath)
+                )
                 if not whole:
                     self.out(f"  · part of a paste ({len(message):,} characters) arrived apart from the rest; held as "
                              "its own pasted message (not learned)\n")
             return
-        lines = typed.replace("\r", "\n").split("\n")
-        partial = lines.pop().strip()
+        norm = typed.replace("\r\n", "\n").replace("\r", "\n")
+        lines = norm.split("\n")
+        raw_partial = lines.pop()
+        partial = raw_partial.strip()
         finished = [line.strip() for line in lines if line.strip()]
         # Several finished lines during one reply, with no paste markers, may be a paste whose
         # markers the terminal never sent (2026-12-05: a PowerShell transcript pasted during a
         # reply arrived unmarked, became 28 "typed" messages, and the core trained on them).
         # 2-4 lines keep individual unknown-transport entries; bursts >= 5 lines (e.g. a 30-line
-        # Mermaid diagram pasted without bracketed-paste markers) coalesce into one unknown-transport
-        # block (`pasted=False`, `transport="unknown"`, never trained on) so they do not trigger
-        # dozens of sequential model calls.
+        # Mermaid diagram or diff pasted without bracketed-paste markers) coalesce into one
+        # lossless unknown-transport block (`pasted=False`, `transport="unknown"`, never trained on),
+        # preserving exact internal blank lines, leading indentation, and trailing spaces.
         if len(finished) >= 5:
-            burst_lines = [line.rstrip() for line in lines if line.strip()]
-            if partial:
-                burst_lines.append(partial)
+            burst_lines = list(lines)
+            if raw_partial:
+                burst_lines.append(raw_partial)
                 partial = ""
             combined = "\n".join(burst_lines)
-            self.held.append(Held(combined, transport="unknown"))
+            sha, bpath = self._seal_held_artifact(
+                typed.encode("utf-8"),
+                transport="unknown",
+                source_name="<unmarked_burst>",
+            )
+            self.held.append(
+                Held(combined, transport="unknown", artifact_sha256=sha, artifact_path=bpath)
+            )
             self.out(
                 f"  · {len(burst_lines)} unmarked lines arrived together while I answered; "
                 "coalesced as one unknown-transport message (not learned)\n"
