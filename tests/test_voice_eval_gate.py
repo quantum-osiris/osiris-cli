@@ -39,4 +39,4 @@ def test_30_prompt_eval_gate_passes_compliant_responder_and_blocks_hallucination
         adapter_sha256="b" * 64,
         gguf_sha256="c" * 64,
     )
-    assert receipt["ollama_tag"] == "osiris-voice:4b-q4_k_m" and len(digest) == 64
+    assert receipt["ollama_tag"] == "osiris-voice-1" and len(digest) == 64
