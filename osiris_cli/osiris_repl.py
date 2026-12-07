@@ -2185,19 +2185,22 @@ def safe_dispatch(state: OsirisReplState, line: str) -> None:
 
 
 def dispatch_held(state: OsirisReplState, line: str) -> None:
-    """A message held while OSIRIS answered. A multi-line paste is content: it goes to the
-    conversation whole, never to the command router, where a first word such as /apply would
-    run a command and drop the rest. Typed lines and one-line pastes dispatch as usual, under
-    the held message's own transport (an unmarked line is "unknown": recorded, never learned)."""
+    """A message held while OSIRIS answered. A multi-line paste or coalesced unknown-transport
+    burst is content: it goes to the conversation whole, never to the command router, where a
+    first word such as /apply would run a command and drop the rest. Typed lines and one-line
+    pastes dispatch as usual, under the held message's own transport."""
     global _HELD_TRANSPORT
-    if getattr(line, "pasted", False) and "\n" in line.strip():
+    transport = getattr(line, "transport", None)
+    is_pasted = bool(getattr(line, "pasted", False))
+    if (is_pasted or transport == "unknown") and "\n" in line.strip():
         try:
             from osiris_cli.living import Held
-            handle_livlm_prompt(state, Held(line.strip(), pasted=True))
+            held_msg = Held(line.strip(), pasted=True) if is_pasted else Held(line.strip(), transport="unknown")
+            handle_livlm_prompt(state, held_msg)
         except Exception as exc:  # noqa: BLE001 - as safe_dispatch: the session continues
             print(f"\n[!] the held paste failed: {type(exc).__name__}: {str(exc)[:200]}\n")
         return
-    _HELD_TRANSPORT = getattr(line, "transport", None)
+    _HELD_TRANSPORT = transport
     try:
         safe_dispatch(state, line)
     finally:
@@ -2835,7 +2838,13 @@ def boot_repl() -> None:
             how = "pasted" if pasted else (
                 "arrived unmarked with other lines" if getattr(line, "transport", "typed") == "unknown" else "typed")
             print(f"{prompt}{shown}   \033[2m({how} while OSIRIS was answering)\033[0m")
-            dispatch_held(SESSION, line)
+            try:
+                dispatch_held(SESSION, line)
+            except KeyboardInterrupt:
+                dropped = len(_LIVING.held)
+                _LIVING.held.clear()
+                extra = f"; cleared {dropped} queued line{'s' if dropped != 1 else ''}" if dropped else ""
+                print(f"\n^C   \033[2m(interrupted{extra})\033[0m")
             continue
         try:
             if viewport is not None:
@@ -3029,6 +3038,9 @@ def main(argv: Optional[List[str]] = None) -> None:
         execute_provision(args.subargs)
     elif args.action == "tetra1d":
         execute_tetra1d(SESSION)
+    elif args.action == "sync":
+        from osiris_cli.sync import main_sync_cli
+        sys.exit(main_sync_cli(args.subargs))
     elif args.action == "closure":
         sub = args.subargs[0] if args.subargs else "verify"
         target = args.subargs[1] if len(args.subargs) > 1 else "."

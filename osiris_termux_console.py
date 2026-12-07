@@ -5123,51 +5123,111 @@ AUTO_ENHANCE_EXCLUDE_NAMES = {"consciousness.py", "osiris_bootstrap.py"}
 AUTO_ENHANCE_EXCLUDE_DIRS = {".venv", "__pycache__", ".git", "node_modules"}
 
 
-def _detect_proot() -> str:
-    custom = os.environ.get("PROOT_BIN")
-    if custom and os.path.exists(custom):
+def _read_tracer_pid(status_path: str = "/proc/self/status") -> int:
+    """Return TracerPid from /proc/self/status (non-zero indicates nested proot/ptrace)."""
+    try:
+        with open(status_path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("TracerPid:"):
+                    parts = line.split(":", 1)[1].strip().split()
+                    return int(parts[0]) if parts else 0
+    except (OSError, ValueError):
+        return 0
+    return 0
+
+
+def _is_unsandboxed_shim(candidate: str) -> bool:
+    base = os.path.basename(candidate)
+    if base in ("proot_shim", "osiris_proot_shim"):
+        return True
+    try:
+        with open(candidate, "rb") as f:
+            head = f.read(256)
+        if head.startswith(b"#!") and b"shift 2" in head and b'exec "$@"' in head:
+            return True
+    except OSError:
+        return False
+    return False
+
+
+def _find_raw_proot_binary() -> str:
+    custom = os.environ.get("PROOT_BIN", "").strip()
+    if custom and os.path.exists(custom) and not _is_unsandboxed_shim(custom):
         return custom
     which = shutil.which("proot")
-    if which:
+    if which and not _is_unsandboxed_shim(which):
         return which
     termux_bin = "/data/data/com.termux/files/usr/bin/proot"
-    if os.path.exists(termux_bin):
+    if os.path.exists(termux_bin) and not _is_unsandboxed_shim(termux_bin):
         return termux_bin
-    # Desktop Linux / WSL runner fallback shim
-    shim_dir = os.path.join(os.path.expanduser("~"), ".osiris", "bin")
-    try:
-        os.makedirs(shim_dir, exist_ok=True)
-        shim_path = os.path.join(shim_dir, "proot_shim")
-        if not os.path.exists(shim_path):
-            with open(shim_path, "w", encoding="utf-8") as f:
-                f.write("#!/bin/sh\n"
-                        "while [ $# -gt 0 ]; do\n"
-                        "    case \"$1\" in\n"
-                        "        -b) shift 2 ;;\n"
-                        "        *) break ;;\n"
-                        "    esac\n"
-                        "done\n"
-                        "exec \"$@\"\n")
-            os.chmod(shim_path, 0o755)
-        return shim_path
-    except OSError:
-        import tempfile
-        t_shim = os.path.join(tempfile.gettempdir(), "osiris_proot_shim")
-        if not os.path.exists(t_shim):
-            try:
-                with open(t_shim, "w", encoding="utf-8") as f:
-                    f.write("#!/bin/sh\n"
-                            "while [ $# -gt 0 ]; do\n"
-                            "    case \"$1\" in\n"
-                            "        -b) shift 2 ;;\n"
-                            "        *) break ;;\n"
-                            "    esac\n"
-                            "done\n"
-                            "exec \"$@\"\n")
-                os.chmod(t_shim, 0o755)
-            except OSError:
-                pass
-        return t_shim
+    return ""
+
+
+def _detect_proot(status_path: str = "/proc/self/status") -> str:
+    """Locate a real `proot` binary without EVER generating an unsandboxed `proot_shim`.
+    Returns '' when `proot` is absent or nested under an outer tracer (`TracerPid != 0`)."""
+    raw = _find_raw_proot_binary()
+    if not raw:
+        return ""
+    if _read_tracer_pid(status_path) != 0:
+        return ""
+    return raw
+
+
+def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
+    """Structured read-only PRoot containment diagnostic (`SANDBOX_READY` vs `SANDBOX_BLOCKED`)."""
+    tracer_pid = _read_tracer_pid(status_path)
+    raw_proot = _find_raw_proot_binary()
+    is_termux = os.path.exists("/data/data/com.termux/files")
+    tmp_dir = os.environ.get("PROOT_TMP_DIR") or (
+        "/data/data/com.termux/files/usr/tmp" if is_termux else "/tmp"
+    )
+    tmp_writable = os.path.isdir(tmp_dir) and os.access(tmp_dir, os.W_OK | os.X_OK)
+    if tracer_pid != 0:
+        return {
+            "status": "SANDBOX_BLOCKED",
+            "reason": f"nested ptrace detected (TracerPid={tracer_pid}); proot cannot nest",
+            "proot_bin": raw_proot,
+            "tracer_pid": tracer_pid,
+            "tmp_dir": tmp_dir,
+            "tmp_writable": tmp_writable,
+        }
+    if raw_proot:
+        if not tmp_writable:
+            return {
+                "status": "SANDBOX_BLOCKED",
+                "reason": f"PROOT_TMP_DIR {tmp_dir!r} is missing or not writable",
+                "proot_bin": raw_proot,
+                "tracer_pid": 0,
+                "tmp_dir": tmp_dir,
+                "tmp_writable": False,
+            }
+        return {
+            "status": "SANDBOX_READY",
+            "mode": "proot",
+            "proot_bin": raw_proot,
+            "tracer_pid": 0,
+            "tmp_dir": tmp_dir,
+            "tmp_writable": True,
+        }
+    if is_termux:
+        return {
+            "status": "SANDBOX_BLOCKED",
+            "reason": "proot binary missing on Termux substrate (unsandboxed fallback forbidden)",
+            "proot_bin": "",
+            "tracer_pid": 0,
+            "tmp_dir": tmp_dir,
+            "tmp_writable": tmp_writable,
+        }
+    return {
+        "status": "SANDBOX_READY",
+        "mode": "cpython_audithook",
+        "proot_bin": "",
+        "tracer_pid": 0,
+        "tmp_dir": tmp_dir,
+        "tmp_writable": tmp_writable,
+    }
+
 
 PROOT_BIN = _detect_proot()
 SANDBOX_PROTECTED_PREFIX = (
@@ -5285,19 +5345,29 @@ def _sandbox_probe(timeout: int = 20):
     tmpdir = tempfile.mkdtemp(prefix="osiris_probe_")
     decoy_home = os.path.join(tmpdir, "_decoy_home")
     os.makedirs(decoy_home, exist_ok=True)
+    diag = diagnose_proot_sandbox()
+    if diag["status"] != "SANDBOX_READY":
+        shutil.rmtree(tmpdir, ignore_errors=True)
+        return f"{diag['status']}: {diag['reason']}"
     try:
-        cmd = [PROOT_BIN, "-b", f"{decoy_home}:{SANDBOX_PROTECTED_PREFIX}",
-               sys.executable, "-c", "print('SANDBOX_PROBE_OK')"]
+        proot_bin = PROOT_BIN or _detect_proot()
+        if proot_bin:
+            cmd = [proot_bin, "-b", f"{decoy_home}:{SANDBOX_PROTECTED_PREFIX}",
+                   sys.executable, "-c", "print('SANDBOX_PROBE_OK')"]
+        else:
+            cmd = [sys.executable, "-c", "import sys; assert hasattr(sys, 'addaudithook'); print('SANDBOX_PROBE_OK')"]
+        env = _sandbox_env(tmpdir)
+        env["HOME"] = decoy_home
         try:
-            returncode, output, timed_out = _run_limited(cmd, tmpdir, _sandbox_env(tmpdir), timeout)
+            returncode, output, timed_out = _run_limited(cmd, tmpdir, env, timeout)
         except OSError as e:
-            return f"cannot start {PROOT_BIN}: {e}"
+            return f"cannot start sandbox ({proot_bin or 'cpython_audithook'}): {e}"
         if timed_out:
             return f"probe timed out after {timeout}s"
         if returncode == 0 and "SANDBOX_PROBE_OK" in output:
             return None
         lines = [l.strip() for l in output.splitlines() if l.strip()]
-        return f"proot exited {returncode}: {' / '.join(lines[-2:]) or 'no output'}"[:200]
+        return f"sandbox exited {returncode}: {' / '.join(lines[-2:]) or 'no output'}"[:200]
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
@@ -5447,10 +5517,46 @@ def _run_sandboxed_test_inner(module_basename: str, patched_content: str, test_c
             f.write(patched_content)
         with open(os.path.join(tmpdir, "test_proposal.py"), "w", encoding="utf-8") as f:
             f.write(test_code)
+        diag = diagnose_proot_sandbox()
+        if diag["status"] != "SANDBOX_READY":
+            return False, f"{diag['status']}: {diag['reason']}"
         runner = os.path.join(tmpdir, "_sandbox_runner.py")
+        real_protected = os.path.realpath(SANDBOX_PROTECTED_PREFIX)
+        real_tmpdir = os.path.realpath(tmpdir)
         with open(runner, "w", encoding="utf-8") as f:
             f.write(
-                "import sys, traceback\n"
+                "import os, sys, traceback\n"
+                f"_TMP = {real_tmpdir!r}\n"
+                f"_PROTECTED = {real_protected!r}\n"
+                "_ALLOWED_RO_PREFIXES = tuple(os.path.realpath(p) for p in ("
+                "sys.prefix, sys.base_prefix, os.path.dirname(os.__file__)) if p)\n"
+                "def _in_prefix(path_str, prefix):\n"
+                "    return path_str == prefix or path_str.startswith(prefix + os.sep)\n"
+                "def _osiris_audit_gate(event, args):\n"
+                "    if event in ('os.system', 'subprocess.Popen', 'ctypes.dlopen', 'socket.connect', 'socket.bind'):\n"
+                "        raise PermissionError(f'SYS-025 sandbox blocked {event}')\n"
+                "    if event == 'open':\n"
+                "        p, mode = args[0], (args[1] or 'r')\n"
+                "        if isinstance(p, (str, bytes)):\n"
+                "            rp = os.path.realpath(os.fsdecode(p))\n"
+                "            is_write = any(c in str(mode) for c in ('w', 'a', 'x', '+'))\n"
+                "            if is_write and not _in_prefix(rp, _TMP):\n"
+                "                raise PermissionError(f'SYS-025 sandbox blocked write outside tmpdir: {rp}')\n"
+                "            if _in_prefix(rp, _PROTECTED) and not _in_prefix(rp, _TMP) and not any(_in_prefix(rp, ap) for ap in _ALLOWED_RO_PREFIXES):\n"
+                "                raise PermissionError(f'SYS-025 sandbox blocked protected home access: {rp}')\n"
+                "    elif event in ('os.remove', 'os.unlink', 'os.rmdir', 'os.mkdir', 'os.chmod', 'os.chown', 'os.truncate'):\n"
+                "        p = args[0]\n"
+                "        if isinstance(p, (str, bytes)):\n"
+                "            rp = os.path.realpath(os.fsdecode(p))\n"
+                "            if not _in_prefix(rp, _TMP):\n"
+                "                raise PermissionError(f'SYS-025 sandbox blocked {event} outside tmpdir: {rp}')\n"
+                "    elif event in ('os.rename', 'os.replace', 'os.link', 'os.symlink'):\n"
+                "        for p in args[:2]:\n"
+                "            if isinstance(p, (str, bytes)):\n"
+                "                rp = os.path.realpath(os.fsdecode(p))\n"
+                "                if not _in_prefix(rp, _TMP):\n"
+                "                    raise PermissionError(f'SYS-025 sandbox blocked {event} outside tmpdir: {rp}')\n"
+                "sys.addaudithook(_osiris_audit_gate)\n"
                 "try:\n"
                 "    from test_proposal import test_proposal\n"
                 "except Exception:\n"
@@ -5466,11 +5572,17 @@ def _run_sandboxed_test_inner(module_basename: str, patched_content: str, test_c
                 "print('SANDBOX_TEST_PASS')\n"
                 "sys.exit(0)\n"
             )
-        cmd = [
-            PROOT_BIN, "-b", f"{decoy_home}:{SANDBOX_PROTECTED_PREFIX}",
-            sys.executable, "_sandbox_runner.py",
-        ]
-        returncode, output, timed_out = _run_limited(cmd, tmpdir, _sandbox_env(tmpdir), timeout)
+        proot_bin = PROOT_BIN or _detect_proot()
+        if proot_bin:
+            cmd = [
+                proot_bin, "-b", f"{decoy_home}:{SANDBOX_PROTECTED_PREFIX}",
+                sys.executable, "_sandbox_runner.py",
+            ]
+        else:
+            cmd = [sys.executable, "_sandbox_runner.py"]
+        env = _sandbox_env(tmpdir)
+        env["HOME"] = decoy_home
+        returncode, output, timed_out = _run_limited(cmd, tmpdir, env, timeout)
         if timed_out:
             return False, f"sandbox test timed out after {timeout}s (process group killed)"
         passed = returncode == 0 and "SANDBOX_TEST_PASS" in output

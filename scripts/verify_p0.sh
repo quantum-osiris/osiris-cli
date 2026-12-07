@@ -91,12 +91,16 @@ else
   note "osiris-mobile-termux not checked out (skipped)"
 fi
 
-echo "[R6] osiris-edge-bridge has CI"
-if compgen -G "$ROOT/osiris-edge-bridge/.github/workflows/*.yml" >/dev/null; then
-  note "CI workflows exist in osiris-edge-bridge (review them manually)"
-else
-  note "no CI workflows in osiris-edge-bridge"
-fi
+echo "[R6] osiris-edge-bridge and osiris-android have CI workflows"
+for cirepo in osiris-edge-bridge osiris-android; do
+  if [[ ! -d "$ROOT/$cirepo" ]]; then
+    note "$cirepo not checked out (skipped)"
+  elif compgen -G "$ROOT/$cirepo/.github/workflows/*.yml" >/dev/null; then
+    ok "$cirepo has GitHub Actions CI workflow"
+  else
+    bad "no CI workflows in $cirepo"
+  fi
+done
 
 echo
 echo "=== Summary: $PASS passed, $FAIL failed, $INFO informational ==="
