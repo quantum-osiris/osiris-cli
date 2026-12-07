@@ -74,6 +74,8 @@ CHAT_MARKER = "chat.active"
 CHAT_QUIET_SECONDS = 300
 MENTOR_MAX_TOKENS = int(os.environ.get("OSIRIS_MENTOR_MAX_TOKENS", "2048"))
 MENTOR_TIMEOUT = float(os.environ.get("OSIRIS_MENTOR_TIMEOUT", "180"))
+# Seconds before the one retry of a mentor request that Ollama answered with HTTP 5xx (-1: no retry).
+MENTOR_RETRY_5XX_S = float(os.environ.get("OSIRIS_MENTOR_RETRY_5XX_S", "3"))
 CLAIMS_PER_MESSAGE = 3          # registered claims shown before a reply
 MENTOR_NUM_CTX = int(os.environ.get("OSIRIS_MENTOR_NUM_CTX", "8192"))
 # 8192 so the 2,048-token reply limit still leaves PROMPT_BUDGET (below) room for the system
@@ -131,6 +133,8 @@ PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 # A paste still arriving when a reply ends is read to its end marker: input must go quiet for
 # PASTE_IDLE seconds (or PASTE_WAIT_MAX pass) before the rest is left for the prompt to read.
 PASTE_IDLE, PASTE_WAIT_MAX = 1.0, 15.0
+# Whole lines held during one reply, without paste markers, at which they are one paste.
+UNBRACKETED_PASTE_LINES = 3
 
 
 class Held(str):
@@ -753,7 +757,17 @@ class OllamaMentor:
         req = urllib.request.Request(self.base + "/api/chat", data=payload,
                                      headers={"Content-Type": "application/json"})
         self.last_done = None
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+        try:
+            resp = urllib.request.urlopen(req, timeout=self.timeout)
+        except urllib.error.HTTPError as exc:
+            # A 5xx before any text is Ollama failing to load the model, usually for memory while a
+            # pull or another model holds it (Fold8, 2026-12-05: llama3.2:3b and gemma3:4b answered
+            # HTTP 500 during the boot-time pull). Nothing was shown yet, so one retry is safe.
+            if exc.code < 500 or MENTOR_RETRY_5XX_S < 0:
+                raise
+            time.sleep(MENTOR_RETRY_5XX_S)
+            resp = urllib.request.urlopen(req, timeout=self.timeout)
+        with resp:
             for line in resp:
                 if not line.strip():
                     continue
@@ -2177,7 +2191,18 @@ class Osiris:
             return
         lines = typed.replace("\r", "\n").split("\n")
         partial = lines.pop().strip()
-        self.held.extend(Held(line.strip()) for line in lines if line.strip())
+        complete = [line.rstrip() for line in lines if line.strip()]
+        if len(complete) >= UNBRACKETED_PASTE_LINES:
+            # No paste markers, but more whole lines than anyone types during one reply: a paste
+            # from a terminal without bracketed paste (2026-12-05, Windows Terminal -> WSL: pasted
+            # PowerShell output became one "typed" exchange per line, and the mentor invented
+            # hardware figures from the fragments). Keep it whole, passive, not learned.
+            message = "\n".join(complete + ([partial] if partial else []))
+            self.held.append(Held(message, pasted=True))
+            self.out(f"  · {len(complete) + bool(partial)} lines arrived while I answered; held as one pasted "
+                     "message (not learned)\n")
+            return
+        self.held.extend(Held(line.strip()) for line in complete)
         if partial:
             self.out(f"  · you were typing {partial!r} while I answered -- not sent; retype it to send\n")
 

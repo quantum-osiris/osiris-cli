@@ -81,6 +81,7 @@ _STORED_CIRCUIT_ID_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 _QASM_HEADER_RE = re.compile(r"OPENQASM\s*([23])(?:\.\d+)?\s*;", re.IGNORECASE)
 _PAULI_TERM_RE = re.compile(r"^[IXYZ]+$")
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_JWT_SHAPE_RE = re.compile(r"^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$")
 _FORBIDDEN_SECRET_KEYS = frozenset(
     {
         "api_token",
@@ -135,7 +136,7 @@ def _assert_no_credentials(obj: Any, secret_values: Sequence[str] = (), path: st
 class BlueQubitConfig:
     """Governed configuration and budget ceilings for the BlueQubit provider adapter."""
 
-    api_token: str
+    api_token: str = ""
     execution_mode: str = "cloud"
     max_shots: int = 100_000
     max_cost_usd: float = 25.0
@@ -145,7 +146,18 @@ class BlueQubitConfig:
     def __post_init__(self) -> None:
         if self.execution_mode not in ("cloud", "local"):
             raise BlueQubitGovernanceError(f"Invalid execution_mode: {self.execution_mode!r}")
-        if self.execution_mode == "cloud" and not (isinstance(self.api_token, str) and self.api_token.strip()):
+        tok = self.api_token.strip() if isinstance(self.api_token, str) else ""
+        if tok:
+            vercel_oidc = os.environ.get("VERCEL_OIDC_TOKEN", "").strip()
+            if vercel_oidc and tok == vercel_oidc:
+                raise BlueQubitGovernanceError(
+                    "[CREDENTIAL_CONFUSION_BLOCKED] BLUEQUBIT_API_TOKEN matches VERCEL_OIDC_TOKEN; refusing OIDC substitution."
+                )
+            if _JWT_SHAPE_RE.match(tok):
+                raise BlueQubitGovernanceError(
+                    "[CREDENTIAL_CONFUSION_BLOCKED] BLUEQUBIT_API_TOKEN has JWT/OIDC format; expected a BlueQubit platform token."
+                )
+        if self.execution_mode == "cloud" and not tok:
             raise BlueQubitGovernanceError("BLUEQUBIT_API_TOKEN is required for cloud execution_mode.")
         if self.max_shots <= 0:
             raise BlueQubitGovernanceError("max_shots must be > 0")
@@ -788,6 +800,15 @@ class GovernedBlueQubitAdapter:
             import bluequbit
         except ImportError as exc:
             raise BlueQubitGovernanceError("bluequbit Python SDK is not installed.") from exc
+        if self.config.execution_mode == "local":
+            os.environ.setdefault("BLUEQUBIT_TESTING", "1")
+
+            class _OfflineLocalBQClient(bluequbit.BQClient):
+                def _get_backend_connection(self, api_token: Any, _execution_mode: Any) -> Any:
+                    return None
+
+            self._sdk_client = _OfflineLocalBQClient(api_token=None, execution_mode="local")
+            return self._sdk_client
         return bluequbit.BQClient(
             api_token=self.config.api_token or None,
             execution_mode=self.config.execution_mode,
@@ -907,6 +928,10 @@ class GovernedBlueQubitAdapter:
         VaultMind consequence check, Tier 3 hardware approval gate, and provider status reconciliation.
         """
         norm_device, tier = canonicalize_bluequbit_device(device)
+        if self.config.execution_mode == "local" and norm_device == "quantum":
+            raise BlueQubitGovernanceError(
+                "[LOCAL_QPU_FORBIDDEN] device='quantum' cannot run in execution_mode='local'."
+            )
         clean_tags = dict(tags or {})
         _assert_no_credentials(clean_tags, (self.config.api_token,), path="tags")
         _assert_no_credentials(options or {}, (self.config.api_token,), path="options")
@@ -1050,11 +1075,22 @@ class GovernedBlueQubitAdapter:
         run_results_meta = getattr(job_res, "run_results", None) or {}
         device_meta = getattr(job_res, "device_metadata", None) or {}
 
+        def _sanitize_json_scalars(val: Any) -> Any:
+            if isinstance(val, dict):
+                return {str(k): _sanitize_json_scalars(v) for k, v in val.items()}
+            if isinstance(val, (list, tuple)):
+                return [_sanitize_json_scalars(x) for x in val]
+            if isinstance(val, bool) or val is None or isinstance(val, (int, float, str)):
+                return val
+            if hasattr(val, "item") and callable(val.item):
+                return _sanitize_json_scalars(val.item())
+            return str(val)
+
         provider_metadata: Dict[str, Any] = {}
         if isinstance(run_results_meta, dict) and run_results_meta:
-            provider_metadata["run_results"] = run_results_meta
+            provider_metadata["run_results"] = _sanitize_json_scalars(run_results_meta)
         if isinstance(device_meta, dict) and device_meta:
-            provider_metadata["device_metadata"] = device_meta
+            provider_metadata["device_metadata"] = _sanitize_json_scalars(device_meta)
         batch_id = getattr(job_res, "batch_id", None)
         if batch_id:
             provider_metadata["batch_id"] = str(batch_id)
@@ -1146,16 +1182,19 @@ class GovernedBlueQubitAdapter:
             arr = np.asarray(sv, dtype=np.complex128)
             sv_sha256 = hashlib.sha256(arr.tobytes()).hexdigest()
 
+        all_int_counts = bool(counts_dict) and all(
+            isinstance(v, int) and not isinstance(v, bool) for v in counts_dict.values()
+        )
         # Classify typed result_kind explicitly (Section 8)
         if sv_sha256 is not None and not counts_dict and exp_val is None:
             result_kind = "statevector"
         elif exp_val is not None:
             result_kind = "expectation_value"
-        elif effective_shots is not None and effective_shots > 0:
+        elif all_int_counts and effective_shots is not None and effective_shots > 0:
             result_kind = "sampled_counts"
         elif device in MPS_DEVICES:
             result_kind = "approximate_probabilities"
-        elif sv_sha256 is not None:
+        elif sv_sha256 is not None and not counts_dict:
             result_kind = "statevector"
         else:
             result_kind = "exact_probabilities"
