@@ -88,7 +88,7 @@ research = [
     "dnalang @ git+https://github.com/quantum-osiris/dnalang-core.git@7a0e5434db707829e9ea38f7d8b098850f2aca17",  # main 2026-12-01 (reports __version__ 0.4.0)
     "organism_sim @ git+https://github.com/quantum-osiris/organism_sim.git@3935af1cfdb5394b68a502d77f84c6af583f6e8c",  # v0.4.0
     "aegis-bridge @ git+https://github.com/quantum-osiris/bridge.git@6f43f307cdca04f8ac00f8f1e68a0b7e980863df",  # v0.1.1
-    "osiris-governance @ git+https://github.com/quantum-osiris/osiris-governance.git@78b1fbe481df98ec14ae92ca73c7feb43d372714",  # 0.2.0 + quantum_origin_entropy
+    "osiris-governance @ git+https://github.com/quantum-osiris/osiris-governance.git@91412450699f7d632382fa9b335a2fac8b540187",  # 0.2.0 + osiris.sync.v1 durable store
 ]
 dev = [
     "pytest>=7.0",
