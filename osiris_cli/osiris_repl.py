@@ -1505,8 +1505,28 @@ def handle_livlm_prompt(state: OsirisReplState, prompt: str) -> None:
     get_living().converse(prompt, learnable=learnable, input_transport=input_transport)
 
 
-def execute_architecture() -> None:
-    """Every pipeline layer: what implements it, its live state, what is not built."""
+def execute_architecture(args: str = "") -> None:
+    """Every pipeline layer: what implements it, its live state, what is not built.
+
+    With arguments (`--export json|svg|html [--out PATH] [--receipts PATH] [--no-probe]`) it
+    writes the verification-aware manifest instead. `--run-tests` is shell-CLI only: it spawns
+    pytest subprocesses, which from the REPL fall under the EXEC gate, so it is refused here.
+    """
+    if args and args.strip():
+        import shlex
+        try:
+            tokens = shlex.split(args)
+        except ValueError as e:
+            print(f"\n[OSIRIS] /architecture: cannot parse arguments ({e})\n")
+            return
+        if any(t.split("=", 1)[0] == "--run-tests" for t in tokens):
+            print("\n[!] /architecture --run-tests is not available in the REPL: it runs pytest "
+                  "subprocesses (EXEC gate). Run `osiris architecture --run-tests` from a shell, then "
+                  "/architecture --export ... reads the recorded receipts.\n")
+            return
+        from osiris_cli.architecture.renderer import architecture_cli
+        architecture_cli(tokens, allow_run_tests=False)
+        return
     from osiris_cli import architecture
     canvas = osiris_ui.Canvas() if osiris_ui is not None else None
     if canvas is None:
@@ -2023,6 +2043,7 @@ def display_help() -> None:
     print("  \033[1;36mConsole & Living Language Interaction\033[0m")
     print("    /home                Display Living Language Council & Next Best Action card")
     print("    /architecture        Pipeline layers L0-L8: what implements each, live state, what is not built")
+    print("    /architecture --export json|svg|html [--out PATH]  Verification-aware map (V/I/P/B/U)")
     print("    /why                 Show diagnosis/logs of the last failed sandbox execution")
     print("    /bench               Run or list benchmarks against installed mentors")
     print("    /mentors             Display mentor models and scorecard comparison")
@@ -2563,7 +2584,12 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         print("[OSIRIS] Session closed.")
         sys.exit(0)
     elif cmd in ("/architecture", "/arch", "/layers"):
-        execute_architecture()
+        arch_args = line_clean[len(parts[0]):].strip()
+        # bare /architecture keeps its zero-argument call (handlers stubbed as `lambda: ...` still work)
+        if arch_args:
+            execute_architecture(arch_args)
+        else:
+            execute_architecture()
     elif cmd == "/welcome":
         execute_welcome()
     elif cmd == "/train":
@@ -2913,6 +2939,10 @@ def main(argv: Optional[List[str]] = None) -> None:
         q_rc = dispatch_quantinuum_argv(list(argv))
         if q_rc is not None:
             sys.exit(q_rc)
+    if argv and argv[0] in ("architecture", "/architecture"):
+        # Verification-aware Cartographer; runs before any REPL / Ollama startup.
+        from osiris_cli.architecture.renderer import architecture_cli
+        sys.exit(architecture_cli(list(argv[1:])))
     if argv and argv[0] == "train":
         from osiris_cli import train as osiris_train
         osiris_train.main(argv[1:])

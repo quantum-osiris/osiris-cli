@@ -1,0 +1,475 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="3144" height="1088" viewBox="0 0 3144 1088" role="img" font-family="DejaVu Sans, Arial, sans-serif">
+<title>OSIRIS verification-aware architecture map</title>
+<desc>schema osiris.architecture_manifest.v1; manifest_sha256 3c26b2db51d6b3bc10369b3b639e0b2cd105ed09249cb58dfde4370ce36a3300; commit 0ec969d4bb3c396035ddfef5dba6a7509623c4d7</desc>
+<metadata id="osiris-manifest-digest" data-manifest-sha256="3c26b2db51d6b3bc10369b3b639e0b2cd105ed09249cb58dfde4370ce36a3300">3c26b2db51d6b3bc10369b3b639e0b2cd105ed09249cb58dfde4370ce36a3300</metadata>
+<rect x="0" y="0" width="3144" height="1088" fill="#FFFFFF"/>
+<text x="24" y="30" font-size="18" font-weight="bold" fill="#1E293B">OSIRIS architecture · proposal → test → critique → benchmark → audit → promote / quarantine / reject → ledger</text>
+<text x="24" y="52" font-size="12" fill="#1E293B">Deterministic Artifact Binding: RFC 8785 canonical JSON (JCS) serialized to UTF-8 bytes and hashed with SHA-256</text>
+<text x="24" y="72" font-size="12" fill="#1E293B">commit 0ec969d4bb3c396035ddfef5dba6a7509623c4d7 · manifest_sha256 3c26b2db51d6b3bc10369b3b639e0b2cd105ed09249cb58dfde4370ce36a3300</text>
+<text x="24" y="92" font-size="12" fill="#1E293B">[V] 50  [I] 2  [P] 0  [B] 4  [U] 5 · claims registered 57</text>
+<g id="status-legend" font-size="11">
+<rect x="24" y="102" width="14" height="14" rx="2" fill="#065F46" stroke="#065F46"/>
+<text x="44" y="113" fill="#1E293B">[V] verified</text>
+<rect x="116" y="102" width="14" height="14" rx="2" fill="#FFFFFF" stroke="#1E293B"/>
+<text x="136" y="113" fill="#1E293B">[I] implemented</text>
+<rect x="208" y="102" width="14" height="14" rx="2" fill="#FFFFFF" stroke="#1E293B"/>
+<text x="228" y="113" fill="#1E293B">[P] proposed</text>
+<rect x="300" y="102" width="14" height="14" rx="2" fill="#FFFFFF" stroke="#1E293B" stroke-dasharray="4 3"/>
+<text x="320" y="113" fill="#1E293B">[B] blocked</text>
+<rect x="392" y="102" width="14" height="14" rx="2" fill="#FFFFFF" stroke="#1E293B" stroke-dasharray="4 3"/>
+<text x="412" y="113" fill="#1E293B">[U] unknown</text>
+</g>
+<g id="pipeline-flow" fill="none" stroke="#2563EB" stroke-width="2">
+<path class="flow" data-from="L0" data-to="L1" d="M 260 152 C 272 138 272 166 284 152"/>
+<path class="flow" data-from="L1" data-to="L2" d="M 520 152 C 532 138 532 166 544 152"/>
+<path class="flow" data-from="L2" data-to="L3" d="M 780 152 C 792 138 792 166 804 152"/>
+<path class="flow" data-from="L3" data-to="L4" d="M 1040 152 C 1052 138 1052 166 1064 152"/>
+<path class="flow" data-from="L4" data-to="L5" d="M 1300 152 C 1312 138 1312 166 1324 152"/>
+<path class="flow" data-from="L5" data-to="L6" d="M 1560 152 C 1572 138 1572 166 1584 152"/>
+<path class="flow" data-from="L6" data-to="L7" d="M 1820 152 C 1832 138 1832 166 1844 152"/>
+<path class="flow" data-from="L7" data-to="L8" d="M 2080 152 C 2092 138 2092 166 2104 152"/>
+</g>
+<g id="trust-boundaries" fill="none" stroke="#0D9488" stroke-width="3" stroke-dasharray="8 4">
+<path class="trust-boundary" id="TB.L0_L1" d="M 142 132 C 142 104 402 104 402 132"><title>TB.L0_L1: L0 Untrusted Intake → L1 Deterministic Routing</title></path>
+<text x="272" y="110" font-size="11" text-anchor="middle" fill="#0D9488" stroke="none">TB.L0_L1: L0 Untrusted Intake → L1 Deterministic Routing</text>
+<path class="trust-boundary" id="TB.L4_L5" d="M 1182 132 C 1182 96 1442 96 1442 132"><title>TB.L4_L5: L4 Unpromoted Proposal → L5 Verification Sandbox</title></path>
+<text x="1312" y="102" font-size="11" text-anchor="middle" fill="#0D9488" stroke="none">TB.L4_L5: L4 Unpromoted Proposal → L5 Verification Sandbox</text>
+<path class="trust-boundary" id="TB.L4_L7" d="M 1182 132 C 1182 88 1962 88 1962 132"><title>TB.L4_L7: L4 Unpromoted Proposal → L7 Promotion Gate</title></path>
+<text x="1572" y="94" font-size="11" text-anchor="middle" fill="#0D9488" stroke="none">TB.L4_L7: L4 Unpromoted Proposal → L7 Promotion Gate</text>
+<path class="trust-boundary" id="TB.L7_L8" d="M 1962 132 C 1962 104 2222 104 2222 132"><title>TB.L7_L8: L7 Promotion Gate → L8 Append-only Ledger</title></path>
+<text x="2092" y="110" font-size="11" text-anchor="middle" fill="#0D9488" stroke="none">TB.L7_L8: L7 Promotion Gate → L8 Append-only Ledger</text>
+</g>
+<g class="lane" data-lane="L0">
+<rect x="24" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="142" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L0 Intake</text>
+<g class="node" data-node-id="L0.keys_typed" data-status="V">
+<title>L0.keys_typed [V] osiris_cli/living.py:keys_typed · a paste is one message, however the terminal splits it</title>
+<rect x="24" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="32" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L0.keys_typed</text>
+<text x="32" y="225" font-size="10" fill="#FFFFFF">osiris_cli/living.py:keys_typed</text>
+</g>
+<g class="node" data-node-id="L0.paste_learning" data-status="V">
+<title>L0.paste_learning [V] osiris_cli/paste_learning.py:assess_security · governed intake: pasted text is screened before any learning</title>
+<rect x="24" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="32" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L0.paste_learning</text>
+<text x="32" y="283" font-size="10" fill="#FFFFFF">osiris_cli/paste_learning.py:assess_s…</text>
+</g>
+<g class="node" data-node-id="L0.task_context" data-status="V">
+<title>L0.task_context [V] osiris_cli/task_context.py:new_context · a run ID per task with permissions and budget, recorded before it starts</title>
+<rect x="24" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="32" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L0.task_context</text>
+<text x="32" y="341" font-size="10" fill="#FFFFFF">osiris_cli/task_context.py:new_context</text>
+</g>
+<g class="node" data-node-id="L0.typeahead" data-status="V">
+<title>L0.typeahead [V] osiris_cli/living.py:TypeAhead · keys typed while a command prints are held, not echoed</title>
+<rect x="24" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="32" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L0.typeahead</text>
+<text x="32" y="399" font-size="10" fill="#FFFFFF">osiris_cli/living.py:TypeAhead</text>
+</g>
+</g>
+<g class="lane" data-lane="L1">
+<rect x="284" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="402" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L1 Intent</text>
+<g class="node" data-node-id="L1.intent_classify" data-status="V">
+<title>L1.intent_classify [V] intent_router.py:classify · intent classifier: code rules, no model</title>
+<rect x="284" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="292" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L1.intent_classify</text>
+<text x="292" y="225" font-size="10" fill="#FFFFFF">intent_router.py:classify</text>
+</g>
+<g class="node" data-node-id="L1.risk_assess" data-status="V">
+<title>L1.risk_assess [V] intent_router.py:assess · risk tier per request: code rules, no model</title>
+<rect x="284" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="292" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L1.risk_assess</text>
+<text x="292" y="283" font-size="10" fill="#FFFFFF">intent_router.py:assess</text>
+</g>
+<g class="node" data-node-id="seam.exec_kernel.classify_json_payload" data-status="V">
+<title>seam.exec_kernel.classify_json_payload [V] osiris_cli/exec_kernel.py:classify_json_payload · Hook payload classifier (never spawns)</title>
+<rect x="284" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="292" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.exec_kernel.classify_jso…</text>
+<text x="292" y="341" font-size="10" fill="#FFFFFF">osiris_cli/exec_kernel.py:classify_js…</text>
+</g>
+</g>
+<g class="lane" data-lane="L2">
+<rect x="544" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="662" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L2 Orchestrate</text>
+<g class="node" data-node-id="L2.budget_meter" data-status="V">
+<title>L2.budget_meter [V] osiris_cli/task_context.py:BudgetMeter · per-task budgets end runs STOPPED_BUDGET at a cap</title>
+<rect x="544" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="552" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L2.budget_meter</text>
+<text x="552" y="225" font-size="10" fill="#FFFFFF">osiris_cli/task_context.py:BudgetMeter</text>
+</g>
+<g class="node" data-node-id="L2.sprint_backlog" data-status="V">
+<title>L2.sprint_backlog [V] sprint_manager.py:add_story · sprint backlog stories</title>
+<rect x="544" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="552" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L2.sprint_backlog</text>
+<text x="552" y="283" font-size="10" fill="#FFFFFF">sprint_manager.py:add_story</text>
+</g>
+<g class="node" data-node-id="seam.runtime.agent_middleware" data-status="V">
+<title>seam.runtime.agent_middleware [V] osiris_cli/runtime/_middleware.py:AgentMiddleware · Agent middleware hook around a whole run</title>
+<rect x="544" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="552" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.agent_middleware</text>
+<text x="552" y="341" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_middleware.py:Age…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.governance_stack" data-status="V">
+<title>seam.runtime.governance_stack [V] osiris_cli/runtime/_governance.py:GovernanceStack · Governance stack installed first on every agent</title>
+<rect x="544" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="552" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.governance_stack</text>
+<text x="552" y="399" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_governance.py:Gov…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.workflow_builder" data-status="V">
+<title>seam.runtime.workflow_builder [V] osiris_cli/runtime/_workflows.py:WorkflowBuilder · Workflow graph builder</title>
+<rect x="544" y="420" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="552" y="439" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.workflow_builder</text>
+<text x="552" y="457" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_workflows.py:Work…</text>
+</g>
+</g>
+<g class="lane" data-lane="L3">
+<rect x="804" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="922" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L3 Evidence</text>
+<g class="node" data-node-id="L3.claims_match" data-status="V">
+<title>L3.claims_match [V] osiris_cli/claims.py:match · a registered claim in a message is matched by code</title>
+<rect x="804" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="812" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L3.claims_match</text>
+<text x="812" y="225" font-size="10" fill="#FFFFFF">osiris_cli/claims.py:match</text>
+</g>
+<g class="node" data-node-id="L3.claims_register" data-status="V">
+<title>L3.claims_register [V] osiris_cli/claims.py:REGISTER · claims register: verdicts answered by code before any model</title>
+<rect x="804" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="812" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L3.claims_register</text>
+<text x="812" y="283" font-size="10" fill="#FFFFFF">osiris_cli/claims.py:REGISTER</text>
+</g>
+<g class="node" data-node-id="L3.contracts_auth_extract" data-status="I">
+<title>L3.contracts_auth_extract [I] osiris_cli/contracts_validator.py:extract_auth_token · credential header extraction (X-OSIRIS-Token / X-Session-Token / Bearer)</title>
+<rect x="804" y="304" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5"/>
+<text x="812" y="323" font-size="11" font-weight="bold" fill="#1E293B">[I] L3.contracts_auth_extract</text>
+<text x="812" y="341" font-size="10" fill="#1E293B">osiris_cli/contracts_validator.py:ext…</text>
+</g>
+<g class="node" data-node-id="L3.contracts_auth_verify" data-status="I">
+<title>L3.contracts_auth_verify [I] osiris_cli/contracts_validator.py:verify_auth_headers · constant-time verification of the recognised auth headers</title>
+<rect x="804" y="362" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5"/>
+<text x="812" y="381" font-size="11" font-weight="bold" fill="#1E293B">[I] L3.contracts_auth_verify</text>
+<text x="812" y="399" font-size="10" fill="#1E293B">osiris_cli/contracts_validator.py:ver…</text>
+</g>
+<g class="node" data-node-id="L3.contracts_files" data-status="B">
+<title>L3.contracts_files [B] osiris_cli/contracts_validator.py:CONTRACT_FILES · registry of canonical contract files</title>
+<rect x="804" y="420" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="812" y="439" font-size="11" font-weight="bold" fill="#1E293B">[B] L3.contracts_files</text>
+<text x="812" y="457" font-size="10" fill="#1E293B">osiris_cli/contracts_validator.py:CON…</text>
+</g>
+<g class="node" data-node-id="L3.contracts_load" data-status="B">
+<title>L3.contracts_load [B] osiris_cli/contracts_validator.py:load_contract · canonical contract schemas loaded from contracts/*_v1.json</title>
+<rect x="804" y="478" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="812" y="497" font-size="11" font-weight="bold" fill="#1E293B">[B] L3.contracts_load</text>
+<text x="812" y="515" font-size="10" fill="#1E293B">osiris_cli/contracts_validator.py:loa…</text>
+</g>
+<g class="node" data-node-id="L3.contracts_validate" data-status="B">
+<title>L3.contracts_validate [B] osiris_cli/contracts_validator.py:validate_contract · fail-closed payload validation against the canonical contracts</title>
+<rect x="804" y="536" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="812" y="555" font-size="11" font-weight="bold" fill="#1E293B">[B] L3.contracts_validate</text>
+<text x="812" y="573" font-size="10" fill="#1E293B">osiris_cli/contracts_validator.py:val…</text>
+</g>
+<g class="node" data-node-id="L3.knowledge" data-status="V">
+<title>L3.knowledge [V] osiris_cli/knowledge.py:Knowledge · notes from your docs, cited by file</title>
+<rect x="804" y="594" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="812" y="613" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L3.knowledge</text>
+<text x="812" y="631" font-size="10" fill="#FFFFFF">osiris_cli/knowledge.py:Knowledge</text>
+</g>
+</g>
+<g class="lane" data-lane="L4">
+<rect x="1064" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="1182" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L4 Propose</text>
+<g class="node" data-node-id="L4.code_agent" data-status="V">
+<title>L4.code_agent [V] osiris_cli/code_agent.py:CodeAgent · tool loop: confined reads, writes proposed for /apply</title>
+<rect x="1064" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L4.code_agent</text>
+<text x="1072" y="225" font-size="10" fill="#FFFFFF">osiris_cli/code_agent.py:CodeAgent</text>
+</g>
+<g class="node" data-node-id="L4.evidence_router" data-status="V">
+<title>L4.evidence_router [V] osiris_cli/evidence_router.py:rank_models · evidence-weighted role &amp; cross-family critic model router</title>
+<rect x="1064" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L4.evidence_router</text>
+<text x="1072" y="283" font-size="10" fill="#FFFFFF">osiris_cli/evidence_router.py:rank_mo…</text>
+</g>
+<g class="node" data-node-id="L4.mentor" data-status="V">
+<title>L4.mentor [V] osiris_cli/living.py:OllamaMentor · mentor voice (unpromoted assistant)</title>
+<rect x="1064" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L4.mentor</text>
+<text x="1072" y="341" font-size="10" fill="#FFFFFF">osiris_cli/living.py:OllamaMentor</text>
+</g>
+<g class="node" data-node-id="seam.runtime.chat_client" data-status="V">
+<title>seam.runtime.chat_client [V] osiris_cli/runtime/_clients.py:ChatClient · Abstract chat-client protocol (the runtime&#39;s view of a model)</title>
+<rect x="1064" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.chat_client</text>
+<text x="1072" y="399" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_clients.py:ChatCl…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.chat_middleware" data-status="V">
+<title>seam.runtime.chat_middleware [V] osiris_cli/runtime/_middleware.py:ChatMiddleware · Chat middleware hook around every model call</title>
+<rect x="1064" y="420" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="439" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.chat_middleware</text>
+<text x="1072" y="457" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_middleware.py:Cha…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.provider_chat_client" data-status="V">
+<title>seam.runtime.provider_chat_client [V] osiris_cli/runtime/_clients.py:ProviderChatClient · Chat client wrapping an osiris_cli.providers provider</title>
+<rect x="1064" y="478" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="497" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.provider_chat_cl…</text>
+<text x="1072" y="515" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_clients.py:Provid…</text>
+</g>
+</g>
+<g class="lane" data-lane="L5">
+<rect x="1324" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="1442" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L5 Verify</text>
+<g class="node" data-node-id="L5.ast_firewall" data-status="V">
+<title>L5.ast_firewall [V] osiris_cli/orchestration/ast_firewall.py:scan · deny-by-default AST firewall for every verifier</title>
+<rect x="1324" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L5.ast_firewall</text>
+<text x="1332" y="225" font-size="10" fill="#FFFFFF">osiris_cli/orchestration/ast_firewall…</text>
+</g>
+<g class="node" data-node-id="L5.payload_gate" data-status="V">
+<title>L5.payload_gate [V] payload_gate.py:check_payload · placeholder gate rejects stub code</title>
+<rect x="1324" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L5.payload_gate</text>
+<text x="1332" y="283" font-size="10" fill="#FFFFFF">payload_gate.py:check_payload</text>
+</g>
+<g class="node" data-node-id="L5.probes_safe_path" data-status="V">
+<title>L5.probes_safe_path [V] osiris_cli/probes.py:safe_path · read-only probes confine paths</title>
+<rect x="1324" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L5.probes_safe_path</text>
+<text x="1332" y="341" font-size="10" fill="#FFFFFF">osiris_cli/probes.py:safe_path</text>
+</g>
+<g class="node" data-node-id="seam.exec_kernel.mint_grant" data-status="V">
+<title>seam.exec_kernel.mint_grant [V] osiris_cli/exec_kernel.py:mint_grant · Execution grant minting</title>
+<rect x="1324" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.exec_kernel.mint_grant</text>
+<text x="1332" y="399" font-size="10" fill="#FFFFFF">osiris_cli/exec_kernel.py:mint_grant</text>
+</g>
+<g class="node" data-node-id="seam.exec_kernel.run" data-status="V">
+<title>seam.exec_kernel.run [V] osiris_cli/exec_kernel.py:run · Execution kernel: the only subprocess spawn (shell=False)</title>
+<rect x="1324" y="420" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="439" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.exec_kernel.run</text>
+<text x="1332" y="457" font-size="10" fill="#FFFFFF">osiris_cli/exec_kernel.py:run</text>
+</g>
+<g class="node" data-node-id="seam.exec_kernel.verify_grant" data-status="V">
+<title>seam.exec_kernel.verify_grant [V] osiris_cli/exec_kernel.py:verify_grant · Execution grant verification before spawn</title>
+<rect x="1324" y="478" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="497" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.exec_kernel.verify_grant</text>
+<text x="1332" y="515" font-size="10" fill="#FFFFFF">osiris_cli/exec_kernel.py:verify_grant</text>
+</g>
+<g class="node" data-node-id="seam.runtime.function_middleware" data-status="V">
+<title>seam.runtime.function_middleware [V] osiris_cli/runtime/_middleware.py:FunctionMiddleware · Function middleware hook around every tool call</title>
+<rect x="1324" y="536" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="555" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.function_middlew…</text>
+<text x="1332" y="573" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_middleware.py:Fun…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.function_tool" data-status="V">
+<title>seam.runtime.function_tool [V] osiris_cli/runtime/_tools.py:FunctionTool · Typed function exposed to the model as a tool</title>
+<rect x="1324" y="594" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="613" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.function_tool</text>
+<text x="1332" y="631" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_tools.py:Function…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.make_exec_tool" data-status="V">
+<title>seam.runtime.make_exec_tool [V] osiris_cli/runtime/_governance.py:make_exec_tool · run_command tool routed through exec_policy and exec_kernel</title>
+<rect x="1324" y="652" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="671" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.make_exec_tool</text>
+<text x="1332" y="689" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_governance.py:mak…</text>
+</g>
+</g>
+<g class="lane" data-lane="L6">
+<rect x="1584" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="1702" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L6 Benchmark</text>
+<g class="node" data-node-id="L6.bench_ledger" data-status="V">
+<title>L6.bench_ledger [V] protege.py:load_ledger · bench ledger with hashed artifacts</title>
+<rect x="1584" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1592" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L6.bench_ledger</text>
+<text x="1592" y="225" font-size="10" fill="#FFFFFF">protege.py:load_ledger</text>
+</g>
+<g class="node" data-node-id="L6.prepost_split" data-status="V">
+<title>L6.prepost_split [V] osiris_cli/prepost.py:split · paired pre/post scoring on held-out exchanges</title>
+<rect x="1584" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1592" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L6.prepost_split</text>
+<text x="1592" y="283" font-size="10" fill="#FFFFFF">osiris_cli/prepost.py:split</text>
+</g>
+</g>
+<g class="lane" data-lane="L7">
+<rect x="1844" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="1962" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L7 Promote</text>
+<g class="node" data-node-id="L7.quarantine" data-status="V">
+<title>L7.quarantine [V] osiris_cli/quarantine.py:QuarantineQueue · a quarantine queue for inconclusive candidates</title>
+<rect x="1844" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1852" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L7.quarantine</text>
+<text x="1852" y="225" font-size="10" fill="#FFFFFF">osiris_cli/quarantine.py:QuarantineQu…</text>
+</g>
+<g class="node" data-node-id="L7.speak_bpb" data-status="V">
+<title>L7.speak_bpb [V] osiris_cli/living.py:SPEAK_BPB · SPEAK_BPB: the bits/byte threshold of the speaking gate</title>
+<rect x="1844" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1852" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L7.speak_bpb</text>
+<text x="1852" y="283" font-size="10" fill="#FFFFFF">osiris_cli/living.py:SPEAK_BPB</text>
+</g>
+<g class="node" data-node-id="L7.speaking_gate" data-status="V">
+<title>L7.speaking_gate [V] osiris_cli/living.py:Osiris.gate · speaking gate: the core answers only after earning it on held-out text</title>
+<rect x="1844" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1852" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L7.speaking_gate</text>
+<text x="1852" y="341" font-size="10" fill="#FFFFFF">osiris_cli/living.py:Osiris.gate</text>
+</g>
+</g>
+<g class="lane" data-lane="L8">
+<rect x="2104" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="2222" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L8 Ledger</text>
+<g class="node" data-node-id="L8.genome_ledger" data-status="V">
+<title>L8.genome_ledger [V] genome_ledger.py:GenomeLedger · genome ledger: dnalang hash chain</title>
+<rect x="2104" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2112" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L8.genome_ledger</text>
+<text x="2112" y="225" font-size="10" fill="#FFFFFF">genome_ledger.py:GenomeLedger</text>
+</g>
+<g class="node" data-node-id="L8.genome_ledger_verify" data-status="V">
+<title>L8.genome_ledger_verify [V] genome_ledger.py:GenomeLedger.verify · genome ledger hash-chain verification</title>
+<rect x="2104" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2112" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L8.genome_ledger_verify</text>
+<text x="2112" y="283" font-size="10" fill="#FFFFFF">genome_ledger.py:GenomeLedger.verify</text>
+</g>
+<g class="node" data-node-id="L8.run_record_resolve" data-status="V">
+<title>L8.run_record_resolve [V] run_record.py:resolve · write-once run records, resolved by id</title>
+<rect x="2104" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2112" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L8.run_record_resolve</text>
+<text x="2112" y="341" font-size="10" fill="#FFFFFF">run_record.py:resolve</text>
+</g>
+<g class="node" data-node-id="seam.exec_kernel.exec_journal_append" data-status="V">
+<title>seam.exec_kernel.exec_journal_append [V] osiris_cli/exec_kernel.py:ExecJournal.append · Hash-chained exec receipt journal append</title>
+<rect x="2104" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2112" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.exec_kernel.exec_journal…</text>
+<text x="2112" y="399" font-size="10" fill="#FFFFFF">osiris_cli/exec_kernel.py:ExecJournal…</text>
+</g>
+</g>
+<g class="lane" data-lane="SEAM">
+<rect x="2364" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="2482" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">SEAM</text>
+</g>
+<g class="lane" data-lane="SUBSTRATE">
+<rect x="2624" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="2742" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">SUBSTRATE</text>
+<g class="node" data-node-id="substrate.node_alpha" data-status="V">
+<title>substrate.node_alpha [V] osiris_cli/key_sync.py:describe_alpha_device · Node Alpha handset descriptor (SM-F971U1 / Termux, separate stable_device_id)</title>
+<rect x="2624" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.node_alpha</text>
+<text x="2632" y="225" font-size="10" fill="#FFFFFF">osiris_cli/key_sync.py:describe_alpha…</text>
+</g>
+<g class="node" data-node-id="substrate.node_beta" data-status="V">
+<title>substrate.node_beta [V] osiris_hardware_mesh.py:HardwareMeshDetector.detect · Node Beta workstation / WSL2 4-tier RAM and GPU substrate</title>
+<rect x="2624" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.node_beta</text>
+<text x="2632" y="283" font-size="10" fill="#FFFFFF">osiris_hardware_mesh.py:HardwareMeshD…</text>
+</g>
+<g class="node" data-node-id="substrate.tunnel.8022" data-status="V">
+<title>substrate.tunnel.8022 [V] osiris_cli/sync_bridge.py:DualNodeSyncBridge.check_ssh_listener · Loopback tunnel forward 127.0.0.1:8022 (Termux sshd)</title>
+<rect x="2624" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.tunnel.8022</text>
+<text x="2632" y="341" font-size="10" fill="#FFFFFF">osiris_cli/sync_bridge.py:DualNodeSyn…</text>
+</g>
+<g class="node" data-node-id="substrate.tunnel.8080" data-status="V">
+<title>substrate.tunnel.8080 [V] osiris_cli/edge_provisioner.py:discover_edge_topology · Loopback tunnel forward 127.0.0.1:8080 (Node Alpha edge bridge)</title>
+<rect x="2624" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.tunnel.8080</text>
+<text x="2632" y="399" font-size="10" fill="#FFFFFF">osiris_cli/edge_provisioner.py:discov…</text>
+</g>
+<g class="node" data-node-id="substrate.tunnel.8765" data-status="V">
+<title>substrate.tunnel.8765 [V] osiris_cli/ide_api.py:serve · Loopback tunnel none 127.0.0.1:8765 (OSIRIS IDE API)</title>
+<rect x="2624" y="420" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="439" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.tunnel.8765</text>
+<text x="2632" y="457" font-size="10" fill="#FFFFFF">osiris_cli/ide_api.py:serve</text>
+</g>
+<g class="node" data-node-id="substrate.tunnel.8788" data-status="V">
+<title>substrate.tunnel.8788 [V] osiris_cli/execution_capsule.py:dispatch_capsule_cli · Loopback tunnel reverse 127.0.0.1:8788 (OSIRIS capsule bridge)</title>
+<rect x="2624" y="478" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="497" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.tunnel.8788</text>
+<text x="2632" y="515" font-size="10" fill="#FFFFFF">osiris_cli/execution_capsule.py:dispa…</text>
+</g>
+<g class="node" data-node-id="substrate.tunnel.8790" data-status="B">
+<title>substrate.tunnel.8790 [B] osiris_cli/mobile_cli_worker.py:create_server · Loopback tunnel reverse 127.0.0.1:8790 (OSIRIS mobile CLI worker)</title>
+<rect x="2624" y="536" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2632" y="555" font-size="11" font-weight="bold" fill="#1E293B">[B] substrate.tunnel.8790</text>
+<text x="2632" y="573" font-size="10" fill="#1E293B">osiris_cli/mobile_cli_worker.py:creat…</text>
+</g>
+</g>
+<g class="lane" data-lane="SYNC">
+<rect x="2884" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="3002" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">SYNC</text>
+<g class="node" data-node-id="sync.S1" data-status="V">
+<title>sync.S1 [V] osiris_cli/vaultmind_gate.py:KeyStorageAttestation · S1: Truthful key security level</title>
+<rect x="2884" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2892" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] sync.S1</text>
+<text x="2892" y="225" font-size="10" fill="#FFFFFF">osiris_cli/vaultmind_gate.py:KeyStora…</text>
+</g>
+<g class="node" data-node-id="sync.S2" data-status="U">
+<title>sync.S2 [U] - · S2: Mutual authentication</title>
+<rect x="2884" y="246" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2892" y="265" font-size="11" font-weight="bold" fill="#1E293B">[U] sync.S2</text>
+<text x="2892" y="283" font-size="10" fill="#1E293B">-</text>
+</g>
+<g class="node" data-node-id="sync.S3" data-status="U">
+<title>sync.S3 [U] - · S3: Chain-tip replay defense</title>
+<rect x="2884" y="304" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2892" y="323" font-size="11" font-weight="bold" fill="#1E293B">[U] sync.S3</text>
+<text x="2892" y="341" font-size="10" fill="#1E293B">-</text>
+</g>
+<g class="node" data-node-id="sync.S4" data-status="U">
+<title>sync.S4 [U] - · S4: Decimal-string timestamp_ns / monotonic_nonce</title>
+<rect x="2884" y="362" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2892" y="381" font-size="11" font-weight="bold" fill="#1E293B">[U] sync.S4</text>
+<text x="2892" y="399" font-size="10" fill="#1E293B">-</text>
+</g>
+<g class="node" data-node-id="sync.S5" data-status="V">
+<title>sync.S5 [V] osiris_cli/quarantine.py:QuarantineQueue · S5: Conflict quarantine</title>
+<rect x="2884" y="420" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2892" y="439" font-size="11" font-weight="bold" fill="#FFFFFF">[V] sync.S5</text>
+<text x="2892" y="457" font-size="10" fill="#FFFFFF">osiris_cli/quarantine.py:QuarantineQu…</text>
+</g>
+<g class="node" data-node-id="sync.S6" data-status="U">
+<title>sync.S6 [U] - · S6: Quarantine prefix staging ($OSIRIS_HOME/.quarantine/&lt;sha256_prefix&gt;/)</title>
+<rect x="2884" y="478" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2892" y="497" font-size="11" font-weight="bold" fill="#1E293B">[U] sync.S6</text>
+<text x="2892" y="515" font-size="10" fill="#1E293B">-</text>
+</g>
+<g class="node" data-node-id="sync.S7" data-status="U">
+<title>sync.S7 [U] - · S7: Cert-preserving rollback</title>
+<rect x="2884" y="536" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2892" y="555" font-size="11" font-weight="bold" fill="#1E293B">[U] sync.S7</text>
+<text x="2892" y="573" font-size="10" fill="#1E293B">-</text>
+</g>
+<g class="node" data-node-id="sync.S8" data-status="V">
+<title>sync.S8 [V] osiris_cli/sync/cli.py:FORBIDDEN_SECRET_PATTERNS · S8: Default-deny secret exclusion</title>
+<rect x="2884" y="594" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2892" y="613" font-size="11" font-weight="bold" fill="#FFFFFF">[V] sync.S8</text>
+<text x="2892" y="631" font-size="10" fill="#FFFFFF">osiris_cli/sync/cli.py:FORBIDDEN_SECR…</text>
+</g>
+<g class="node" data-node-id="sync.S9" data-status="V">
+<title>sync.S9 [V] payload_gate.py:check_payload · S9: Pre-promotion RFC 8785 + SYS-025 AST check</title>
+<rect x="2884" y="652" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2892" y="671" font-size="11" font-weight="bold" fill="#FFFFFF">[V] sync.S9</text>
+<text x="2892" y="689" font-size="10" fill="#FFFFFF">payload_gate.py:check_payload</text>
+</g>
+<g class="node" data-node-id="sync.governance_pin" data-status="V">
+<title>sync.governance_pin [V] osiris_cli/sync/cli.py:run_sync_command · osiris-governance pin (91412450) for osiris.sync.v1</title>
+<rect x="2884" y="710" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2892" y="729" font-size="11" font-weight="bold" fill="#FFFFFF">[V] sync.governance_pin</text>
+<text x="2892" y="747" font-size="10" fill="#FFFFFF">osiris_cli/sync/cli.py:run_sync_comma…</text>
+</g>
+</g>
+<g id="subsystems" font-size="11" fill="#1E293B">
+<text x="24" y="800" font-size="13" font-weight="bold">Subsystems</text>
+<text x="24" y="820" font-weight="bold">Physics research</text>
+<text x="40" y="836">bounds checks on a claimed number -- /physics</text>
+<text x="40" y="852">claim verdicts with their evidence -- /legit</text>
+<text x="40" y="868">abstracts ranked as evidence candidates for a claim (no verdict) -- /retrieval query</text>
+<text x="40" y="884">formal model builder (variables, units, symmetries) -- osiris_cli/physics_model.py · /physics model</text>
+<text x="40" y="900">prediction against the standard-theory value -- osiris_cli/physics_model.py · /physics compare · /physics refs</text>
+<text x="24" y="916" font-weight="bold">Quantum research</text>
+<text x="40" y="932">simulator-first experiment brief -- /experiment</text>
+<text x="40" y="948">ledger row written before any IBM submission -- dnalang-core backends/ibm.py</text>
+<text x="40" y="964">Aer ground truth for decoupling search -- bridge/noise.py</text>
+<text x="40" y="980">a hardware-readiness gate in OSIRIS (resource model, noise sensitivity sweep) -- osiris_cli/quantum_readiness.py · /readiness · /experiment readiness</text>
+<text x="24" y="996" font-weight="bold">Edge provisioning &amp; administration</text>
+<text x="40" y="1012">multi-substrate discovery + UEFI-FFU vs MTP USB state guard -- osiris_cli/edge_provisioner.py · /provision status</text>
+<text x="40" y="1028">declarative dna::}{::lang regulatory &amp; rule edge runtime (64-step budget) -- osiris_cli/dnalang/edge_organism.py · /provision simulate</text>
+<text x="40" y="1044">verifiable LF-clean .ppkg / Termux bundle stager + dnalang Ledger -- osiris_cli/edge_provisioner.py · /provision stage|verify</text>
+</g>
+</svg>
