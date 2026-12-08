@@ -1,0 +1,53 @@
+{
+  "calibration_last_update": "2026-12-08T16:07:31-05:00",
+  "credential_provenance": {
+    "channel": "ibm_quantum_platform",
+    "credential_basename": null,
+    "credential_source": "IBM_QUANTUM_TOKEN_env",
+    "instance_alias": "open-instance",
+    "key_created_at": null,
+    "key_file_sha256_prefix16": "588521f3a20efd91"
+  },
+  "dry_run": false,
+  "gate_violations": [],
+  "job_id": "dcc847ntgevs73f09cig",
+  "job_metadata": {
+    "backend": "ibm_fez",
+    "creation_date": "2026-12-08T17:18:07.046495-05:00",
+    "job_id": "dcc847ntgevs73f09cig",
+    "qiskit_version": "qiskit_ibm_runtime-0.52.1,qiskit-2.6.2*,qiskit_aer-0.18.4",
+    "status": "DONE",
+    "timestamps": {
+      "created": "2026-12-08T22:18:07.046495Z",
+      "finished": "2026-12-08T22:18:45.750337Z",
+      "running": "2026-12-08T22:18:08.394039Z"
+    },
+    "usage": {
+      "qpu_charge_time_seconds": 19,
+      "resource_units": 0.304433,
+      "status": "complete"
+    }
+  },
+  "preregistration_md_sha256": "7ec047a288e5d5addfd923e30dcfe5ab218ae3b5949621be1c540a0dae3b331a",
+  "prior_failed_job_ids": [],
+  "protocol_id": "OSIRIS-ECHO-FEZ-CONFIRM",
+  "qpy_sha256": "538af9bec5fd1ab2536272e5b33c50021d4e87247cb6f84cbbb415df3b406011",
+  "quota_after_s": 481.0,
+  "quota_remaining_s": 500.0,
+  "raw_counts_gz_sha256": "4a314c6ce27afd77f3a79ede8e94d34b9f7b60cba4979a4b9e9734bb5ecb75e3",
+  "results": {
+    "delta_primary_vs_fresh_cal": 0.218182,
+    "delta_secondary_vs_frozen_cal": 0.242424,
+    "execution_tier": "HARDWARE_ATTESTED",
+    "mean_echo_return": 0.571094,
+    "mean_identity_return": 0.921224,
+    "mean_overrot_return": 0.55599,
+    "spearman_echo": 0.90303,
+    "spearman_fresh_calibration": 0.684848,
+    "spearman_frozen_calibration": 0.660606,
+    "spearman_topology": 0.309091
+  },
+  "status": "COMPLETE",
+  "submitted_utc": "2026-12-08T22:18:05.682109+00:00",
+  "window": 6
+}
