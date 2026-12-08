@@ -4,6 +4,12 @@ Status, 2026-12-07: rungs 1 and 2 are at gate G0 (designed offline, predictions
 frozen, preregistrations drafted); rungs 3 to 5 are plans. Everything in this
 change is CLASSICAL_SIMULATOR: no job was staged or submitted.
 
+Update, 2026-12-08: the G1 numerical check passes for rungs 1 and 2.
+`experiments/np_pathway/g1_clean_room.py` shares no code with `np_pathway.py`, dnalang or qiskit. It reproduces
+every ideal curve in `predictions.json` to within 1e-6, and NP-01 also from the Hamiltonian directly. Its output is
+`g1_clean_room.json`. The same agent that wrote G0 wrote that check, so the G1 gate stays open until a different
+reviewer signs off. G2 (the staging tool) is not written, and nothing was staged or submitted.
+
 ## 1. What the pathway can claim
 
 "Novel physics" here means new measurements of many-body quantum dynamics —
