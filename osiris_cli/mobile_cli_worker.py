@@ -568,7 +568,11 @@ def build_worker_handler(
     ollama_caller: Optional[Callable[..., Tuple[bool, str, str]]] = None,
     worker_identity: Optional[WorkerEd25519Identity] = None,
 ):
-    identity = worker_identity if worker_identity is not None else WorkerEd25519Identity.load_or_create()
+    identity = (
+        worker_identity
+        if worker_identity is not None
+        else WorkerEd25519Identity(Ed25519PrivateKey.generate())
+    )
 
     class CliWorkerHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
@@ -602,7 +606,7 @@ def build_worker_handler(
                 ol = probe_local_ollama(ollama_url=ollama_url, timeout=1.2)
                 now_ms = int(time.time() * 1000)
                 health_body: Dict[str, Any] = {
-                    "schema": "osiris.cli-worker.v2",
+                    "schema": "osiris.cli-worker.v1",
                     "status": "ONLINE",
                     "node_id": "node_beta_rtx5070ti",
                     "ollama_online": bool(ol.get("online", False)),
