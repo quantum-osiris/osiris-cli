@@ -137,3 +137,99 @@ def test_repl_ingest_command_records_governed_unlearned_exchange_and_verifies(
     osiris_repl.dispatch_command(state, f"/ingest verify {expected_sha}")
     verify_out = capsys.readouterr().out
     assert "Artifact VERIFIED (OK)" in verify_out
+
+
+@pytest.mark.parametrize("byte_size", [31_999, 32_000, 32_001, 64_000, 1_048_576])
+def test_streaming_ingest_exact_byte_boundaries_and_context_budget_retrieval(
+    tmp_path: Path, monkeypatch, byte_size: int
+) -> None:
+    """WP3: Exact byte-for-byte round trips across 31,999 / 32,000 / 32,001 / 64,000 / 1,048,576 B."""
+    osiris_home = tmp_path / "home"
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    monkeypatch.setenv("OSIRIS_HOME", str(osiris_home))
+
+    # Deterministic patterned payload crossing 64 KiB streaming chunk boundaries + CRLF
+    block = b"OPENQASM 3.0;\r\nh q[0];  \r\ncx q[0], q[1];\r\n\r\n"
+    repeats = (byte_size // len(block)) + 1
+    payload = (block * repeats)[:byte_size]
+    assert len(payload) == byte_size
+
+    fpath = ws / f"fixture_{byte_size}.qasm"
+    fpath.write_bytes(payload)
+
+    art = artifact_ingest.ingest_file_artifact(
+        fpath,
+        workspace_root=ws,
+        owner="research_designer",
+        artifact_kind="validated_scientific_evidence",
+        osiris_home=osiris_home,
+    )
+    assert art.byte_length == byte_size
+    assert art.sha256 == hashlib.sha256(payload).hexdigest()
+    assert art.owner == "research_designer"
+    assert art.artifact_kind == "validated_scientific_evidence"
+    assert art.training_eligible is False
+    assert art.learnable is False
+    assert Path(art.blob_path).read_bytes() == payload
+
+    retrieved = artifact_ingest.retrieve_attributed_artifact(
+        art.sha256, max_context_bytes=32_000, osiris_home=osiris_home
+    )
+    assert retrieved["byte_length"] == byte_size
+    assert retrieved["owner"] == "research_designer"
+    assert retrieved["training_eligible"] is False
+    if byte_size <= 32_000:
+        assert retrieved["truncated_for_context"] is False
+        assert retrieved["excerpt_bytes"] == byte_size
+    else:
+        assert retrieved["truncated_for_context"] is True
+        assert retrieved["excerpt_bytes"] == 32_000
+
+
+def test_scientific_manifest_strict_validation_and_cli_entrypoint(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    """WP3: Reject truncated/NaN/incomplete scientific manifests and forbid direct training enrollment."""
+    osiris_home = tmp_path / "home"
+    monkeypatch.setenv("OSIRIS_HOME", str(osiris_home))
+
+    with pytest.raises(artifact_ingest.ArtifactIngestDeniedError):
+        artifact_ingest.ingest_bytes_artifact(
+            b"data",
+            artifact_kind="eligible_training_sample",
+            osiris_home=osiris_home,
+        )
+
+    valid_manifest = json.dumps(
+        {
+            "byte_length": 512,
+            "execution_class": "CLASSICAL_SIMULATOR",
+            "hardware": False,
+            "schema": "osiris.experiment.manifest.v1",
+            "sha256": "a" * 64,
+        }
+    )
+    parsed = artifact_ingest.validate_scientific_manifest(valid_manifest)
+    assert parsed["execution_class"] == "CLASSICAL_SIMULATOR"
+
+    bad_manifests = [
+        "",
+        '{"schema": "osiris.v1", "sha256": "' + ("a" * 64),  # truncated JSON
+        '{"schema": "osiris.v1", "sha256": "' + ("a" * 64) + '", "byte_length": 10, "execution_class": "CLASSICAL_SIMULATOR", "fidelity": NaN}',
+        '{"schema": "osiris.v1", "sha256": "short", "byte_length": 10, "execution_class": "CLASSICAL_SIMULATOR"}',
+        '{"schema": "osiris.v1", "sha256": "' + ("a" * 64) + '", "byte_length": 10, "execution_class": "CLASSICAL_SIMULATOR", "hardware": true}',
+    ]
+    for bad in bad_manifests:
+        with pytest.raises(artifact_ingest.ScientificManifestError):
+            artifact_ingest.validate_scientific_manifest(bad)
+
+    f = tmp_path / "cli_sample.dna"
+    f.write_bytes(b"organism Bell {}\n")
+    rc = artifact_ingest.run_ingest_cli([str(f), "--owner", "analyst", "--json"])
+    assert rc == 0
+    out_json = json.loads(capsys.readouterr().out)
+    assert out_json["ok"] is True and out_json["owner"] == "analyst" and out_json["training_eligible"] is False
+    rc_v = artifact_ingest.run_ingest_cli(["verify", out_json["sha256"], "--json"])
+    assert rc_v == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True

@@ -33,7 +33,18 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, BinaryIO, Dict, FrozenSet, Iterator, List, Mapping, Optional, Tuple
+from typing import (
+    Any,
+    BinaryIO,
+    Callable,
+    Dict,
+    FrozenSet,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Tuple,
+)
 
 from .. import chain_lock
 
@@ -60,6 +71,29 @@ class ExecutionClass(str, Enum):
     CLASSICAL_SIMULATOR = "CLASSICAL_SIMULATOR"
     HARDWARE_EMULATOR = "HARDWARE_EMULATOR"
     PHYSICAL_QPU = "PHYSICAL_QPU"
+
+
+class QpuLifecycleState(str, Enum):
+    VALIDATED_DRY_RUN = "VALIDATED_DRY_RUN"
+    LOCAL_SIMULATED = "LOCAL_SIMULATED"
+    AUTHORIZED_STAGED = "AUTHORIZED_STAGED"
+    DISPATCH_IN_FLIGHT = "DISPATCH_IN_FLIGHT"
+    UNCERTAIN_SUBMISSION_RECONCILE_REQUIRED = "UNCERTAIN_SUBMISSION_RECONCILE_REQUIRED"
+    PROVIDER_CONFIRMED = "PROVIDER_CONFIRMED"
+    RECONCILED_NOT_SUBMITTED = "RECONCILED_NOT_SUBMITTED"
+    DENIED = "DENIED"
+
+
+_DISPOSITION_TO_LIFECYCLE: Dict[str, QpuLifecycleState] = {
+    "DRY_RUN_VALIDATED": QpuLifecycleState.VALIDATED_DRY_RUN,
+    "SIMULATOR_ACCEPTED": QpuLifecycleState.LOCAL_SIMULATED,
+    "AUTHORIZED_STAGED": QpuLifecycleState.AUTHORIZED_STAGED,
+    "DISPATCH_IN_FLIGHT": QpuLifecycleState.DISPATCH_IN_FLIGHT,
+    "UNCERTAIN_SUBMISSION_RECONCILE_REQUIRED": QpuLifecycleState.UNCERTAIN_SUBMISSION_RECONCILE_REQUIRED,
+    "PROVIDER_CONFIRMED": QpuLifecycleState.PROVIDER_CONFIRMED,
+    "RECONCILED_NOT_SUBMITTED": QpuLifecycleState.RECONCILED_NOT_SUBMITTED,
+    "DENIED": QpuLifecycleState.DENIED,
+}
 
 
 class QpuGovernanceDeniedError(RuntimeError):
@@ -201,6 +235,7 @@ class QpuLedgerVerification:
     spent_budget_usd: float
     spent_open_plan_seconds: float
     consumed_grants: FrozenSet[str]
+    unresolved_uncertain_runs: FrozenSet[str] = frozenset()
     detail: str = ""
 
 
@@ -225,6 +260,9 @@ def verify_qpu_gateway_ledger_bytes(raw: bytes) -> QpuLedgerVerification:
     spent_usd = 0.0
     spent_open_plan_s = 0.0
     consumed: set[str] = set()
+    uncertain_runs: set[str] = set()
+    reconciled_refunds: Dict[str, Tuple[float, float]] = {}
+    in_flight_costs: Dict[str, Tuple[float, float]] = {}
 
     for line_no, raw_line in enumerate(text.splitlines(), 1):
         if not raw_line.strip():
@@ -304,13 +342,33 @@ def verify_qpu_gateway_ledger_bytes(raw: bytes) -> QpuLedgerVerification:
                 detail=f"line {line_no} invalid numeric spend field",
             )
 
-        if row.get("disposition") == "AUTHORIZED_STAGED":
+        disp = row.get("disposition")
+        run_id_val = str(row.get("run_id", ""))
+        is_ibm_hw = str(row.get("provider", "")).lower() == "ibm" and row.get("hardware") is True
+        if disp in ("AUTHORIZED_STAGED", "DISPATCH_IN_FLIGHT"):
             spent_usd += float(cost_val)
-            if str(row.get("provider", "")).lower() == "ibm" and row.get("hardware") is True:
+            if is_ibm_hw:
                 spent_open_plan_s += float(rt_val)
             grant_sha = row.get("grant_sha256")
             if isinstance(grant_sha, str) and grant_sha:
                 consumed.add(grant_sha)
+            if disp == "AUTHORIZED_STAGED" and run_id_val:
+                in_flight_costs[run_id_val] = (float(cost_val), float(rt_val) if is_ibm_hw else 0.0)
+            if disp == "DISPATCH_IN_FLIGHT" and run_id_val:
+                uncertain_runs.add(run_id_val)
+                if run_id_val not in in_flight_costs:
+                    in_flight_costs[run_id_val] = (float(cost_val), float(rt_val) if is_ibm_hw else 0.0)
+        elif disp == "UNCERTAIN_SUBMISSION_RECONCILE_REQUIRED" and run_id_val:
+            uncertain_runs.add(run_id_val)
+        elif disp == "PROVIDER_CONFIRMED" and run_id_val:
+            uncertain_runs.discard(run_id_val)
+        elif disp == "RECONCILED_NOT_SUBMITTED" and run_id_val:
+            uncertain_runs.discard(run_id_val)
+            if run_id_val in in_flight_costs and run_id_val not in reconciled_refunds:
+                c_ref, rt_ref = in_flight_costs[run_id_val]
+                reconciled_refunds[run_id_val] = (c_ref, rt_ref)
+                spent_usd = max(0.0, spent_usd - c_ref)
+                spent_open_plan_s = max(0.0, spent_open_plan_s - rt_ref)
 
         expected_prev = hashlib.sha256(raw_line.encode("utf-8")).hexdigest()
         expected_seq += 1
@@ -323,6 +381,7 @@ def verify_qpu_gateway_ledger_bytes(raw: bytes) -> QpuLedgerVerification:
         spent_budget_usd=round(spent_usd, 4),
         spent_open_plan_seconds=round(spent_open_plan_s, 2),
         consumed_grants=frozenset(consumed),
+        unresolved_uncertain_runs=frozenset(uncertain_runs),
     )
 
 
@@ -422,6 +481,7 @@ class QpuSubmissionReceipt:
     staging_id: Optional[str] = None
     local_execution_id: Optional[str] = None
     estimate_source: str = ESTIMATE_SOURCE_EMBEDDED_HEURISTIC
+    lifecycle_state: QpuLifecycleState = QpuLifecycleState.VALIDATED_DRY_RUN
 
 
 class QpuBackend(ABC):
@@ -447,8 +507,12 @@ class QpuBackend(ABC):
             errors.append("run_id must be non-empty")
         if not _QASM_RE.search(request.qasm_source or ""):
             errors.append("qasm_source must contain a valid OPENQASM 2.0 or 3.0 header")
-        if request.shots <= 0 or request.shots > max_shots:
+        if isinstance(request.shots, bool) or not isinstance(request.shots, int):
+            errors.append("shots must be an integer")
+        elif request.shots <= 0 or request.shots > max_shots:
             errors.append(f"shots ({request.shots}) must be in 1..{max_shots}")
+        if isinstance(request.optimization_level, bool) or not isinstance(request.optimization_level, int):
+            errors.append("optimization_level must be an integer")
         return errors
 
 
@@ -611,6 +675,12 @@ class GovernedQpuGateway:
         remaining_budget_usd: float = 0.0,
         remaining_open_plan_seconds: float = 582.0,
     ) -> None:
+        if isinstance(max_shots_ceiling, bool) or not isinstance(max_shots_ceiling, int) or max_shots_ceiling <= 0:
+            raise ValueError("max_shots_ceiling must be a positive integer")
+        if not _is_finite_nonneg_number(remaining_budget_usd):
+            raise ValueError("remaining_budget_usd must be a finite non-negative number")
+        if not _is_finite_nonneg_number(remaining_open_plan_seconds):
+            raise ValueError("remaining_open_plan_seconds must be a finite non-negative number")
         self._ledger_path = Path(ledger_path)
         self._grant_secret = grant_secret
         self._allowed_targets: FrozenSet[str] = (
@@ -672,6 +742,7 @@ class GovernedQpuGateway:
             if request.operator_grant_token
             else None
         )
+        lifecycle = _DISPOSITION_TO_LIFECYCLE.get(disposition, QpuLifecycleState.DENIED)
         ts = _utc_now()
         body = {
             "disposition": disposition,
@@ -682,6 +753,7 @@ class GovernedQpuGateway:
             "execution_class": estimate.execution_class.value,
             "grant_sha256": grant_sha256,
             "hardware": estimate.hardware,
+            "lifecycle_state": lifecycle.value,
             "local_execution_id": local_execution_id,
             "noise_model_enabled": request.noise_model_enabled,
             "optimization_level": request.optimization_level,
@@ -723,6 +795,7 @@ class GovernedQpuGateway:
             staging_id=staging_id,
             local_execution_id=local_execution_id,
             estimate_source=estimate.estimate_source,
+            lifecycle_state=lifecycle,
         )
 
     def submit(self, request: QpuJobRequest, *, now_epoch_s: Optional[int] = None) -> QpuSubmissionReceipt:
@@ -747,6 +820,13 @@ class GovernedQpuGateway:
             self._remaining_budget_usd = effective_remaining_usd
             self._remaining_open_plan_seconds = effective_remaining_open_plan_s
             self._consumed_grants.update(state.consumed_grants)
+
+            if request.run_id in state.unresolved_uncertain_runs:
+                raise QpuGovernanceDeniedError(
+                    f"Run {request.run_id!r} has an unresolved in-flight/uncertain submission; reconcile before retrying",
+                    reason_code="UNCERTAIN_SUBMISSION_PENDING_RECONCILIATION",
+                    receipt_sha256="",
+                )
 
             provider_key = request.provider.lower()
             backend = self._backends.get(provider_key)
@@ -967,3 +1047,172 @@ class GovernedQpuGateway:
                     0.0, round(effective_remaining_open_plan_s - estimate.estimated_runtime_seconds, 2)
                 )
             return rec
+
+    def reconcile_uncertain_submissions(self) -> List[str]:
+        """Return sorted run_ids currently stuck in DISPATCH_IN_FLIGHT or UNCERTAIN_SUBMISSION_RECONCILE_REQUIRED."""
+        state = verify_qpu_gateway_ledger(self._ledger_path)
+        if not state.ok:
+            raise QpuGovernanceDeniedError(
+                f"Cannot inspect QPU ledger ({state.reason_code}: {state.detail})",
+                reason_code=state.reason_code,
+                receipt_sha256="",
+            )
+        return sorted(state.unresolved_uncertain_runs)
+
+    def dispatch_with_adapter(
+        self,
+        request: QpuJobRequest,
+        adapter_fn: Callable[[QpuJobRequest], str],
+        *,
+        now_epoch_s: Optional[int] = None,
+    ) -> QpuSubmissionReceipt:
+        """Crash-safe two-phase live dispatch: records DISPATCH_IN_FLIGHT before calling `adapter_fn`,
+        then records PROVIDER_CONFIRMED (with vendor job ID) or UNCERTAIN_SUBMISSION_RECONCILE_REQUIRED."""
+        if request.dry_run:
+            return self.submit(request, now_epoch_s=now_epoch_s)
+
+        with _exclusive_ledger_handle(self._ledger_path) as fh:
+            fh.seek(0)
+            state = verify_qpu_gateway_ledger_bytes(fh.read())
+            if not state.ok:
+                raise QpuGovernanceDeniedError(
+                    f"QPU audit ledger failed integrity verification ({state.reason_code}: {state.detail})",
+                    reason_code=state.reason_code,
+                    receipt_sha256="",
+                )
+            if request.run_id in state.unresolved_uncertain_runs:
+                raise QpuGovernanceDeniedError(
+                    f"Run {request.run_id!r} requires uncertain-submission reconciliation before re-dispatch",
+                    reason_code="UNCERTAIN_SUBMISSION_PENDING_RECONCILIATION",
+                    receipt_sha256="",
+                )
+
+        # Phase 1: run full authorization & budget reservation (commits AUTHORIZED_STAGED)
+        staged = self.submit(request, now_epoch_s=now_epoch_s)
+        if staged.disposition != "AUTHORIZED_STAGED":
+            return staged
+
+        backend = self._backends[request.provider.lower()]
+        estimate = backend.estimate(request)
+        with _exclusive_ledger_handle(self._ledger_path) as fh:
+            fh.seek(0)
+            st1 = verify_qpu_gateway_ledger_bytes(fh.read())
+            # Phase 1b: mark in-flight with $0 incremental cost (cost already reserved by AUTHORIZED_STAGED)
+            zero_est = QpuCostEstimate(
+                provider=estimate.provider,
+                target_backend=estimate.target_backend,
+                execution_class=estimate.execution_class,
+                hardware=estimate.hardware,
+                shots=estimate.shots,
+                estimated_cost_usd=0.0,
+                estimated_runtime_seconds=0.0,
+                notes="two-phase dispatch in-flight marker",
+            )
+            self._write_locked_receipt(
+                fh,
+                seq=st1.entries + 1,
+                prev_hash=st1.head_sha256,
+                request=request,
+                estimate=zero_est,
+                disposition="DISPATCH_IN_FLIGHT",
+                reason_code="ADAPTER_DISPATCH_STARTED",
+                staging_id=staged.staging_id,
+            )
+
+        # Phase 2: invoke provider adapter outside ledger lock; quarantine on transport uncertainty
+        try:
+            vendor_job_id = adapter_fn(request)
+            if not isinstance(vendor_job_id, str) or not vendor_job_id.strip():
+                raise RuntimeError("Adapter returned an empty provider_job_id")
+            vendor_job_id = vendor_job_id.strip()
+        except Exception as exc:
+            with _exclusive_ledger_handle(self._ledger_path) as fh:
+                fh.seek(0)
+                st_err = verify_qpu_gateway_ledger_bytes(fh.read())
+                uncertain_rec = self._write_locked_receipt(
+                    fh,
+                    seq=st_err.entries + 1,
+                    prev_hash=st_err.head_sha256,
+                    request=request,
+                    estimate=zero_est,
+                    disposition="UNCERTAIN_SUBMISSION_RECONCILE_REQUIRED",
+                    reason_code="ADAPTER_TRANSPORT_UNCERTAIN",
+                    provider_job_id=None,
+                    staging_id=staged.staging_id,
+                )
+            raise QpuGovernanceDeniedError(
+                f"Adapter transport failed after in-flight marker; quarantined for reconciliation: {exc}",
+                reason_code="UNCERTAIN_SUBMISSION_RECONCILE_REQUIRED",
+                receipt_sha256=uncertain_rec.receipt_sha256,
+            ) from exc
+
+        with _exclusive_ledger_handle(self._ledger_path) as fh:
+            fh.seek(0)
+            st_ok = verify_qpu_gateway_ledger_bytes(fh.read())
+            return self._write_locked_receipt(
+                fh,
+                seq=st_ok.entries + 1,
+                prev_hash=st_ok.head_sha256,
+                request=request,
+                estimate=estimate,
+                disposition="PROVIDER_CONFIRMED",
+                reason_code="LIVE_PROVIDER_JOB_CONFIRMED",
+                provider_job_id=vendor_job_id,
+                staging_id=staged.staging_id,
+            )
+
+    def resolve_uncertain_submission(
+        self,
+        request: QpuJobRequest,
+        *,
+        confirmed_provider_job_id: Optional[str],
+    ) -> QpuSubmissionReceipt:
+        """Reconcile an uncertain in-flight run to PROVIDER_CONFIRMED or RECONCILED_NOT_SUBMITTED."""
+        backend = self._backends[request.provider.lower()]
+        estimate = backend.estimate(request)
+        zero_est = QpuCostEstimate(
+            provider=estimate.provider,
+            target_backend=estimate.target_backend,
+            execution_class=estimate.execution_class,
+            hardware=estimate.hardware,
+            shots=estimate.shots,
+            estimated_cost_usd=0.0,
+            estimated_runtime_seconds=0.0,
+            notes="uncertain submission reconciliation",
+        )
+        with _exclusive_ledger_handle(self._ledger_path) as fh:
+            fh.seek(0)
+            state = verify_qpu_gateway_ledger_bytes(fh.read())
+            if not state.ok:
+                raise QpuGovernanceDeniedError(
+                    f"QPU audit ledger failed verification ({state.reason_code})",
+                    reason_code=state.reason_code,
+                    receipt_sha256="",
+                )
+            if request.run_id not in state.unresolved_uncertain_runs:
+                raise QpuGovernanceDeniedError(
+                    f"Run {request.run_id!r} has no pending uncertain submission to reconcile",
+                    reason_code="NO_UNCERTAIN_SUBMISSION_FOR_RUN",
+                    receipt_sha256="",
+                )
+            if confirmed_provider_job_id and confirmed_provider_job_id.strip():
+                return self._write_locked_receipt(
+                    fh,
+                    seq=state.entries + 1,
+                    prev_hash=state.head_sha256,
+                    request=request,
+                    estimate=estimate,
+                    disposition="PROVIDER_CONFIRMED",
+                    reason_code="RECONCILED_PROVIDER_CONFIRMED",
+                    provider_job_id=confirmed_provider_job_id.strip(),
+                )
+            return self._write_locked_receipt(
+                fh,
+                seq=state.entries + 1,
+                prev_hash=state.head_sha256,
+                request=request,
+                estimate=zero_est,
+                disposition="RECONCILED_NOT_SUBMITTED",
+                reason_code="RECONCILED_CONFIRMED_ABSENT_AT_PROVIDER",
+                provider_job_id=None,
+            )

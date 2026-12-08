@@ -41,6 +41,7 @@ class CommandRequest:
     timeout_s: Optional[float] = None
     skill: Optional[str] = None  # set when origin == "skill"
     root: Optional[str] = None  # confinement root for cwd; None means the checkout root
+    require_os_containment: bool = False  # fail closed unless verified OS containment (proot) is active
 
 
 @dataclass(frozen=True)
