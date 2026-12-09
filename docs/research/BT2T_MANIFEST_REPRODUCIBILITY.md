@@ -34,9 +34,10 @@ The numpy and scipy versions are the same on both. The library version is not th
 
 ## Field-by-field comparison
 
-`scripts/bt2t_manifest_regeneration_diff.py` regenerated each manifest and diffed every leaf against the committed file. It was run with the
-default OpenBLAS threading, with `OPENBLAS_NUM_THREADS` = 1 and 4, and with `OPENBLAS_CORETYPE=Zen` at 4 and 2
-threads.
+`scripts/bt2t_manifest_regeneration_diff.py` regenerated each manifest and diffed every leaf against the committed
+file. It was run with the default OpenBLAS threading, with `OPENBLAS_NUM_THREADS` = 1 and 4, with
+`OPENBLAS_CORETYPE=Zen` at 1, 2 and 4 threads, and with `OPENBLAS_CORETYPE=Haswell` at 4 threads. No setting
+reproduced the committed bytes: every run differed in 3–4 BT2T-002, 3–4 BT2T-003 and 37–41 BT2T-004 leaves.
 
 - **Exact fields are identical in every run.** That covers the circuit and encoding hashes, CX and gate counts,
   string labels, integer parameters, `null`s and every check boolean.
@@ -61,8 +62,8 @@ and `expm`. Their last bits depend on the order of floating-point reductions.
 - **Thread count (demonstrated).** OpenBLAS's blocking and reduction order depend on the number of threads;
   changing it changes which residuals differ.
 - **Instruction-set kernel (plausible, NOT VERIFIED).** It also depends on the kernel OpenBLAS dispatches for
-  the CPU, for example AVX2 or AVX-512. Forcing the Zen kernel on this AVX2 machine did not reproduce the
-  committed bytes. An AVX-512 kernel on the CI runner remains a candidate, but this CPU cannot execute it.
+  the CPU, for example AVX2 or AVX-512. Forcing the Zen or Haswell kernels on this AVX2 machine did not
+  reproduce the committed bytes. An AVX-512 kernel on the CI runner remains a candidate, but this CPU cannot execute it.
 
 Quantities that are mathematically zero are where this bites. The generators round floats to 13 significant
 digits (`_clean_float`, `.12e`) before hashing. Relative rounding cannot remove an absolute noise floor: for a
@@ -97,8 +98,8 @@ the byte-equality assertion in the three tests:
 - strict mode;
 - a check that each published manifest still matches its paper's `SHA256SUMS.txt` pin.
 
-**Result on Node Beta:** the three manifest tests and the new tests pass (63 passed in the four files). Before
-this change they failed on the same machine at `1b030d53`.
+**Result on Node Beta:** the four affected test files pass (63 passed), and so does the full suite (4254 passed,
+42 skipped, exit 0, in 13 min 19 s). On the same machine at `1b030d53` the three manifest tests failed.
 
 Why this is not a weaker test: byte equality tested the BLAS build and the thread pool, not the experiment code.
 Every field that identifies the experiment is still compared exactly. The approximate fields are compared at a
