@@ -315,7 +315,9 @@ def test_manifest_bt2t004_determinism_and_rfc8785_jcs(
         and importlib.util.find_spec("pytket") is not None
     ):
         regen_text = json.dumps(live_manifest, indent=2, sort_keys=True) + "\n"
-        assert regen_text == saved_text
+        from tests._numeric_manifest import assert_regeneration_reproduces
+
+        assert_regeneration_reproduces(saved_text, saved, live_manifest, regen_text)
 
 
 def test_offline_pure_numpy_execution_without_qiskit_pytket_or_rfc8785() -> None:
