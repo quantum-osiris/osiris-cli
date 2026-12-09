@@ -1,0 +1,48 @@
+{
+  "title": "A 16-CZ echo probe ranked qubit placements modestly better than fresh calibration data: a preregistered six-window test on one IBM Heron r2 processor",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "publication_date": "2026-12-09",
+  "creators": [
+    {
+      "name": "Davis, Devin Phillip",
+      "affiliation": "Agile Defense Systems LLC"
+    }
+  ],
+  "description": "<p><strong>Version 1.1.0</strong> corrects four statements in v1.0.0 (preregistration timing, one abstract phrase, two reference titles, data availability); no number changes. See the Correction notice in the PDF and <code>CANDIDATE_MANIFEST.json</code>.</p><p>Qubit placements on superconducting processors are usually chosen from the provider's published calibration data, which is measured before a job runs and can miss faults that matter for a given circuit. We preregistered a test of a cheap alternative: a 16-CZ echo circuit run on every candidate placement inside the same job. On the 156-qubit IBM Heron r2 processor ibm_fez we ran one frozen bundle of 240 circuits (10 vertex-disjoint five-qubit placements × 8 circuits × 3 interleaved blocks, 256 shots each) in each of six calibration windows over 8.3 days (6 jobs, 368,640 shots, 114 s of QPU time). In each window we ranked the placements by echo return, by a calibration score computed from properties fetched just before submission, and by a topology score, and measured each ranking by its Spearman correlation with mean success on three held-out workloads. The echo ranking's correlation averaged 0.836, against 0.695 for fresh calibration and 0.214 for topology. The preregistered primary statistic, the mean over windows of &rho;<sub>echo</sub> − max(&rho;<sub>C1</sub>, &rho;<sub>C3</sub>), was +0.141 with a 95% percentile-bootstrap interval of [+0.024, +0.230], which meets the preregistered criterion for SUPPORTED; the echo ranking led in 5 of 6 windows (exact sign test p = 0.22). The support is fragile: a Student-t interval, which was not preregistered, is [−0.011, +0.294], and against the calibration snapshot frozen at staging, which out-ranked the fresh snapshot in 5 of 6 windows, the same statistic was +0.069 [−0.067, +0.192], inconclusive. The data are consistent with a modest advantage for the echo probe on this one device and say nothing yet about other processors.</p><p><strong>Data in this record:</strong> raw counts, calibration snapshots and window records for all six windows (W1 <code>dc6opmuq4uuc73abuvdg</code>, W2 <code>dc75jsthdvas73btfqr0</code>, W3 <code>dc7gav5hdvas73bu3ch0</code>, W4 <code>dca0c6i47qes73bkasug</code>, W5 <code>dcbf3f06hquc73a90f2g</code>, W6 <code>dcc847ntgevs73f09cig</code>); the preregistration; the frozen QPY circuit bundle (sha256 <code>538af9bec5fd1ab2536272e5b33c50021d4e87247cb6f84cbbb415df3b406011</code>); the runner; and the scripts that recompute every number in the paper from the raw counts and regenerate the PDF, LaTeX source and figures. <code>SHA256SUMS.txt</code> lists the files with their repository paths.</p><p>Execution class: PHYSICAL_QPU (all six jobs DONE on <code>ibm_fez</code>); analysis is classical post-processing of unmitigated counts. Drafting and analysis code were assisted by Claude (Anthropic), an AI model.</p>",
+  "access_right": "open",
+  "license": "cc-by-4.0",
+  "version": "1.1.0",
+  "language": "eng",
+  "keywords": [
+    "superconducting qubits",
+    "IBM Heron r2",
+    "ibm_fez",
+    "qubit placement",
+    "layout selection",
+    "echo benchmark",
+    "calibration data",
+    "preregistration",
+    "confirmatory test",
+    "Spearman rank correlation",
+    "OSIRIS-ECHO-FEZ-CONFIRM"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.24407001",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.24406426",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.24988612",
+      "relation": "isNewVersionOf",
+      "scheme": "doi"
+    }
+  ],
+  "prereserve_doi": true
+}
