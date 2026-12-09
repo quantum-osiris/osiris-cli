@@ -25,7 +25,7 @@ endobj
 << /Type /Pages /Kids [10 0 R 12 0 R 14 0 R 16 0 R 18 0 R 20 0 R 22 0 R] /Count 7 >>
 endobj
 9 0 obj
-<< /Length 9653 >>
+<< /Length 9341 >>
 stream
 1 1 1 rg
 0 0 612.00 792.00 re f
@@ -49,7 +49,7 @@ BT /F2 7.4 Tf 0.118 0.161 0.231 rg 57.00 628.70 Td (Archive: ) Tj ET
 BT /F3 7.2 Tf 0.200 0.255 0.333 rg 87.95 628.70 Td (Zenodo \(DOI assigned on publication\)) Tj ET
 BT /F2 7.4 Tf 0.118 0.161 0.231 rg 57.00 618.30 Td (Version: ) Tj ET
 BT /F3 7.2 Tf 0.200 0.255 0.333 rg 87.95 618.30 Td (1.1.0: corrects v1.0.0 \(doi:10.5281/zenodo.24988612\); numbers unchanged) Tj ET
-q 0.60 w 0.988 0.988 0.992 rg 0.796 0.835 0.882 RG 48.00 414.70 516.00 185.20 re B Q
+q 0.60 w 0.988 0.988 0.992 rg 0.796 0.835 0.882 RG 48.00 402.90 516.00 197.00 re B Q
 BT /F2 8.4 Tf 0.059 0.090 0.165 rg 58.00 588.40 Td (ABSTRACT) Tj ET
 BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 576.90 Td (Qubit placements on superconducting processors are usually chosen from the provider's published calibration data, which is) Tj ET
 BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 565.10 Td (measured before a job runs and can miss faults that matter for a given circuit. We preregistered a test of a cheap alternative: a) Tj ET
@@ -61,52 +61,48 @@ BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 506.10 Td (topology score, and measured
 BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 494.30 Td (echo ranking's correlation averaged 0.836, against 0.695 for fresh calibration and 0.214 for topology. The preregistered primary) Tj ET
 BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 482.50 Td (statistic, the mean over windows of rho_echo - max\(rho_C1, rho_C3\), was +0.141 with a 95% percentile-bootstrap interval of) Tj ET
 BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 470.70 Td ([+0.024, +0.230], which meets the preregistered criterion for SUPPORTED; the echo ranking led in 5 of 6 windows \(exact sign) Tj ET
-BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 458.90 Td (test p = 0.22\). The support is fragile: a Student-t interval, which was not preregistered, is [-0.011, +0.294], and against the) Tj ET
-BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 447.10 Td (calibration snapshot frozen at staging, which out-ranked the fresh snapshot in 5 of 6 windows, the same statistic was +0.069) Tj ET
-BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 435.30 Td ([-0.067, +0.192], inconclusive. The data are consistent with a modest advantage for the echo probe on this one device and say) Tj ET
-BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 423.50 Td (nothing yet about other processors.) Tj ET
-BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 397.70 Td (Correction notice) Tj ET
-q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 392.70 m 564.00 392.70 l S Q
-q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 392.70 m 106.00 392.70 l S Q
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 382.00 Td (Version 1.1.0 corrects four statements in v1.0.0 \(doi:10.5281/zenodo.24988612\). No number in the paper changes: an) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 369.50 Td (independent re-implementation reproduced every number from the raw counts, and the archived scripts reproduce the archived) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 357.00 Td (numbers, PDF and figures byte for byte from the record alone.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 341.10 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 339.50 Td (Preregistration timing \(Design\). ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 196.12 339.50 Td (The commit time of the preregistration is recorded by git and is not independently attested;) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 327.30 Td (its first third-party timestamp \(GitHub pull request #95, 2026-12-01 07:01 UTC\) is after W1 and W2. v1.0.0 stated the commit) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 315.10 Td (time without this qualification.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 302.00 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 300.40 Td (Abstract. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 103.92 300.40 Td ("measured hours before a job runs" is now "measured before a job runs": the backend's properties timestamp was) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 288.20 Td (0.27-1.18 h old at submission in this study.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 275.10 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 273.50 Td (References. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 114.69 273.50 Td (The TMAP-02 and TMAP-04 titles now end with their series labels, as in their DataCite records.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 260.40 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 258.80 Td (Data availability. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 135.59 258.80 Td (Secret-derived key fingerprints are replaced in the public records, and the record's dependency on a module) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 246.60 Td (outside the archive is documented, with a script that checks closure.) Tj ET
-q 0.80 w 1.000 0.984 0.922 rg 0.992 0.902 0.541 RG 48.00 121.10 516.00 108.30 re B Q
-q 0.706 0.325 0.035 rg 48.00 121.10 3.20 108.30 re f Q
-BT /F2 8.8 Tf 0.471 0.208 0.059 rg 58.00 218.60 Td (PREREGISTERED RESULT AND ITS LIMITS) Tj ET
-q 0.706 0.325 0.035 rg 59.00 207.70 2.80 2.80 re f Q
-BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 206.10 Td (Primary \(echo vs. the better of fresh calibration C1 and topology C3\): mean Delta = +0.141, 95% bootstrap CI [+0.024, +0.230],) Tj ET
-BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 194.70 Td (so SUPPORTED under the preregistered rule.) Tj ET
-q 0.706 0.325 0.035 rg 59.00 182.90 2.80 2.80 re f Q
-BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 181.30 Td (Secondary \(vs. the frozen staging calibration C2, descriptive\): mean Delta = +0.069, CI [-0.067, +0.192], INCONCLUSIVE.) Tj ET
-BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 169.90 Td (Sign tests: 5/6 positive \(p = 0.22\) and 4/6 \(p = 0.69\).) Tj ET
-q 0.706 0.325 0.035 rg 59.00 158.10 2.80 2.80 re f Q
-BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 156.50 Td (Post hoc: a Student-t 95% interval for the primary mean, [-0.011, +0.294], includes zero; exact Wilcoxon signed-rank p = 0.094.) Tj ET
-BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 145.10 Td (Leaving out any one window gives a primary mean between +0.121 and +0.194.) Tj ET
-q 0.706 0.325 0.035 rg 59.00 133.30 2.80 2.80 re f Q
-BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 131.70 Td (Scope: one processor, one set of 10 placements, one calibration formula, six windows in 8.3 days.) Tj ET
-BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 108.10 Td (1. Introduction) Tj ET
-q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 103.10 m 564.00 103.10 l S Q
-q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 103.10 m 106.00 103.10 l S Q
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 92.40 Td (Compilers and users choose which physical qubits run a circuit largely from calibration data: the gate and readout error rates) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 79.90 Td (that the provider measures and publishes [1, 2, 3]. These numbers are averages measured at one time, while qubit properties) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 67.40 Td (fluctuate over minutes to hours [4, 5], so a ranking built from them can be stale when a job runs. Our earlier preregistered) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 458.90 Td (test p = 0.22\). The preregistration's git commit precedes the first window, but its earliest independent timestamp falls after the) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 447.10 Td (second. The support is also fragile: a Student-t interval, which was not preregistered, is [-0.011, +0.294], and against the) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 435.30 Td (calibration snapshot frozen at staging, which out-ranked the fresh snapshot in 5 of 6 windows, the same statistic was +0.069) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 423.50 Td ([-0.067, +0.192], inconclusive. The data are consistent with a modest advantage for the echo probe on this one device and say) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 411.70 Td (nothing yet about other processors.) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 385.90 Td (Correction notice) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 380.90 m 564.00 380.90 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 380.90 m 106.00 380.90 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 370.20 Td (Version 1.1.0 corrects four statements in v1.0.0 \(doi:10.5281/zenodo.24988612\) and makes the record self-contained. No number) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 357.70 Td (in the paper changes: an independent re-implementation reproduced every number from the raw counts, and the archived scripts) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 345.20 Td (regenerate the numbers and this paper from the files of this record alone.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 329.30 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 327.70 Td (Preregistration timing \(abstract, design, discussion, conclusion\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 330.06 327.70 Td (The commit time of the preregistration is recorded by git) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 315.50 Td (and is not independently attested; its first third-party timestamp \(GitHub pull request #95, 2026-12-01 07:01 UTC\) is after W1) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 303.30 Td (and W2. v1.0.0 stated the commit time without this qualification.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 290.20 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 288.60 Td (Calibration age \(abstract, methods\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 213.01 288.60 Td ("measured hours before a job runs" is now "measured before a job runs": the backend's) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 276.40 Td (properties timestamp was 0.27-1.18 h old at submission in this study.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 263.30 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 261.70 Td (References. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 114.69 261.70 Td (The TMAP-02 and TMAP-04 titles now end with their series labels, as in their DataCite records.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 248.60 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 247.00 Td (Data availability. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 135.59 247.00 Td (Secret-derived key fingerprints are replaced in the public records. The staging script no longer imports a) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 234.80 Td (module from outside the record when it is loaded, and the record now has a dependency lock, a complete checksum list and a) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 222.60 Td (script that reproduces the numbers and this paper from the record alone.) Tj ET
+q 0.80 w 1.000 0.984 0.922 rg 0.992 0.902 0.541 RG 48.00 97.10 516.00 108.30 re B Q
+q 0.706 0.325 0.035 rg 48.00 97.10 3.20 108.30 re f Q
+BT /F2 8.8 Tf 0.471 0.208 0.059 rg 58.00 194.60 Td (PREREGISTERED RESULT AND ITS LIMITS) Tj ET
+q 0.706 0.325 0.035 rg 59.00 183.70 2.80 2.80 re f Q
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 182.10 Td (Primary \(echo vs. the better of fresh calibration C1 and topology C3\): mean Delta = +0.141, 95% bootstrap CI [+0.024, +0.230],) Tj ET
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 170.70 Td (so SUPPORTED under the preregistered rule.) Tj ET
+q 0.706 0.325 0.035 rg 59.00 158.90 2.80 2.80 re f Q
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 157.30 Td (Secondary \(vs. the frozen staging calibration C2, descriptive\): mean Delta = +0.069, CI [-0.067, +0.192], INCONCLUSIVE.) Tj ET
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 145.90 Td (Sign tests: 5/6 positive \(p = 0.22\) and 4/6 \(p = 0.69\).) Tj ET
+q 0.706 0.325 0.035 rg 59.00 134.10 2.80 2.80 re f Q
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 132.50 Td (Post hoc: a Student-t 95% interval for the primary mean, [-0.011, +0.294], includes zero; exact Wilcoxon signed-rank p = 0.094.) Tj ET
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 121.10 Td (Leaving out any one window gives a primary mean between +0.121 and +0.194.) Tj ET
+q 0.706 0.325 0.035 rg 59.00 109.30 2.80 2.80 re f Q
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 107.70 Td (Scope: one processor, one set of 10 placements, one calibration formula, six windows in 8.3 days.) Tj ET
 q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 42.00 m 564.00 42.00 l S Q
 BT /F3 7.0 Tf 0.392 0.455 0.545 rg 48.00 29.00 Td (ibm_fez, 6 jobs \(W1-W6\)  |  OSIRIS-ECHO-FEZ-CONFIRM  |  PHYSICAL_QPU data) Tj ET
 BT /F2 7.6 Tf 0.200 0.255 0.333 rg 523.30 29.00 Td (Page 1 of 7) Tj ET
@@ -116,78 +112,77 @@ endobj
 << /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 9 0 R >>
 endobj
 11 0 obj
-<< /Length 8514 >>
+<< /Length 8637 >>
 stream
 1 1 1 rg
 0 0 612.00 792.00 re f
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 738.00 Td (studies found that moving a 40-qubit circuit between calibration-ranked paths with the same gate count could halve its fidelity) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 725.50 Td ([6], and that replacing published readout errors with a per-job readout probe helped qubit selection on ibm_marrakesh but hurt it) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 713.00 Td (on ibm_fez [7].) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 695.50 Td (Here we test a different probe. Instead of measuring readout alone, a short 16-CZ echo circuit exercises the CZ couplings,) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 683.00 Td (single-qubit gates and readout that a workload will use, on the same qubits and in the same job. An exploratory pilot on ibm_fez) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 670.50 Td (gave mixed single-window results: in one window the echo ranking trailed a calibration ranking \(-0.061\), in another it led) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 658.00 Td (\(+0.494\) \(Table 3\). Single windows cannot separate a real advantage from window-to-window variation, so we preregistered a) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 645.50 Td (confirmatory test over six calibration windows with the decision rule fixed in advance [8]. This paper reports that test in full,) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 633.00 Td (including the analyses that weaken its conclusion.) Tj ET
-BT /F5 9.4 Tf 0.067 0.094 0.153 rg 48.00 615.50 Td (Question. ) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 90.53 615.50 Td (Across independent calibration windows, does the 16-CZ echo probe rank 10 disjoint five-qubit placements by) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 603.00 Td (held-out performance better than the comparators do?) Tj ET
-BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 580.50 Td (2. Hypotheses and decision rule) Tj ET
-q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 575.50 m 564.00 575.50 l S Q
-q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 575.50 m 106.00 575.50 l S Q
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 564.80 Td (For window w, let rho_X,w be the Spearman rank correlation [9] across the 10 placements between scorer X and the held-out) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 552.30 Td (fidelity defined in Section 3. The primary endpoint is) Tj ET
-q 0.50 w 0.973 0.980 0.988 rg 0.886 0.910 0.941 RG 62.00 517.60 488.00 20.20 re B Q
-BT /F3 8.2 Tf 0.059 0.090 0.165 rg 185.46 527.30 Td (Delta_w = rho_echo,w - max\( rho_C1,w , rho_C3,w \)) Tj ET
-BT /F4 8.6 Tf 0.278 0.333 0.412 rg 533.72 527.30 Td (\(1\)) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 508.60 Td (where C1 is the fresh-calibration score and C3 the topology score \(Section 3.4\). The test statistic is the mean over the six) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 496.10 Td (windows,) Tj ET
-q 0.50 w 0.973 0.980 0.988 rg 0.886 0.910 0.941 RG 62.00 461.40 488.00 20.20 re B Q
-BT /F3 8.2 Tf 0.059 0.090 0.165 rg 205.14 471.10 Td (mean Delta = \(1/6\) * sum_{w=1..6} Delta_w) Tj ET
-BT /F4 8.6 Tf 0.278 0.333 0.412 rg 533.72 471.10 Td (\(2\)) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 452.40 Td (with a 95% percentile bootstrap interval over windows [10] \(10,000 resamples, seed 20261130\).) Tj ET
-q 0.114 0.306 0.847 rg 53.00 436.50 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 434.90 Td (H0. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 79.95 434.90 Td (The echo probe ranks no better than the best comparator: mean Delta <= 0.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 421.80 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 420.20 Td (H1. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 79.95 420.20 Td (The echo probe ranks better: mean Delta > 0.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 407.10 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 405.50 Td (Decision rule. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 122.14 405.50 Td (SUPPORTED if the interval's lower bound is above 0, REFUTED if its upper bound is below 0,) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 393.30 Td (INCONCLUSIVE otherwise. The rule is not applied to fewer than six windows.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 380.20 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 378.60 Td (Secondary, descriptive. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 161.79 378.60 Td (The same statistic against C2 \(frozen calibration\), an exact two-sided sign test on the six Delta_w,) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 366.40 Td (and a SPAM-normalised echo score labelled post hoc.) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 349.20 Td (The preregistration \(sha256 7ec047a288e5d5ad...\) carries a git commit time of 2026-11-30 14:48:44 UTC, 13 s before W1 was) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 336.70 Td (submitted at 14:48:57 UTC. That time is recorded by git and is not independently attested: the earliest third-party timestamp) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 324.20 Td (for the preregistration is the opening of GitHub pull request #95 at 2026-12-01 07:01 UTC, after W1 and W2 had run and before) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 311.70 Td (W3 was submitted. Its hash is the same in all six window records, so the number of windows, the comparators, the score) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 299.20 Td (formula and the decision rule did not change between windows. For W1 and W2 this shows consistency with the committed) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 286.70 Td (text; it does not establish that the text was registered before they ran. Two pilot windows that motivated the test are excluded) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 274.20 Td (from it.) Tj ET
-BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 251.70 Td (3. Design) Tj ET
-q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 246.70 m 564.00 246.70 l S Q
-q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 246.70 m 106.00 246.70 l S Q
-BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 233.50 Td (3.1 Device and placements) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 220.10 Td (All jobs ran on ibm_fez, a 156-qubit IBM Heron r2 processor with heavy-hex connectivity [11]. The candidates are 10) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 207.60 Td (vertex-disjoint five-qubit subgraphs \(50 distinct transmons\), each a four-qubit chain with one branch, so each contains four CZ) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 195.10 Td (couplings. Table 2 lists them.) Tj ET
-BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 175.10 Td (3.2 Circuits) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 161.70 Td (Each placement runs eight circuits. All were compiled once to the ibm_fez instruction set and frozen in a QPY bundle \(sha256) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 149.20 Td (538af9bec5fd1ab2...\) that every window reused unchanged.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 133.30 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 131.70 Td (Echo probe \(16 CZ\). ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 149.24 131.70 Td (A stabilizer-reflected circuit whose ideal output is |00000>; its success probability is the placement's) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 119.50 Td (echo return.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 106.40 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 104.80 Td (Identity control \(0 CZ\). ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 161.53 104.80 Td (Prepares and measures |00000>: a readout baseline.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 91.70 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 90.10 Td (Over-rotation control. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 153.65 90.10 Td (The same echo built with a deliberate 0.16 rad coherent over-rotation \(RZ and RX\), a positive control) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 77.90 Td (that should return less than the echo.) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 738.00 Td (1. Introduction) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 733.00 m 564.00 733.00 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 733.00 m 106.00 733.00 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 722.30 Td (Compilers and users choose which physical qubits run a circuit largely from calibration data: the gate and readout error rates) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 709.80 Td (that the provider measures and publishes [1, 2, 3]. These numbers are averages measured at one time, while qubit properties) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 697.30 Td (fluctuate over minutes to hours [4, 5], so a ranking built from them can be stale when a job runs. Our earlier preregistered) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 684.80 Td (studies found that moving a 40-qubit circuit between calibration-ranked paths with the same gate count could halve its fidelity) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 672.30 Td ([6], and that replacing published readout errors with a per-job readout probe helped qubit selection on ibm_marrakesh but hurt it) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 659.80 Td (on ibm_fez [7].) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 642.30 Td (Here we test a different probe. Instead of measuring readout alone, a short 16-CZ echo circuit exercises the CZ couplings,) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 629.80 Td (single-qubit gates and readout that a workload will use, on the same qubits and in the same job. An exploratory pilot on ibm_fez) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 617.30 Td (gave mixed single-window results: in one window the echo ranking trailed a calibration ranking \(-0.061\), in another it led) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 604.80 Td (\(+0.494\) \(Table 3\). Single windows cannot separate a real advantage from window-to-window variation, so we preregistered a) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 592.30 Td (confirmatory test over six calibration windows with the decision rule fixed in advance [8]. This paper reports that test in full,) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 579.80 Td (including the analyses that weaken its conclusion.) Tj ET
+BT /F5 9.4 Tf 0.067 0.094 0.153 rg 48.00 562.30 Td (Question. ) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 90.53 562.30 Td (Across independent calibration windows, does the 16-CZ echo probe rank 10 disjoint five-qubit placements by) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 549.80 Td (held-out performance better than the comparators do?) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 527.30 Td (2. Hypotheses and decision rule) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 522.30 m 564.00 522.30 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 522.30 m 106.00 522.30 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 511.60 Td (For window w, let rho_X,w be the Spearman rank correlation [9] across the 10 placements between scorer X and the held-out) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 499.10 Td (fidelity defined in Section 3. The primary endpoint is) Tj ET
+q 0.50 w 0.973 0.980 0.988 rg 0.886 0.910 0.941 RG 62.00 464.40 488.00 20.20 re B Q
+BT /F3 8.2 Tf 0.059 0.090 0.165 rg 185.46 474.10 Td (Delta_w = rho_echo,w - max\( rho_C1,w , rho_C3,w \)) Tj ET
+BT /F4 8.6 Tf 0.278 0.333 0.412 rg 533.72 474.10 Td (\(1\)) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 455.40 Td (where C1 is the fresh-calibration score and C3 the topology score \(Section 3.4\). The test statistic is the mean over the six) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 442.90 Td (windows,) Tj ET
+q 0.50 w 0.973 0.980 0.988 rg 0.886 0.910 0.941 RG 62.00 408.20 488.00 20.20 re B Q
+BT /F3 8.2 Tf 0.059 0.090 0.165 rg 205.14 417.90 Td (mean Delta = \(1/6\) * sum_{w=1..6} Delta_w) Tj ET
+BT /F4 8.6 Tf 0.278 0.333 0.412 rg 533.72 417.90 Td (\(2\)) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 399.20 Td (with a 95% percentile bootstrap interval over windows [10] \(10,000 resamples, seed 20261130\).) Tj ET
+q 0.114 0.306 0.847 rg 53.00 383.30 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 381.70 Td (H0. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 79.95 381.70 Td (The echo probe ranks no better than the best comparator: mean Delta <= 0.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 368.60 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 367.00 Td (H1. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 79.95 367.00 Td (The echo probe ranks better: mean Delta > 0.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 353.90 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 352.30 Td (Decision rule. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 122.14 352.30 Td (SUPPORTED if the interval's lower bound is above 0, REFUTED if its upper bound is below 0,) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 340.10 Td (INCONCLUSIVE otherwise. The rule is not applied to fewer than six windows.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 327.00 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 325.40 Td (Secondary, descriptive. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 161.79 325.40 Td (The same statistic against C2 \(frozen calibration\), an exact two-sided sign test on the six Delta_w,) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 313.20 Td (and a SPAM-normalised echo score labelled post hoc.) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 296.00 Td (The preregistration \(sha256 7ec047a288e5d5ad...\) carries a git commit time of 2026-11-30 14:48:44 UTC, 13 s before W1 was) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 283.50 Td (submitted at 14:48:57 UTC. That time is recorded by git and is not independently attested: the earliest third-party timestamp) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 271.00 Td (for the preregistration is the opening of GitHub pull request #95 at 2026-12-01 07:01 UTC, after W1 and W2 had run and before) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 258.50 Td (W3 was submitted. Its hash is the same in all six window records, so the number of windows, the comparators, the score) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 246.00 Td (formula and the decision rule did not change between windows. For W1 and W2 this shows consistency with the committed) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 233.50 Td (text; it does not establish that the text was registered before they ran. Two pilot windows that motivated the test are excluded) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 221.00 Td (from it.) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 198.50 Td (3. Design) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 193.50 m 564.00 193.50 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 193.50 m 106.00 193.50 l S Q
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 180.30 Td (3.1 Device and placements) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 166.90 Td (All jobs ran on ibm_fez, a 156-qubit IBM Heron r2 processor with heavy-hex connectivity [11]. The candidates are 10) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 154.40 Td (vertex-disjoint five-qubit subgraphs \(50 distinct transmons\), each a four-qubit chain with one branch, so each contains four CZ) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 141.90 Td (couplings. Table 2 lists them.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 121.90 Td (3.2 Circuits) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 108.50 Td (Each placement runs eight circuits. All were compiled once to the ibm_fez instruction set and frozen in a QPY bundle \(sha256) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 96.00 Td (538af9bec5fd1ab2...\) that every window reused unchanged.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 80.10 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 78.50 Td (Echo probe \(16 CZ\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 149.24 78.50 Td (A stabilizer-reflected circuit whose ideal output is |00000>; its success probability is the placement's) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 66.30 Td (echo return.) Tj ET
 BT /F6 8.0 Tf 0.392 0.455 0.545 rg 48.00 762.00 Td (Echo-probe placement ranking on ibm_fez: six-window confirmatory test) Tj ET
 BT /F1 7.5 Tf 0.392 0.455 0.545 rg 384.80 762.00 Td (Devin Phillip Davis  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
 q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 756.00 m 564.00 756.00 l S Q
@@ -200,150 +195,154 @@ endobj
 << /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 11 0 R >>
 endobj
 13 0 obj
-<< /Length 13119 >>
+<< /Length 13311 >>
 stream
 1 1 1 rg
 0 0 612.00 792.00 re f
 q 0.114 0.306 0.847 rg 53.00 739.60 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 738.00 Td (Held-out workloads. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 147.81 738.00 Td (Never used to build any score: a 30-CZ five-qubit random Clifford circuit, a 24-CZ non-Clifford) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 725.80 Td (mirror-type circuit with a single target output [12], and a 72-CZ permutation circuit \(inversion in the binary tetrahedral group\)) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 713.60 Td (run on three inputs.) Tj ET
-BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 693.90 Td (3.3 Schedule and execution) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 680.50 Td (The 80 circuits \(10 placements x 8\) are repeated in 3 temporally interleaved, randomised blocks at 256 shots per circuit: 240) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 668.00 Td (circuits and 61,440 shots per job, 768 shots per \(placement, circuit\) cell. Jobs ran through the Qiskit Runtime SamplerV2) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 655.50 Td (primitive [13] with default options. Counts were analysed raw, with no readout mitigation and no postselection.) Tj ET
-BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 635.50 Td (3.4 Scores and held-out fidelity) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 622.10 Td (A cell's success probability is the fraction of its 768 shots that return the circuit's ideal output. A placement's held-out fidelity) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 609.60 Td (is the mean of three numbers: the Clifford success, the mirror success, and the mean success over the three permutation inputs.) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 597.10 Td (The four scorers are:) Tj ET
-q 0.114 0.306 0.847 rg 53.00 581.20 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 579.60 Td (Echo. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 89.17 579.60 Td (The placement's echo return in the same job.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 566.50 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 564.90 Td (C1, fresh calibration \(primary comparator\). ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 240.90 564.90 Td (The score in Eq. \(3\), from ibm_fez properties fetched immediately before) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 552.70 Td (submission and stored with the window.) Tj ET
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 738.00 Td (Identity control \(0 CZ\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 161.53 738.00 Td (Prepares and measures |00000>: a readout baseline.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 724.90 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 723.30 Td (Over-rotation control. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 153.65 723.30 Td (The same echo built with a deliberate 0.16 rad coherent over-rotation \(RZ and RX\), a positive control) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 711.10 Td (that should return less than the echo.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 698.00 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 696.40 Td (Held-out workloads. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 147.81 696.40 Td (Never used to build any score: a 30-CZ five-qubit random Clifford circuit, a 24-CZ non-Clifford) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 684.20 Td (mirror-type circuit with a single target output [12], and a 72-CZ permutation circuit \(inversion in the binary tetrahedral group\)) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 672.00 Td (run on three inputs.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 652.30 Td (3.3 Schedule and execution) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 638.90 Td (The 80 circuits \(10 placements x 8\) are repeated in 3 temporally interleaved, randomised blocks at 256 shots per circuit: 240) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 626.40 Td (circuits and 61,440 shots per job, 768 shots per \(placement, circuit\) cell. Jobs ran through the Qiskit Runtime SamplerV2) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 613.90 Td (primitive [13] with default options. Counts were analysed raw, with no readout mitigation and no postselection.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 593.90 Td (3.4 Scores and held-out fidelity) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 580.50 Td (A cell's success probability is the fraction of its 768 shots that return the circuit's ideal output. A placement's held-out fidelity) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 568.00 Td (is the mean of three numbers: the Clifford success, the mirror success, and the mean success over the three permutation inputs.) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 555.50 Td (The four scorers are:) Tj ET
 q 0.114 0.306 0.847 rg 53.00 539.60 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 538.00 Td (C2, frozen calibration \(secondary\). ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 207.01 538.00 Td (The same formula from the staging snapshot of 2026-11-24, 6 to 14 days old at the six) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 525.80 Td (windows.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 512.70 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 511.10 Td (C3, topology. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 119.63 511.10 Td (A connectivity-degree score per placement, fixed at staging.) Tj ET
-q 0.50 w 0.973 0.980 0.988 rg 0.886 0.910 0.941 RG 62.00 476.70 488.00 20.20 re B Q
-BT /F3 8.2 Tf 0.059 0.090 0.165 rg 143.64 486.40 Td (s_cal = -\( 16 * mean eps_CZ + 5 * mean eps_RO + 20 * mean eps_SX \)) Tj ET
-BT /F4 8.6 Tf 0.278 0.333 0.412 rg 533.72 486.40 Td (\(3\)) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 467.70 Td (Here the CZ error is averaged over the placement's four couplings and the readout and SX errors over its five qubits. The) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 455.20 Td (weights were fixed by the parent protocol before any data were taken and were not tuned.) Tj ET
-BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 435.20 Td (3.5 Windows and gates) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 421.80 Td (The six windows W1-W6 were fixed in advance, with no optional stopping. A window could be submitted only if the backend's) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 409.30 Td (calibration timestamp differed from every earlier window and at least 12 h had passed since the previous submission; both gates) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 396.80 Td (were enforced in code, as was a per-window operator approval string tied to the bundle hash. The windows were submitted) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 384.30 Td (between 2026-11-30 and 2026-12-08, 12.2 to 91.1 h apart \(Table 1\). Each job used 19 s of QPU time; no job failed and none) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 371.80 Td (was resubmitted. All six jobs ran under the same IBM Quantum Platform open-plan account and instance. The API key was) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 359.30 Td (replaced before W6; a read-only check before submission confirmed that the account and instance were unchanged. The pilot) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 346.80 Td (windows ran under a different account.) Tj ET
-BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 324.30 Td (4. Results) Tj ET
-q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 319.30 m 564.00 319.30 l S Q
-q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 319.30 m 106.00 319.30 l S Q
-BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 306.10 Td (4.1 Primary endpoint) Tj ET
-BT /F5 8.4 Tf 0.059 0.090 0.165 rg 48.00 292.70 Td (Table 1. Per-window results. Calibration is the backend's properties timestamp at submission \(UTC, 2026\). Spearman correlations are) Tj ET
-BT /F5 8.4 Tf 0.059 0.090 0.165 rg 48.00 281.70 Td (across the 10 placements against held-out fidelity. Delta_w is Eq. \(1\); the last column replaces C1 by the frozen calibration C2.) Tj ET
-q 0.886 0.910 0.941 rg 48.00 245.10 516.00 24.60 re f Q
-q [] 0 d 1.00 w 0.059 0.090 0.165 RG 48.00 269.70 m 564.00 269.70 l S Q
-BT /F2 7.2 Tf 0.059 0.090 0.165 rg 51.00 260.70 Td (Window) Tj ET
-BT /F2 7.2 Tf 0.059 0.090 0.165 rg 87.71 260.70 Td (IBM job ID) Tj ET
-BT /F2 7.2 Tf 0.059 0.090 0.165 rg 201.92 260.70 Td (Calibration) Tj ET
-BT /F2 7.2 Tf 0.059 0.090 0.165 rg 273.07 260.70 Td (rho_echo) Tj ET
-BT /F2 7.2 Tf 0.059 0.090 0.165 rg 311.26 260.70 Td (rho_C1 fresh) Tj ET
-BT /F2 7.2 Tf 0.059 0.090 0.165 rg 383.61 260.70 Td (rho_C2) Tj ET
-BT /F2 7.2 Tf 0.059 0.090 0.165 rg 386.84 250.90 Td (frozen) Tj ET
-BT /F2 7.2 Tf 0.059 0.090 0.165 rg 432.56 260.70 Td (rho_C3) Tj ET
-BT /F2 7.2 Tf 0.059 0.090 0.165 rg 440.29 250.90 Td (topo.) Tj ET
-BT /F2 7.2 Tf 0.059 0.090 0.165 rg 475.67 260.70 Td (Delta_w) Tj ET
-BT /F2 7.2 Tf 0.059 0.090 0.165 rg 511.15 260.70 Td (Delta_w vs C2) Tj ET
-q [] 0 d 0.80 w 0.200 0.255 0.333 RG 48.00 245.10 m 564.00 245.10 l S Q
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 236.50 Td (W1) Tj ET
-BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 236.50 Td (dc6opmuq4uuc73abuvdg) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 236.50 Td (11-30 14:01) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 236.50 Td (0.661) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 236.50 Td (0.782) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 236.50 Td (0.842) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 236.50 Td (0.030) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 483.39 236.50 Td (-0.121) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 540.50 236.50 Td (-0.182) Tj ET
-q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 231.10 m 564.00 231.10 l S Q
-q 0.973 0.980 0.988 rg 48.00 217.10 516.00 14.00 re f Q
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 222.50 Td (W2) Tj ET
-BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 222.50 Td (dc75jsthdvas73btfqr0) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 222.50 Td (12-01 04:59) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 222.50 Td (0.939) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 222.50 Td (0.697) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 222.50 Td (0.770) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 222.50 Td (0.236) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 222.50 Td (+0.242) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 222.50 Td (+0.170) Tj ET
-q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 217.10 m 564.00 217.10 l S Q
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 208.50 Td (W3) Tj ET
-BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 208.50 Td (dc7gav5hdvas73bu3ch0) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 208.50 Td (12-01 16:59) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 208.50 Td (0.830) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 208.50 Td (0.612) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 208.50 Td (0.745) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 208.50 Td (0.248) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 208.50 Td (+0.218) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 208.50 Td (+0.085) Tj ET
-q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 203.10 m 564.00 203.10 l S Q
-q 0.973 0.980 0.988 rg 48.00 189.10 516.00 14.00 re f Q
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 194.50 Td (W4) Tj ET
-BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 194.50 Td (dca0c6i47qes73bkasug) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 194.50 Td (12-05 12:23) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 194.50 Td (0.721) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 194.50 Td (0.661) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 194.50 Td (0.830) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 194.50 Td (0.212) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 194.50 Td (+0.061) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 540.50 194.50 Td (-0.109) Tj ET
-q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 189.10 m 564.00 189.10 l S Q
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 180.50 Td (W5) Tj ET
-BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 180.50 Td (dcbf3f06hquc73a90f2g) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 180.50 Td (12-07 17:13) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 180.50 Td (0.964) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 180.50 Td (0.733) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 180.50 Td (0.758) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 180.50 Td (0.248) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 180.50 Td (+0.230) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 180.50 Td (+0.206) Tj ET
-q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 175.10 m 564.00 175.10 l S Q
-q 0.973 0.980 0.988 rg 48.00 161.10 516.00 14.00 re f Q
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 166.50 Td (W6) Tj ET
-BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 166.50 Td (dcc847ntgevs73f09cig) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 166.50 Td (12-08 21:07) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 166.50 Td (0.903) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 166.50 Td (0.685) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 166.50 Td (0.661) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 166.50 Td (0.309) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 166.50 Td (+0.218) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 166.50 Td (+0.242) Tj ET
-q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 161.10 m 564.00 161.10 l S Q
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 152.50 Td (Mean) Tj ET
-BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 152.50 Td () Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 152.50 Td () Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 152.50 Td (0.836) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 152.50 Td (0.695) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 152.50 Td (0.768) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 152.50 Td (0.214) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 152.50 Td (+0.141) Tj ET
-BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 152.50 Td (+0.069) Tj ET
-q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 147.10 m 564.00 147.10 l S Q
-q [] 0 d 1.00 w 0.059 0.090 0.165 RG 48.00 147.10 m 564.00 147.10 l S Q
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 138.60 Td (The echo ranking's correlation with held-out fidelity ranged from 0.661 \(W1\) to 0.964 \(W5\), mean 0.836. Fresh calibration) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 126.10 Td (averaged 0.695 and topology 0.214. Fresh calibration scored above topology in every window, so Delta_w is the) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 113.60 Td (echo-minus-fresh-calibration difference throughout \(Table 1, Figure 1\).) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 96.10 Td (The primary statistic is mean Delta = +0.141, with a 95% percentile bootstrap interval of [+0.024, +0.230] under the) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 83.60 Td (preregistered seed. Enumerating all 6^6 = 46,656 equally likely resamples gives [+0.026, +0.230]. The lower bound is above) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 71.10 Td (zero, so under the preregistered rule the result is SUPPORTED. The echo ranking led in 5 of 6 windows; the exception, W1,) Tj ET
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 538.00 Td (Echo. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 89.17 538.00 Td (The placement's echo return in the same job.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 524.90 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 523.30 Td (C1, fresh calibration \(primary comparator\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 240.90 523.30 Td (The score in Eq. \(3\), from ibm_fez properties fetched immediately before) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 511.10 Td (submission and stored with the window.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 498.00 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 496.40 Td (C2, frozen calibration \(secondary\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 207.01 496.40 Td (The same formula from the staging snapshot of 2026-11-24, 6 to 14 days old at the six) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 484.20 Td (windows.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 471.10 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 469.50 Td (C3, topology. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 119.63 469.50 Td (A connectivity-degree score per placement, fixed at staging.) Tj ET
+q 0.50 w 0.973 0.980 0.988 rg 0.886 0.910 0.941 RG 62.00 435.10 488.00 20.20 re B Q
+BT /F3 8.2 Tf 0.059 0.090 0.165 rg 143.64 444.80 Td (s_cal = -\( 16 * mean eps_CZ + 5 * mean eps_RO + 20 * mean eps_SX \)) Tj ET
+BT /F4 8.6 Tf 0.278 0.333 0.412 rg 533.72 444.80 Td (\(3\)) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 426.10 Td (Here the CZ error is averaged over the placement's four couplings and the readout and SX errors over its five qubits. The) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 413.60 Td (weights were fixed by the parent protocol before any data were taken and were not tuned.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 393.60 Td (3.5 Windows and gates) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 380.20 Td (The six windows W1-W6 were fixed in advance, with no optional stopping. A window could be submitted only if the backend's) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 367.70 Td (calibration timestamp differed from every earlier window and at least 12 h had passed since the previous submission; both gates) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 355.20 Td (were enforced in code, as was a per-window operator approval string tied to the bundle hash. The windows were submitted) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 342.70 Td (between 2026-11-30 and 2026-12-08, 12.2 to 91.1 h apart \(Table 1\). Each job used 19 s of QPU time; no job failed and none) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 330.20 Td (was resubmitted. All six jobs ran under the same IBM Quantum Platform open-plan account and instance. The API key was) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 317.70 Td (replaced before W6; a read-only check before submission confirmed that the account and instance were unchanged. The pilot) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 305.20 Td (windows ran under a different account. At submission the backend's properties timestamp was 0.27-1.18 h old \(Table 1\).) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 282.70 Td (4. Results) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 277.70 m 564.00 277.70 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 277.70 m 106.00 277.70 l S Q
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 264.50 Td (4.1 Primary endpoint) Tj ET
+BT /F5 8.4 Tf 0.059 0.090 0.165 rg 48.00 251.10 Td (Table 1. Per-window results. Calibration is the backend's properties timestamp at submission \(UTC, 2026\). Spearman correlations are) Tj ET
+BT /F5 8.4 Tf 0.059 0.090 0.165 rg 48.00 240.10 Td (across the 10 placements against held-out fidelity. Delta_w is Eq. \(1\); the last column replaces C1 by the frozen calibration C2.) Tj ET
+q 0.886 0.910 0.941 rg 48.00 203.50 516.00 24.60 re f Q
+q [] 0 d 1.00 w 0.059 0.090 0.165 RG 48.00 228.10 m 564.00 228.10 l S Q
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 51.00 219.10 Td (Window) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 87.71 219.10 Td (IBM job ID) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 201.92 219.10 Td (Calibration) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 273.07 219.10 Td (rho_echo) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 311.26 219.10 Td (rho_C1 fresh) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 383.61 219.10 Td (rho_C2) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 386.84 209.30 Td (frozen) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 432.56 219.10 Td (rho_C3) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 440.29 209.30 Td (topo.) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 475.67 219.10 Td (Delta_w) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 511.15 219.10 Td (Delta_w vs C2) Tj ET
+q [] 0 d 0.80 w 0.200 0.255 0.333 RG 48.00 203.50 m 564.00 203.50 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 194.90 Td (W1) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 194.90 Td (dc6opmuq4uuc73abuvdg) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 194.90 Td (11-30 14:01) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 194.90 Td (0.661) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 194.90 Td (0.782) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 194.90 Td (0.842) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 194.90 Td (0.030) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 483.39 194.90 Td (-0.121) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 540.50 194.90 Td (-0.182) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 189.50 m 564.00 189.50 l S Q
+q 0.973 0.980 0.988 rg 48.00 175.50 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 180.90 Td (W2) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 180.90 Td (dc75jsthdvas73btfqr0) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 180.90 Td (12-01 04:59) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 180.90 Td (0.939) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 180.90 Td (0.697) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 180.90 Td (0.770) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 180.90 Td (0.236) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 180.90 Td (+0.242) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 180.90 Td (+0.170) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 175.50 m 564.00 175.50 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 166.90 Td (W3) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 166.90 Td (dc7gav5hdvas73bu3ch0) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 166.90 Td (12-01 16:59) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 166.90 Td (0.830) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 166.90 Td (0.612) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 166.90 Td (0.745) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 166.90 Td (0.248) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 166.90 Td (+0.218) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 166.90 Td (+0.085) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 161.50 m 564.00 161.50 l S Q
+q 0.973 0.980 0.988 rg 48.00 147.50 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 152.90 Td (W4) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 152.90 Td (dca0c6i47qes73bkasug) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 152.90 Td (12-05 12:23) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 152.90 Td (0.721) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 152.90 Td (0.661) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 152.90 Td (0.830) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 152.90 Td (0.212) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 152.90 Td (+0.061) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 540.50 152.90 Td (-0.109) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 147.50 m 564.00 147.50 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 138.90 Td (W5) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 138.90 Td (dcbf3f06hquc73a90f2g) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 138.90 Td (12-07 17:13) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 138.90 Td (0.964) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 138.90 Td (0.733) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 138.90 Td (0.758) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 138.90 Td (0.248) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 138.90 Td (+0.230) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 138.90 Td (+0.206) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 133.50 m 564.00 133.50 l S Q
+q 0.973 0.980 0.988 rg 48.00 119.50 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 124.90 Td (W6) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 124.90 Td (dcc847ntgevs73f09cig) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 124.90 Td (12-08 21:07) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 124.90 Td (0.903) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 124.90 Td (0.685) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 124.90 Td (0.661) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 124.90 Td (0.309) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 124.90 Td (+0.218) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 124.90 Td (+0.242) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 119.50 m 564.00 119.50 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 110.90 Td (Mean) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 110.90 Td () Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 110.90 Td () Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 110.90 Td (0.836) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 110.90 Td (0.695) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 110.90 Td (0.768) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 110.90 Td (0.214) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 110.90 Td (+0.141) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 110.90 Td (+0.069) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 105.50 m 564.00 105.50 l S Q
+q [] 0 d 1.00 w 0.059 0.090 0.165 RG 48.00 105.50 m 564.00 105.50 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 97.00 Td (The echo ranking's correlation with held-out fidelity ranged from 0.661 \(W1\) to 0.964 \(W5\), mean 0.836. Fresh calibration) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 84.50 Td (averaged 0.695 and topology 0.214. Fresh calibration scored above topology in every window, so Delta_w is the) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 72.00 Td (echo-minus-fresh-calibration difference throughout \(Table 1, Figure 1\).) Tj ET
 BT /F6 8.0 Tf 0.392 0.455 0.545 rg 48.00 762.00 Td (Echo-probe placement ranking on ibm_fez: six-window confirmatory test) Tj ET
 BT /F1 7.5 Tf 0.392 0.455 0.545 rg 384.80 762.00 Td (Devin Phillip Davis  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
 q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 756.00 m 564.00 756.00 l S Q
@@ -356,13 +355,16 @@ endobj
 << /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 13 0 R >>
 endobj
 15 0 obj
-<< /Length 14642 >>
+<< /Length 15181 >>
 stream
 1 1 1 rg
 0 0 612.00 792.00 re f
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 738.00 Td (had Delta_w = -0.121. The exact sign test, which is descriptive, gives p = 0.22. The standardised effect is d_z = 0.97 \(mean) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 725.50 Td (over standard deviation of the six Delta_w\).) Tj ET
-q 0.8958 0 0 0.8958 48.00 473.29 cm
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 738.00 Td (The primary statistic is mean Delta = +0.141, with a 95% percentile bootstrap interval of [+0.024, +0.230] under the) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 725.50 Td (preregistered seed. Enumerating all 6^6 = 46,656 equally likely resamples gives [+0.026, +0.230]. The lower bound is above) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 713.00 Td (zero, so under the preregistered rule the result is SUPPORTED. The echo ranking led in 5 of 6 windows; the exception, W1,) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 700.50 Td (had Delta_w = -0.121. The exact sign test, which is descriptive, gives p = 0.22. The standardised effect is d_z = 0.97 \(mean) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 688.00 Td (over standard deviation of the six Delta_w\).) Tj ET
+q 0.8958 0 0 0.8958 48.00 435.79 cm
 1 1 1 rg
 0 0 576.00 262.00 re f
 BT /F2 9.2 Tf 0.067 0.094 0.153 rg 111.49 247.00 Td (OSIRIS-ECHO-FEZ-CONFIRM on ibm_fez: six preregistered calibration windows) Tj ET
@@ -469,22 +471,22 @@ q [] 0 d 1.30 w 0.800 0.475 0.655 RG 344.00 35.40 m 347.90 31.50 l 344.00 27.60 
 BT /F1 6.8 Tf 0.200 0.255 0.333 rg 352.00 29.00 Td (vs C2 frozen calibration: secondary, descriptive) Tj ET
 BT /F1 6.4 Tf 0.392 0.455 0.545 rg 340.00 17.00 Td (Mean bars: solid = 95% bootstrap CI \(prereg.\), dashed = Student-t \(post hoc\)) Tj ET
 Q
-q 0.60 w 0.796 0.835 0.882 RG 48.00 473.29 516.00 234.71 re S Q
-BT /F5 8.5 Tf 0.200 0.255 0.333 rg 48.00 463.29 Td (Figure 1. ) Tj ET
-BT /F6 8.5 Tf 0.200 0.255 0.333 rg 84.78 463.29 Td (Ranking quality per window. \(a\) Spearman correlation across the 10 placements between each score and held-out fidelity: echo) Tj ET
-BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 452.09 Td (return \(blue filled circles\), fresh calibration C1 \(vermillion squares\), frozen calibration C2 \(purple open diamonds\) and topology C3 \(green open) Tj ET
-BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 440.89 Td (triangles\). \(b\) Delta_w against the primary comparator \(blue circles\) and against frozen calibration \(purple diamonds\). At right, the means) Tj ET
-BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 429.69 Td (with their preregistered 95% percentile bootstrap intervals \(solid\) and, for the primary mean, a post-hoc Student-t interval \(dashed\). Pilot) Tj ET
-BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 418.49 Td (windows are excluded.) Tj ET
-BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 398.79 Td (4.2 Secondary comparison) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 385.39 Td (Against the frozen calibration the echo ranking led in 4 of 6 windows, with mean Delta = +0.069 and interval [-0.067, +0.192]:) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 372.89 Td (inconclusive \(sign test p = 0.69\). The frozen snapshot ranked the placements better than the fresh one in 5 of 6 windows \(mean) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 360.39 Td (0.768 against 0.695\), although the preregistration expected fresh calibration to be the stronger comparator.) Tj ET
-BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 340.39 Td (4.3 Controls) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 326.99 Td (Window-mean identity returns were 0.892 to 0.921. The over-rotation control returned less than the echo probe in 6 of 6) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 314.49 Td (windows \(window means 0.550 to 0.628, against 0.571 to 0.649 for the echo\), as a positive control should. Across the 60) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 301.99 Td (placement-windows, echo returns ranged from 0.062 to 0.874 and held-out fidelities from 0.039 to 0.761; Figure 2 shows each) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 289.49 Td (window.) Tj ET
+q 0.60 w 0.796 0.835 0.882 RG 48.00 435.79 516.00 234.71 re S Q
+BT /F5 8.5 Tf 0.200 0.255 0.333 rg 48.00 425.79 Td (Figure 1. ) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 84.78 425.79 Td (Ranking quality per window. \(a\) Spearman correlation across the 10 placements between each score and held-out fidelity: echo) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 414.59 Td (return \(blue filled circles\), fresh calibration C1 \(vermillion squares\), frozen calibration C2 \(purple open diamonds\) and topology C3 \(green open) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 403.39 Td (triangles\). \(b\) Delta_w against the primary comparator \(blue circles\) and against frozen calibration \(purple diamonds\). At right, the means) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 392.19 Td (with their preregistered 95% percentile bootstrap intervals \(solid\) and, for the primary mean, a post-hoc Student-t interval \(dashed\). Pilot) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 380.99 Td (windows are excluded.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 361.29 Td (4.2 Secondary comparison) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 347.89 Td (Against the frozen calibration the echo ranking led in 4 of 6 windows, with mean Delta = +0.069 and interval [-0.067, +0.192]:) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 335.39 Td (inconclusive \(sign test p = 0.69\). The frozen snapshot ranked the placements better than the fresh one in 5 of 6 windows \(mean) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 322.89 Td (0.768 against 0.695\), although the preregistration expected fresh calibration to be the stronger comparator.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 302.89 Td (4.3 Controls) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 289.49 Td (Window-mean identity returns were 0.892 to 0.921. The over-rotation control returned less than the echo probe in 6 of 6) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 276.99 Td (windows \(window means 0.550 to 0.628, against 0.571 to 0.649 for the echo\), as a positive control should. Across the 60) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 264.49 Td (placement-windows, echo returns ranged from 0.062 to 0.874 and held-out fidelities from 0.039 to 0.761; Figure 2 shows each) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 251.99 Td (window.) Tj ET
 BT /F6 8.0 Tf 0.392 0.455 0.545 rg 48.00 762.00 Td (Echo-probe placement ranking on ibm_fez: six-window confirmatory test) Tj ET
 BT /F1 7.5 Tf 0.392 0.455 0.545 rg 384.80 762.00 Td (Devin Phillip Davis  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
 q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 756.00 m 564.00 756.00 l S Q
@@ -766,7 +768,7 @@ endobj
 << /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 17 0 R >>
 endobj
 19 0 obj
-<< /Length 10156 >>
+<< /Length 10637 >>
 stream
 1 1 1 rg
 0 0 612.00 792.00 re f
@@ -813,49 +815,51 @@ BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 515.90 Td (Not a robust margin. ) Tj ET
 BT /F4 9.2 Tf 0.067 0.094 0.153 rg 149.15 515.90 Td (The interval's lower bound \(+0.024\) is close to zero, the sign test is not significant, and a t interval that) Tj ET
 BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 503.70 Td (was not preregistered includes zero.) Tj ET
 q 0.114 0.306 0.847 rg 53.00 490.60 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 489.00 Td (Not echo against calibration as such. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 216.29 489.00 Td (The older, frozen snapshot ranked the placements better than the fresh one in 5 of 6) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 476.80 Td (windows, and against it the echo advantage was inconclusive. Part of the primary result may reflect a weak fresh snapshot in) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 464.60 Td (these windows rather than a strong probe.) Tj ET
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 489.00 Td (Not independently timestamped for W1 and W2. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 260.46 489.00 Td (The preregistration's git commit time is 13 s before W1, but a commit time) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 476.80 Td (is set by the committer's clock. The earliest third-party timestamp, the opening of pull request #95, falls after W2 and before) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 464.60 Td (W3. For W1 and W2 the record shows that the protocol did not change afterwards, not that it was registered before they ran.) Tj ET
 q 0.114 0.306 0.847 rg 53.00 451.50 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 449.90 Td (Not prediction of a later job. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 182.63 449.90 Td (The echo and held-out circuits ran in the same job on the same qubits, interleaved in blocks.) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 437.70 Td (That is how the probe is meant to be used, but both see the same transient faults during the job. The test measures in-job) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 425.50 Td (ranking, not prediction of a later job.) Tj ET
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 449.90 Td (Not echo against calibration as such. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 216.29 449.90 Td (The older, frozen snapshot ranked the placements better than the fresh one in 5 of 6) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 437.70 Td (windows, and against it the echo advantage was inconclusive. Part of the primary result may reflect a weak fresh snapshot in) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 425.50 Td (these windows rather than a strong probe.) Tj ET
 q 0.114 0.306 0.847 rg 53.00 412.40 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 410.80 Td (Not free. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 101.91 410.80 Td (The probe used one eighth of each job's shots here, and its cost grows with the number of candidates. Calibration) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 398.60 Td (data costs nothing to read.) Tj ET
-q 0.114 0.306 0.847 rg 53.00 385.50 3.20 3.20 re f Q
-BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 383.90 Td (Not fully independent windows. ) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 194.40 383.90 Td (The windows share the device and the placements. Persistent differences in qubit quality) Tj ET
-BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 371.70 Td (could make the ranking easier to recover in every window, and the bootstrap treats the windows as exchangeable.) Tj ET
-BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 349.50 Td (6. Conclusion) Tj ET
-q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 344.50 m 564.00 344.50 l S Q
-q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 344.50 m 106.00 344.50 l S Q
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 333.80 Td (Six preregistered windows on ibm_fez met the preregistered criterion for an echo-probe advantage over fresh calibration data in) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 321.30 Td (ranking qubit placements \(mean Delta = +0.141, 95% bootstrap interval [+0.024, +0.230]\). The advantage is modest, depends on) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 308.80 Td (the interval method, and is inconclusive against an older calibration snapshot. A useful next test would repeat the protocol on) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 296.30 Td (other Heron r2 processors and run the echo probe in a separate, earlier job, to test prediction rather than in-job ranking.) Tj ET
-BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 273.80 Td (Data availability) Tj ET
-q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 268.80 m 564.00 268.80 l S Q
-q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 268.80 m 106.00 268.80 l S Q
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 258.10 Td (Raw counts \(gzipped JSON with SHA-256\), calibration snapshots and window records for W1-W6 are in) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 245.60 Td (experiments/echo_fez_confirmatory/windows/ of the osiris-cli repository, with the runner, the preregistration and the frozen) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 233.10 Td (circuit bundle; the same files are in the archive record. In this version the window records, the staging manifest and the pilot) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 220.60 Td (results are published with one field replaced, a 64-bit prefix of the SHA-256 of the API key used for submission) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 208.10 Td (\(PUBLIC_EXPORT_MANIFEST.json lists each change\); v1.0.0 holds the original files. archive_closure_check.py rebuilds) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 195.60 Td (the repository layout from the record alone and reruns both scripts; the archived scripts import osiris_cli.ibm_credentials at) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 183.10 Td (module load for job submission, which the analysis never calls, and the check replaces it with a stub.) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 170.60 Td (compute_echo_confirm_numbers.py recomputes every number in this paper from the raw counts and checks it against the) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 158.10 Td (stored window records; generate_echo_confirm_paper.py produces this PDF, its LaTeX source and the figures. IBM job IDs) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 145.60 Td (are in Table 1. Archive: Zenodo \(DOI assigned on publication\).) Tj ET
-BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 123.10 Td (Acknowledgements) Tj ET
-q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 118.10 m 564.00 118.10 l S Q
-q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 118.10 m 106.00 118.10 l S Q
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 107.40 Td (We acknowledge the use of IBM Quantum services; the views expressed are the author's and do not reflect the official policy or) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 94.90 Td (position of IBM or the IBM Quantum team. The analysis scripts and a first draft of this text were prepared with the help of) Tj ET
-BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 82.40 Td (Claude \(Anthropic\), an AI model; every number is produced by the scripts named above from the raw counts.) Tj ET
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 410.80 Td (Not prediction of a later job. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 182.63 410.80 Td (The echo and held-out circuits ran in the same job on the same qubits, interleaved in blocks.) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 398.60 Td (That is how the probe is meant to be used, but both see the same transient faults during the job. The test measures in-job) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 386.40 Td (ranking, not prediction of a later job.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 373.30 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 371.70 Td (Not free. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 101.91 371.70 Td (The probe used one eighth of each job's shots here, and its cost grows with the number of candidates. Calibration) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 359.50 Td (data costs nothing to read.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 346.40 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 344.80 Td (Not fully independent windows. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 194.40 344.80 Td (The windows share the device and the placements. Persistent differences in qubit quality) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 332.60 Td (could make the ranking easier to recover in every window, and the bootstrap treats the windows as exchangeable.) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 310.40 Td (6. Conclusion) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 305.40 m 564.00 305.40 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 305.40 m 106.00 305.40 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 294.70 Td (Six windows on ibm_fez, analysed under a preregistered rule whose earliest independent timestamp falls after the second) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 282.20 Td (window, met the preregistered criterion for an echo-probe advantage over fresh calibration data in ranking qubit placements) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 269.70 Td (\(mean Delta = +0.141, 95% bootstrap interval [+0.024, +0.230]\). The advantage is modest, depends on the interval method, and) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 257.20 Td (is inconclusive against an older calibration snapshot. A useful next test would repeat the protocol on other Heron r2 processors) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 244.70 Td (and run the echo probe in a separate, earlier job, to test prediction rather than in-job ranking.) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 222.20 Td (Data availability) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 217.20 m 564.00 217.20 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 217.20 m 106.00 217.20 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 206.50 Td (Raw counts \(gzipped JSON with SHA-256\), calibration snapshots and window records for W1-W6 are in) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 194.00 Td (experiments/echo_fez_confirmatory/windows/ of the osiris-cli repository, with the runner, the preregistration and the frozen) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 181.50 Td (circuit bundle; the same files are in the archive record. In this version the window records, the staging manifest and the pilot) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 169.00 Td (results are published with one field replaced, a 64-bit prefix of the SHA-256 of the API key used for submission) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 156.50 Td (\(PUBLIC_EXPORT_MANIFEST.json lists each change\); v1.0.0 holds the original files. In v1.0.0 the staging script imported) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 144.00 Td (osiris_cli.ibm_credentials, a module that is not in the record, when it was loaded, although the analysis never calls it. This) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 131.50 Td (version makes that import inside the two submission functions and changes nothing else in the script.) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 119.00 Td (reproduce_from_record.py checks every file against SHA256SUMS.txt, rebuilds the layout and reruns the analysis and this) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 106.50 Td (paper with the package versions in requirements-reproduction.txt, with network access, credentials and modules from outside) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 94.00 Td (the record unavailable. compute_echo_confirm_numbers.py recomputes every number in this paper from the raw counts and) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 81.50 Td (checks it against the stored window records; generate_echo_confirm_paper.py produced v1.0.0; generate_v1_1_0_candidate.py) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 69.00 Td (produces this version, its LaTeX source and the figures with that module unchanged. IBM job IDs are in Table 1. Archive:) Tj ET
 BT /F6 8.0 Tf 0.392 0.455 0.545 rg 48.00 762.00 Td (Echo-probe placement ranking on ibm_fez: six-window confirmatory test) Tj ET
 BT /F1 7.5 Tf 0.392 0.455 0.545 rg 384.80 762.00 Td (Devin Phillip Davis  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
 q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 756.00 m 564.00 756.00 l S Q
@@ -868,37 +872,44 @@ endobj
 << /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 19 0 R >>
 endobj
 21 0 obj
-<< /Length 4746 >>
+<< /Length 5602 >>
 stream
 1 1 1 rg
 0 0 612.00 792.00 re f
-BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 738.00 Td (References) Tj ET
-q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 733.00 m 564.00 733.00 l S Q
-q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 733.00 m 106.00 733.00 l S Q
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 722.30 Td ([1] P. Murali, J. M. Baker, A. Javadi-Abhari, F. T. Chong and M. Martonosi, 'Noise-adaptive compiler mappings for Noisy Intermediate-Scale) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 711.70 Td (Quantum computers,' in Proc. ASPLOS '19, pp. 1015-1029 \(2019\), doi:10.1145/3297858.3304075.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 699.30 Td ([2] S. S. Tannu and M. K. Qureshi, 'Not all qubits are created equal: a case for variability-aware policies for NISQ-era quantum computers,' in) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 688.70 Td (Proc. ASPLOS '19, pp. 987-999 \(2019\), doi:10.1145/3297858.3304007.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 676.30 Td ([3] P. D. Nation and M. Treinish, 'Suppressing quantum circuit errors due to system variability,' PRX Quantum 4, 010327 \(2023\),) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 665.70 Td (doi:10.1103/PRXQuantum.4.010327.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 653.30 Td ([4] P. V. Klimov et al., 'Fluctuations of energy-relaxation times in superconducting qubits,' Phys. Rev. Lett. 121, 090502 \(2018\),) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 642.70 Td (doi:10.1103/PhysRevLett.121.090502.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 630.30 Td ([5] J. J. Burnett, A. Bengtsson, M. Scigliuzzo, D. Niepce, M. Kudra, P. Delsing and J. Bylander, 'Decoherence benchmarking of) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 619.70 Td (superconducting qubits,' npj Quantum Inf. 5, 54 \(2019\), doi:10.1038/s41534-019-0168-5.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 607.30 Td ([6] D. P. Davis, 'Same gate count, half the fidelity: a preregistered decomposition of layout, routing and optimisation-level effects on a) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 596.70 Td (40-qubit circuit on ibm_marrakesh \(TESSERACT-MAP-02\),' Zenodo \(2026\), doi:10.5281/zenodo.24406426.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 584.30 Td ([7] D. P. Davis, 'A per-job readout probe rescues qubit selection on one IBM Heron r2 processor and hurts it on another: a preregistered) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 573.70 Td (three-device test \(TESSERACT-MAP-04\),' Zenodo \(2026\), doi:10.5281/zenodo.24407001.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 561.30 Td ([8] B. A. Nosek, C. R. Ebersole, A. C. DeHaven and D. T. Mellor, 'The preregistration revolution,' Proc. Natl. Acad. Sci. USA 115, 2600-2606) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 550.70 Td (\(2018\), doi:10.1073/pnas.1708274114.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 538.30 Td ([9] C. Spearman, 'The proof and measurement of association between two things,' Am. J. Psychol. 15, 72-101 \(1904\), doi:10.2307/1412159.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 525.90 Td ([10] B. Efron, 'Bootstrap methods: another look at the jackknife,' Ann. Statist. 7, 1-26 \(1979\), doi:10.1214/aos/1176344552.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 513.50 Td ([11] C. Chamberland, G. Zhu, T. J. Yoder, J. B. Hertzberg and A. W. Cross, 'Topological and subsystem codes on low-degree graphs with flag) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 502.90 Td (qubits,' Phys. Rev. X 10, 011022 \(2020\), doi:10.1103/PhysRevX.10.011022.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 490.50 Td ([12] T. Proctor, K. Rudinger, K. Young, E. Nielsen and R. Blume-Kohout, 'Measuring the capabilities of quantum computers,' Nat. Phys. 18,) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 479.90 Td (75-79 \(2022\), doi:10.1038/s41567-021-01409-7.) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 467.50 Td ([13] A. Javadi-Abhari et al., 'Quantum computing with Qiskit,' arXiv:2405.08810 \(2024\).) Tj ET
-BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 455.10 Td ([14] B. Efron and R. J. Tibshirani, An Introduction to the Bootstrap \(Chapman & Hall, New York, 1993\).) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 738.00 Td (Zenodo \(DOI assigned on publication\).) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 715.50 Td (Acknowledgements) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 710.50 m 564.00 710.50 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 710.50 m 106.00 710.50 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 699.80 Td (We acknowledge the use of IBM Quantum services; the views expressed are the author's and do not reflect the official policy or) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 687.30 Td (position of IBM or the IBM Quantum team. The analysis scripts and a first draft of this text were prepared with the help of) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 674.80 Td (Claude \(Anthropic\), an AI model; every number is produced by the scripts named above from the raw counts.) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 652.30 Td (References) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 647.30 m 564.00 647.30 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 647.30 m 106.00 647.30 l S Q
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 636.60 Td ([1] P. Murali, J. M. Baker, A. Javadi-Abhari, F. T. Chong and M. Martonosi, 'Noise-adaptive compiler mappings for Noisy Intermediate-Scale) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 626.00 Td (Quantum computers,' in Proc. ASPLOS '19, pp. 1015-1029 \(2019\), doi:10.1145/3297858.3304075.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 613.60 Td ([2] S. S. Tannu and M. K. Qureshi, 'Not all qubits are created equal: a case for variability-aware policies for NISQ-era quantum computers,' in) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 603.00 Td (Proc. ASPLOS '19, pp. 987-999 \(2019\), doi:10.1145/3297858.3304007.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 590.60 Td ([3] P. D. Nation and M. Treinish, 'Suppressing quantum circuit errors due to system variability,' PRX Quantum 4, 010327 \(2023\),) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 580.00 Td (doi:10.1103/PRXQuantum.4.010327.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 567.60 Td ([4] P. V. Klimov et al., 'Fluctuations of energy-relaxation times in superconducting qubits,' Phys. Rev. Lett. 121, 090502 \(2018\),) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 557.00 Td (doi:10.1103/PhysRevLett.121.090502.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 544.60 Td ([5] J. J. Burnett, A. Bengtsson, M. Scigliuzzo, D. Niepce, M. Kudra, P. Delsing and J. Bylander, 'Decoherence benchmarking of) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 534.00 Td (superconducting qubits,' npj Quantum Inf. 5, 54 \(2019\), doi:10.1038/s41534-019-0168-5.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 521.60 Td ([6] D. P. Davis, 'Same gate count, half the fidelity: a preregistered decomposition of layout, routing and optimisation-level effects on a) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 511.00 Td (40-qubit circuit on ibm_marrakesh \(TESSERACT-MAP-02\),' Zenodo \(2026\), doi:10.5281/zenodo.24406426.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 498.60 Td ([7] D. P. Davis, 'A per-job readout probe rescues qubit selection on one IBM Heron r2 processor and hurts it on another: a preregistered) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 488.00 Td (three-device test \(TESSERACT-MAP-04\),' Zenodo \(2026\), doi:10.5281/zenodo.24407001.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 475.60 Td ([8] B. A. Nosek, C. R. Ebersole, A. C. DeHaven and D. T. Mellor, 'The preregistration revolution,' Proc. Natl. Acad. Sci. USA 115, 2600-2606) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 465.00 Td (\(2018\), doi:10.1073/pnas.1708274114.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 452.60 Td ([9] C. Spearman, 'The proof and measurement of association between two things,' Am. J. Psychol. 15, 72-101 \(1904\), doi:10.2307/1412159.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 440.20 Td ([10] B. Efron, 'Bootstrap methods: another look at the jackknife,' Ann. Statist. 7, 1-26 \(1979\), doi:10.1214/aos/1176344552.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 427.80 Td ([11] C. Chamberland, G. Zhu, T. J. Yoder, J. B. Hertzberg and A. W. Cross, 'Topological and subsystem codes on low-degree graphs with flag) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 417.20 Td (qubits,' Phys. Rev. X 10, 011022 \(2020\), doi:10.1103/PhysRevX.10.011022.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 404.80 Td ([12] T. Proctor, K. Rudinger, K. Young, E. Nielsen and R. Blume-Kohout, 'Measuring the capabilities of quantum computers,' Nat. Phys. 18,) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 394.20 Td (75-79 \(2022\), doi:10.1038/s41567-021-01409-7.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 381.80 Td ([13] A. Javadi-Abhari et al., 'Quantum computing with Qiskit,' arXiv:2405.08810 \(2024\).) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 369.40 Td ([14] B. Efron and R. J. Tibshirani, An Introduction to the Bootstrap \(Chapman & Hall, New York, 1993\).) Tj ET
 BT /F6 8.0 Tf 0.392 0.455 0.545 rg 48.00 762.00 Td (Echo-probe placement ranking on ibm_fez: six-window confirmatory test) Tj ET
 BT /F1 7.5 Tf 0.392 0.455 0.545 rg 384.80 762.00 Td (Devin Phillip Davis  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
 q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 756.00 m 564.00 756.00 l S Q
@@ -928,23 +939,23 @@ xref
 0000000444 00000 n 
 0000000517 00000 n 
 0000000617 00000 n 
-0000010321 00000 n 
-0000010514 00000 n 
-0000019080 00000 n 
-0000019274 00000 n 
-0000032446 00000 n 
-0000032640 00000 n 
-0000047335 00000 n 
-0000047529 00000 n 
-0000077086 00000 n 
-0000077280 00000 n 
-0000087489 00000 n 
-0000087683 00000 n 
-0000092481 00000 n 
-0000092675 00000 n 
-0000092725 00000 n 
+0000010009 00000 n 
+0000010202 00000 n 
+0000018891 00000 n 
+0000019085 00000 n 
+0000032449 00000 n 
+0000032643 00000 n 
+0000047877 00000 n 
+0000048071 00000 n 
+0000077628 00000 n 
+0000077822 00000 n 
+0000088512 00000 n 
+0000088706 00000 n 
+0000094360 00000 n 
+0000094554 00000 n 
+0000094604 00000 n 
 trailer
 << /Size 25 /Root 23 0 R /Info 24 0 R >>
 startxref
-92995
+94874
 %%EOF
