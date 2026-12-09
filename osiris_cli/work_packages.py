@@ -59,7 +59,7 @@ _ENVELOPE_STATUS = {"PENDING": "PENDING", "IN_PROGRESS": "IN_PROGRESS", "BLOCKED
                     "SUPERSEDED": "BLOCKED"}
 _LIST_FIELDS = ("completed_steps", "acceptance_tests", "artifact_hashes", "blockers", "authorization_required")
 _SCALAR_FIELDS = ("repository", "branch", "worktree", "base_sha", "head_sha", "next_step", "pr", "agent")
-_PYTEST_SUMMARY = re.compile(r"=+ (.*?) in [0-9.]+s")
+_PYTEST_SUMMARY = re.compile(r"^(?:=+ )?((?:\d+ [a-z]+(?:, )?)+) in [0-9.]+s", re.M)
 _PYTEST_COUNT = re.compile(r"(\d+) (passed|failed|skipped|errors?|xfailed|xpassed|deselected)")
 
 

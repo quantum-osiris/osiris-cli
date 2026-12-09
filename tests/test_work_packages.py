@@ -100,5 +100,7 @@ def test_git_observation_detects_integration(tmp_path):
 def test_pytest_counts():
     assert pytest_counts("x\n==== 3 failed, 4262 passed, 42 skipped, 43 warnings in 694.25s (0:11:34) ====\n") == \
         {"failed": 3, "passed": 4262, "skipped": 42}
+    assert pytest_counts("....  [100%]\n297 passed in 24.43s\n") == {"passed": 297}   # -q, no warnings: no banner
+    assert pytest_counts("x 3 passed in the log\nno summary") is None
     assert pytest_counts("no summary") is None
     assert json.dumps(pytest_counts("== 1 error in 0.1s ==")) == '{"error": 1}'
