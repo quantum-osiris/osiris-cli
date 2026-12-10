@@ -43,6 +43,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import json
+import re
 import os
 import subprocess
 import sys
@@ -160,9 +161,21 @@ def _gates(task, module_source):
     return None
 
 
+_EXC_LINE = re.compile(r"^(?:[A-Za-z_][\w.]*)(?:Error|Exception|Exit|Interrupt|Warning)\b(?::|$)")
+
+
 def _tail(output):
+    """The failure line. Python >= 3.11 prints exception notes after the exception line
+    ("when serializing list item 2"), so the last line alone can hide the error itself."""
     lines = [l for l in output.strip().splitlines() if l.strip() and not l.startswith("SANDBOX_")]
-    return (lines[-1] if lines else "sandbox failure")[:200]
+    if not lines:
+        return "sandbox failure"
+    last = lines[-1]
+    if not _EXC_LINE.match(last.strip()):
+        exc = next((l.strip() for l in reversed(lines[:-1]) if _EXC_LINE.match(l.strip())), None)
+        if exc:
+            return f"{exc} [{last.strip()}]"[:200]
+    return last[:200]
 
 
 def score(task, module_source, run=None):
@@ -193,18 +206,26 @@ def run_task(task, k=1, backend="auto", model=None, synthesize=None, run=None):
         osiris = _load_osiris()
         synthesize = osiris._synthesize
     only = None if backend == "auto" else backend
-    used, prompts = [], []
+    used, prompts, raws, facts, latencies = [], [], [], [], []
 
     def generate(feedback):
         prompt = prompt_for(task) + (verify_loop.feedback_block(feedback) if feedback else "")
+        t0 = time.monotonic()
         raw = synthesize(prompt, structured=True, only=only, ollama_model=model)
+        latencies.append(round(time.monotonic() - t0, 2))       # the model call alone, not the sandbox
         name = osiris._last_backend["name"] if osiris else "injected"
         used.append(name)
         prompts.append(prompt)
+        # The reply itself and what the backend said about it are evidence: without them a
+        # "no usable proposal" cannot be told apart as model output, truncation or backend
+        # failure (P0-04: the 2026-12-09 claims/gaps failures left nothing to inspect).
+        raws.append(raw if isinstance(raw, str) else "")
+        facts.append(_backend_facts(osiris))
         proposal = structured_proposal.parse_proposal(raw)
         if proposal is None:
             err = osiris._last_backend.get("error") if osiris else None
-            return None, f"no usable proposal (empty or malformed){f' ({err})' if err else ''}"
+            why = structured_proposal.diagnose(raw)
+            return None, f"no usable proposal (empty or malformed): {why}{f' ({err})' if err else ''}"
         return proposal, ""
 
     def verify(proposal):
@@ -221,11 +242,14 @@ def run_task(task, k=1, backend="auto", model=None, synthesize=None, run=None):
 
     winner, attempts = verify_loop.first_passing(generate, verify, k, on_attempt)
     rows, texts = [], {}
-    for a, name, prompt in zip(attempts, used, prompts):
-        row = {"n": a["n"], "backend": name, "own_ok": a["ok"]}
+    for a, name, prompt, raw, fact, secs in zip(attempts, used, prompts, raws, facts, latencies):
+        row = {"n": a["n"], "backend": name, "own_ok": a["ok"], "inference_s": secs}
         # Keep what the mentor was asked and what it wrote, by hash: a verdict
         # with no candidate cannot teach anything (protege.py distill).
         row["prompt_sha256"] = _keep(texts, prompt)
+        row["response_sha256"] = _keep(texts, raw)
+        row["response_shape"] = structured_proposal.diagnose(raw)
+        row["backend_facts"] = fact
         if a["candidate"] is None:
             hidden_ok, hidden_reason = False, a["reason"]
         else:
@@ -247,6 +271,19 @@ def run_task(task, k=1, backend="auto", model=None, synthesize=None, run=None):
     print(f"[bench] {task['id']}: delivered {status}"
           + ("" if delivered else f" -- hidden: {rows[-1]['hidden_reason'][:150]}"))
     return result
+
+
+#: What the backend reported about the last call (osiris_termux_console._last_backend).
+BACKEND_FACT_KEYS = ("name", "model", "error", "done_reason", "eval_count", "prompt_eval_count",
+                     "num_predict", "num_ctx", "compact_retry", "think",
+                     "load_duration_ns", "prompt_eval_duration_ns", "eval_duration_ns", "total_duration_ns")
+
+
+def _backend_facts(osiris):
+    if osiris is None:
+        return {"name": "injected"}
+    lb = getattr(osiris, "_last_backend", {}) or {}
+    return {k: lb.get(k) for k in BACKEND_FACT_KEYS}
 
 
 def _keep(texts, text):
@@ -388,27 +425,38 @@ def mistral_preflight(model, fetch=None):
             f"Listed: {', '.join(listed) or 'none'}. Pick one with --model or OSIRIS_MISTRAL_MODEL.")
 
 
-def run_suite(tasks, k=1, backend="auto", model=None, runner=None, on_task=None):
+def run_suite(tasks, k=1, backend="auto", model=None, runner=None, on_task=None, sample_resources=None):
     """Runs tasks in order. Each finished task is handed to on_task (which
     persists it) BEFORE the next one starts. Ctrl-C while a task runs stops
     the suite: returns (results of the finished tasks, id of the task that
     was cut off, or None). The cut-off task's attempts are discarded, never
     scored. An on_task failure propagates -- nothing is claimed stored.
     result["seconds"]: monotonic time from the task's start to its verdict,
-    before persistence."""
+    before persistence. result["resources"]: peak host RAM, Ollama RSS and GPU memory while the task
+    ran (osiris_cli/resource_sampler.py); sampled for the real runner, not for injected ones unless
+    sample_resources is True."""
+    sample = (runner is None) if sample_resources is None else bool(sample_resources)
     runner = runner or run_task
     results = {}
     for i, t in enumerate(tasks, start=1):
         print(f"[bench] task {i}/{len(tasks)}: {t['id']}")
         emit("task_start", task=t["id"], i=i, n=len(tasks))
         start = time.monotonic()
+        sampler = None
         try:
-            r = runner(t, k, backend, model)
+            if sample:
+                from osiris_cli.resource_sampler import ResourceSampler
+                with ResourceSampler() as sampler:
+                    r = runner(t, k, backend, model)
+            else:
+                r = runner(t, k, backend, model)
         except KeyboardInterrupt:
             print(f"\n[bench] interrupted during {t['id']} -- its attempts are discarded; "
                   f"{len(results)} finished task(s) are already recorded")
             return results, t["id"]
         r["seconds"] = round(time.monotonic() - start, 1)
+        if sampler is not None:
+            r["resources"] = sampler.report()
         if on_task:
             on_task(t["id"], r)
         results[t["id"]] = r

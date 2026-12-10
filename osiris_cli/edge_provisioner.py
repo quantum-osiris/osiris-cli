@@ -961,7 +961,7 @@ class AdaptiveEdgeProvisioner:
         ]
         adb_devs = adb.get("devices", []) if adb.get("installed") else []
         alpha_state = f"ONLINE ({len(adb_devs)} ADB device(s))" if adb_devs else "STANDBY (0 USB ADB devices)"
-        lines.append(f"  \033[1;37m[NODE ALPHA · S26 Ultra Edge ]\033[0m {alpha_state} | Edge Bridge(:8080)")
+        lines.append(f"  \033[1;37m[NODE ALPHA · Z Fold 8 Edge  ]\033[0m {alpha_state} | Edge Bridge(:8080)")
 
         if gamma.connection_mode == "ONLINE_MTP":
             g_color = "\033[1;32mONLINE_MTP\033[0m"

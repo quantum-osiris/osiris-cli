@@ -331,3 +331,12 @@ def test_qccd_vs_heavy_hex_topology_benchmark_and_repl_hook(capsys: pytest.Captu
     txt = handle_repl_quantinuum("targets")
     assert "H2-1SC" in txt and "Helios" in txt
     assert "/quantinuum" in osiris_repl.REPL_COMMANDS
+
+
+def test_emulate_selene_is_refused_because_this_gate_is_not_selene_sim() -> None:
+    """S117 WP-08: the gate's emulator is OSIRIS's local QCCD model. It must not run under the selene-sim name."""
+    src = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[1];\ncreg c[1];\nh q[0];\nmeasure q[0] -> c[0];\n'
+    with pytest.raises(QuantinuumGateError) as exc:
+        verify_quantinuum_circuit(src, target="H2-1SC", emulate="selene", shots=16)
+    assert "not selene-sim" in str(exc.value)
+    assert verify_quantinuum_circuit(src, target="H2-1SC", emulate="qccd", shots=16).passed is True

@@ -585,3 +585,43 @@ def test_a_looping_voice_is_stopped_by_code_and_not_learned(tmp_path):
     assert mentor.sent < 10                      # stopped long before 200 blocks
     assert "stopped: the reply began repeating itself" in said
     assert "not learned: incomplete reply" in said
+
+
+def _fake_chat_stream(chunks):
+    import io
+    body = "".join(json.dumps(c) + "\n" for c in chunks).encode()
+    return io.BytesIO(body)
+
+
+def test_mentor_retries_once_on_http_500_before_any_text(monkeypatch):
+    import urllib.error
+    calls = []
+
+    def urlopen(req, timeout=None):
+        calls.append(req.full_url)
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(req.full_url, 500, "model failed to load", {}, None)
+        return _fake_chat_stream([{"message": {"content": "hi"}}, {"done": True, "done_reason": "stop"}])
+
+    monkeypatch.setattr(living, "MENTOR_RETRY_5XX_S", 0)
+    monkeypatch.setattr(living.urllib.request, "urlopen", urlopen)
+    m = living.OllamaMentor(base="http://127.0.0.1:9", model="llama3.2:3b")
+    assert "".join(m.stream([{"role": "user", "content": "hi"}], model="llama3.2:3b")) == "hi"
+    assert len(calls) == 2
+
+
+def test_mentor_does_not_retry_client_errors(monkeypatch):
+    import pytest
+    import urllib.error
+    calls = []
+
+    def urlopen(req, timeout=None):
+        calls.append(1)
+        raise urllib.error.HTTPError(req.full_url, 404, "model not found", {}, None)
+
+    monkeypatch.setattr(living, "MENTOR_RETRY_5XX_S", 0)
+    monkeypatch.setattr(living.urllib.request, "urlopen", urlopen)
+    m = living.OllamaMentor(base="http://127.0.0.1:9", model="x")
+    with pytest.raises(urllib.error.HTTPError):
+        list(m.stream([{"role": "user", "content": "hi"}], model="x"))
+    assert calls == [1]

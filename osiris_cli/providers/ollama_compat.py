@@ -28,6 +28,20 @@ from .base import (
 )
 
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
+DEFAULT_OLLAMA_RETRY_5XX_S = float(os.environ.get("OSIRIS_OLLAMA_RETRY_5XX_S", "0.25"))
+
+
+class _RequestCancelledError(RuntimeError):
+    """Internal sentinel raised when a ProviderRequest is cancelled before or during retry."""
+
+
+def _close_http_error(exc: BaseException) -> None:
+    close_fn = getattr(exc, "close", None)
+    if callable(close_fn):
+        try:
+            close_fn()
+        except Exception:
+            pass
 
 
 def ollama_base_url(raw: Optional[str] = None) -> str:
@@ -61,6 +75,8 @@ def _diagnose_ollama_exception(prefix: str, host: str, model: str, exc: Exceptio
             raw_body = exc.read().decode("utf-8", errors="replace").strip()
         except Exception:
             raw_body = ""
+        finally:
+            _close_http_error(exc)
         detail = raw_body
         if raw_body:
             try:
@@ -89,11 +105,59 @@ def _diagnose_ollama_exception(prefix: str, host: str, model: str, exc: Exceptio
 class OllamaCompatibilityProvider(BaseModelProvider):
     """Wraps Ollama HTTP API conforming to BaseModelProvider."""
 
-    def __init__(self, host: Optional[str] = None, model: str = "qwen2.5:1.5b", timeout: float = 60.0):
+    def __init__(
+        self,
+        host: Optional[str] = None,
+        model: str = "qwen2.5:1.5b",
+        timeout: float = 60.0,
+        retry_5xx_backoff_s: Optional[float] = None,
+    ):
         self.host = ollama_base_url(host)
         self.selected_model = model
         self.timeout = timeout
+        self.retry_5xx_backoff_s = (
+            DEFAULT_OLLAMA_RETRY_5XX_S if retry_5xx_backoff_s is None else float(retry_5xx_backoff_s)
+        )
         self.cancelled_requests: set[str] = set()
+
+    def _open_with_single_prestream_5xx_retry(
+        self,
+        req: urllib.request.Request,
+        *,
+        request_id: str,
+        deadline: float,
+    ):
+        """Open ``req`` with at most one bounded retry on transient pre-stream HTTP 5xx.
+
+        Never retries HTTP 4xx, never retries after any content has been emitted, always
+        closes the failed ``HTTPError`` socket before sleeping, and enforces both
+        ``self.cancelled_requests`` and the overall monotonic ``deadline``.
+        """
+        if request_id in self.cancelled_requests:
+            raise _RequestCancelledError("Cancelled")
+        first_remaining = deadline - time.monotonic()
+        if first_remaining <= 0:
+            raise TimeoutError("Request deadline exceeded before HTTP dispatch")
+        try:
+            return urllib.request.urlopen(req, timeout=first_remaining)
+        except urllib.error.HTTPError as exc:
+            if not (500 <= exc.code < 600) or self.retry_5xx_backoff_s < 0:
+                raise
+            _close_http_error(exc)
+            if request_id in self.cancelled_requests:
+                raise _RequestCancelledError("Cancelled") from None
+            rem_before_sleep = deadline - time.monotonic()
+            if rem_before_sleep <= 0:
+                raise
+            sleep_s = min(self.retry_5xx_backoff_s, max(0.0, rem_before_sleep - 0.02))
+            if sleep_s > 0:
+                time.sleep(sleep_s)
+            if request_id in self.cancelled_requests:
+                raise _RequestCancelledError("Cancelled") from None
+            retry_remaining = deadline - time.monotonic()
+            if retry_remaining <= 0:
+                raise
+            return urllib.request.urlopen(req, timeout=retry_remaining)
 
     def list_installed_models(self, timeout: float = 3.0) -> list[dict]:
         """Query /api/tags and return raw model manifest dicts from the running Ollama daemon."""
@@ -232,9 +296,12 @@ class OllamaCompatibilityProvider(BaseModelProvider):
         body = json.dumps(payload).encode()
         req = urllib.request.Request(f"{self.host}/api/generate", data=body,
                                      headers={"Content-Type": "application/json"}, method="POST")
+        deadline = t0 + float(request.timeout)
 
         try:
-            with urllib.request.urlopen(req, timeout=request.timeout) as resp:
+            with self._open_with_single_prestream_5xx_retry(
+                req, request_id=request.request_id, deadline=deadline
+            ) as resp:
                 data = json.loads(resp.read().decode())
                 content = data.get("response", "")
                 duration = (time.monotonic() - t0) * 1000.0
@@ -258,6 +325,17 @@ class OllamaCompatibilityProvider(BaseModelProvider):
                     total_duration_ms=duration,
                     structured_output=structured_out,
                 )
+        except _RequestCancelledError:
+            self.cancelled_requests.discard(request.request_id)
+            return ProviderResponse(
+                content="",
+                model=model,
+                provider="ollama_compat",
+                request_id=request.request_id,
+                finish_reason=FinishReason.CANCELLED,
+                error="Cancelled",
+                total_duration_ms=(time.monotonic() - t0) * 1000.0,
+            )
         except Exception as e:
             return ProviderResponse(
                 content="",
@@ -275,6 +353,17 @@ class OllamaCompatibilityProvider(BaseModelProvider):
         carry ``tool_calls`` (assistant turns) or ``name`` (tool results). Never raises."""
         t0 = time.monotonic()
         model = request.model or self.selected_model
+        if request.request_id in self.cancelled_requests:
+            self.cancelled_requests.discard(request.request_id)
+            return ProviderResponse(
+                content="",
+                model=model,
+                provider="ollama_compat",
+                request_id=request.request_id,
+                finish_reason=FinishReason.CANCELLED,
+                error="Cancelled",
+                total_duration_ms=0.0,
+            )
         messages = []
         if request.system:
             messages.append({"role": "system", "content": request.system})
@@ -299,9 +388,19 @@ class OllamaCompatibilityProvider(BaseModelProvider):
 
         req = urllib.request.Request(f"{self.host}/api/chat", data=json.dumps(payload).encode(),
                                      headers={"Content-Type": "application/json"}, method="POST")
+        deadline = t0 + float(request.timeout)
         try:
-            with urllib.request.urlopen(req, timeout=request.timeout) as resp:
+            with self._open_with_single_prestream_5xx_retry(
+                req, request_id=request.request_id, deadline=deadline
+            ) as resp:
                 data = json.loads(resp.read().decode())
+        except _RequestCancelledError:
+            self.cancelled_requests.discard(request.request_id)
+            return ProviderResponse(
+                content="", model=model, provider="ollama_compat", request_id=request.request_id,
+                finish_reason=FinishReason.CANCELLED, error="Cancelled",
+                total_duration_ms=(time.monotonic() - t0) * 1000.0,
+            )
         except Exception as e:  # noqa: BLE001 - errors are returned, never raised
             return ProviderResponse(
                 content="", model=model, provider="ollama_compat", request_id=request.request_id,
@@ -350,8 +449,22 @@ class OllamaCompatibilityProvider(BaseModelProvider):
         req = urllib.request.Request(f"{self.host}/api/chat", data=json.dumps(payload).encode(),
                                      headers={"Content-Type": "application/json"}, method="POST")
         idx = 0
+        deadline = time.monotonic() + float(request.timeout)
         try:
-            with urllib.request.urlopen(req, timeout=request.timeout) as resp:
+            resp_ctx = self._open_with_single_prestream_5xx_retry(
+                req, request_id=request.request_id, deadline=deadline
+            )
+        except _RequestCancelledError:
+            self.cancelled_requests.discard(request.request_id)
+            yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.CANCELLED)
+            return
+        except Exception as exc:  # noqa: BLE001 - surfaced as an ERROR chunk
+            yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.ERROR,
+                                      {"error": _diagnose_ollama_exception("Ollama stream failed", self.host, model, exc)})
+            return
+
+        try:
+            with resp_ctx as resp:
                 for raw in resp:
                     if request.request_id in self.cancelled_requests:
                         self.cancelled_requests.discard(request.request_id)
@@ -368,7 +481,7 @@ class OllamaCompatibilityProvider(BaseModelProvider):
                     if data.get("done"):
                         yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.STOP)
                         return
-        except Exception as exc:  # noqa: BLE001 - surfaced as an ERROR chunk
+        except Exception as exc:  # noqa: BLE001 - mid-stream errors NEVER retry after streaming began
             yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.ERROR,
                                       {"error": _diagnose_ollama_exception("Ollama stream failed", self.host, model, exc)})
             return

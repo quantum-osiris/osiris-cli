@@ -9,6 +9,7 @@ import numpy as np
 from scipy.integrate import solve_ivp
 from scipy.linalg import expm
 import json
+import os
 import time
 from dataclasses import dataclass
 from typing import Dict, List, Optional
@@ -439,10 +440,12 @@ if __name__ == '__main__':
     print(f"  θ  = {THETA_RESONANCE:.3f}°")
     print(f"  τ₀ = φ⁸ = {TAU_0_REVIVAL:.2f} μs")
     print("=" * 60)
-    print("\n  Starting Flask server on localhost:5000")
+    # Loopback by default (P0 R1): the API has no authentication. Set SCIMITAR_HOST to expose it.
+    host = os.environ.get("SCIMITAR_HOST", "127.0.0.1")
+    print(f"\n  Starting Flask server on {host}:5000")
     print("  Use /api/scimitar-ion/status for live metrics\n")
     
     # Auto-start initial sweep
     state_manager.start_tau_sweep()
     
-    app.run(host='0.0.0.0', port=5000, debug=False)
+    app.run(host=host, port=5000, debug=False)

@@ -4,10 +4,14 @@ dna_lang.py -- DNA::}AI{::Lang v0.1: a declarative language for OSIRIS
 organism definitions and metamorphosis (change) proposals, compiled to
 canonical DNA-IR with a SHA-256 content ID.
 
-    python3 bin/dna_lang.py validate FILE [--json]
-    python3 bin/dna_lang.py compile  FILE [-o OUT] [--json]
-    python3 bin/dna_lang.py hash     FILE [--json]
-    python3 bin/dna_lang.py inspect  FILE [--json]
+    python3 dna_lang.py validate  FILE [--json] [--require-canonical]
+    python3 dna_lang.py compile   FILE [-o OUT] [--json]
+    python3 dna_lang.py hash      FILE [--json]
+    python3 dna_lang.py inspect   FILE [--json]
+    python3 dna_lang.py decompile FILE [-o OUT] [--json]
+    python3 dna_lang.py diff      OLD NEW [--json]
+    python3 dna_lang.py explain   [RULE] [--json]
+    python3 dna_lang.py spec      [--json]
 
 FILE is .dna source, or compiled DNA-IR if it ends in .json. Exit codes:
 0 valid, 1 invalid (diagnostics printed), 2 usage or I/O error.
@@ -15,13 +19,15 @@ FILE is .dna source, or compiled DNA-IR if it ends in .json. Exit codes:
 What 0.1 does: parse, check structure and semantics against a pinned spec,
 canonicalize (RFC 8785 JCS over a JSON subset: objects, arrays, strings,
 integers, booleans), and hash. The compiled file's bytes ARE the canonical
-bytes, so `sha256sum organism.dna.json` equals the content ID.
+bytes, so `sha256sum organism.dna.json` equals the content ID (write the
+file with `compile -o OUT`, or redirect stdout: the trailing newline is only
+added when stdout is a terminal).
 
 What 0.1 deliberately does not do: execute anything, sign anything, touch
 the network, resolve dna:sha256 references against an artifact store (they
 are format-checked only), support imports, or grant authority. A document
 only declares requests and requirements. Trusted OSIRIS code decides what
-happens to it. The language reference is bin/DNA_LANG_SPEC.md.
+happens to it. The language reference is docs/dnalang/DNA_LANG_SPEC.md.
 
 Stdlib only, so it runs on bare Termux.
 """
@@ -54,6 +60,13 @@ URN_RE = re.compile(r"urn:[a-z0-9][a-z0-9-]{0,31}:[A-Za-z0-9()+,\-.:=@;$_!*'%/?#
 # from its bytes, so a reviewer could approve something other than what is hashed.
 BIDI = set("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f")
 
+# Escapes the lexer recognizes only to say why the text rules refuse them.
+_ESCAPE_HINTS = {
+    "n": 'newlines need a """...""" string',
+    "t": "tab characters are not allowed in DNA-Lang text",
+    "u": "write the character itself; 0.1 does not combine \\u surrogate pairs",
+}
+
 # Keys that are never part of the language, rejected with a specific rule so
 # the author learns why, not just "unknown field".
 AUTHORITY_WORDS = {"grant", "grants", "trust", "trusted", "approve", "approved",
@@ -67,7 +80,8 @@ IMPORT_WORDS = {"import", "include", "use", "require_file", "extends"}
 
 
 class Diag:
-    """One diagnostic. rule is a stable ID documented in DNA_LANG_SPEC.md."""
+    """One diagnostic. rule is a stable ID listed in RULES below and in
+    docs/dnalang/DNA_LANG_SPEC.md."""
 
     def __init__(self, rule, msg, path=(), pos=None, hint=None):
         self.rule, self.msg, self.path, self.pos, self.hint = rule, msg, tuple(path), pos, hint
@@ -90,6 +104,148 @@ class Invalid(Exception):
     def __init__(self, diags):
         super().__init__("; ".join(str(d) for d in diags))
         self.diags = diags
+
+
+# Every rule the compiler and its tools can emit. IDs are stable: a rule is
+# never renamed or reused. `dna_lang.py explain` prints this table, and
+# tests/test_dna_lang_tooling.py checks that the rules the code emits, this
+# table and docs/dnalang/DNA_LANG_SPEC.md list the same IDs.
+RULES = {
+    "DNA-E-SYNTAX": dict(
+        layers=["structural"], title="not DNA-Lang syntax",
+        summary="An unexpected character (a non-ASCII letter outside quotes included), an "
+                "unterminated string, an invalid escape, a bare word where a value belongs, a field "
+                "written as a block or a block as a field, or a .json file that is not JSON.",
+        fix="Follow the grammar: `key value` fields (no colon), `key [NAME] { ... }` blocks, and "
+            "double-quoted strings for every text value."),
+    "DNA-E-TEXT": dict(
+        layers=["structural", "type"], title="text breaks the text rules",
+        summary="A bidirectional control (Trojan Source); a control character (any tab, or a newline "
+                "anywhere except free text written as a triple-quoted string); a surrogate; text that "
+                "is not Unicode NFC; a bare carriage return; or a source file that is not UTF-8.",
+        fix="Use a triple-quoted string for multi-line text, write non-ASCII characters directly "
+            "rather than as surrogate escapes, remove tabs and bidi controls, and save the file as "
+            "NFC-normalized UTF-8 with LF line endings."),
+    "DNA-E-LIMIT": dict(
+        layers=["structural", "type"], title="a size limit was exceeded",
+        summary="Source over 256 KiB, DNA-IR over 1 MiB, text over 8192 characters, an identifier "
+                "over 128 characters, a list over 256 items, nesting deeper than 6, more than 64 "
+                "blocks of one kind, or an integer outside +/-(2^53-1).",
+        fix="Shorten or split the content; integers must stay within +/-9007199254740991."),
+    "DNA-E-TYPE": dict(
+        layers=["structural", "type"], title="a value has the wrong type",
+        summary="A fraction, exponent or leading zero; null; a nested list; a string where an "
+                "integer belongs or the reverse; a boolean as an integer; a malformed URN or name; "
+                "a value where a block belongs; or a non-integer number in DNA-IR.",
+        fix="Use the type section 4 gives the field, and omit optional fields instead of writing "
+            "null."),
+    "DNA-E-VERSION": dict(
+        layers=["type"], title="a version constant does not match",
+        summary="schema_version, kind, spec_hash or meta.schema differs from what this compiler "
+                "implements (dna-ir/0.1, organism_definition, the pinned spec hash, dna-lang/0.1).",
+        fix="Write meta { schema \"dna-lang/0.1\" ... } and recompile the source with this "
+            "compiler."),
+    "DNA-E-UNKNOWN": dict(
+        layers=["structural", "type"], title="unknown field, block or key",
+        summary="A field, block or top-level key that the spec does not define.",
+        fix="Fix the spelling (the diagnostic suggests the closest name) or remove it; 0.1 has no "
+            "extension fields."),
+    "DNA-E-DUP": dict(
+        layers=["structural", "type"], title="something appears twice",
+        summary="A repeated field, unnamed block, named block, JSON object key, or entry in a "
+                "set-valued list.",
+        fix="Keep one copy."),
+    "DNA-E-NAME": dict(
+        layers=["structural"], title="block name missing or not allowed",
+        summary="A capability, evidence or metamorphosis block without a name, or any other block "
+                "with one.",
+        fix="Write `capability NAME { ... }` but `meta { ... }`."),
+    "DNA-E-MISSING": dict(
+        layers=["type"], title="a required field or block is missing",
+        summary="A required field or block is absent, or a list has fewer items than its minimum.",
+        fix="Add it; section 4 lists what each block requires."),
+    "DNA-E-RANGE": dict(
+        layers=["type"], title="an integer is out of range",
+        summary="An integer outside the field's range, such as a negative generation or "
+                "wall_seconds above 86400.",
+        fix="Use a value inside the range section 4 gives."),
+    "DNA-E-ENUM": dict(
+        layers=["type"], title="not one of the allowed values",
+        summary="A value that is not one of the field's enumerated values.",
+        fix="Use one of the listed values; the diagnostic suggests the closest one."),
+    "DNA-E-REF": dict(
+        layers=["type"], title="malformed reference",
+        summary="A reference that is not dna:sha256: followed by 64 lowercase hex digits.",
+        fix="Use a content ID as printed by `dna_lang.py hash`."),
+    "DNA-E-PATH": dict(
+        layers=["type"], title="path is not workspace-relative POSIX",
+        summary="A path that is empty or over 256 characters, starts with / or ~, contains \\ or :, "
+                "or has an empty, . or .. segment.",
+        fix="Write paths relative to the workspace root, such as src/module."),
+    "DNA-E-CANONICAL": dict(
+        layers=["type"], title="DNA-IR not in canonical form",
+        summary="A set-valued list in DNA-IR that is not sorted, so the file was edited by hand; "
+                "or, with validate --require-canonical, a .json file whose bytes are not the "
+                "canonical encoding.",
+        fix="Rewrite the file with `dna_lang.py compile -o`."),
+    "DNA-E-WEAKEN": dict(
+        layers=["type"], title="a promotion gate is not true",
+        summary="A promotion requirement set to anything other than true.",
+        fix="Promotion gates can only be true; a document cannot switch them off."),
+    "DNA-E-AUTHORITY": dict(
+        layers=["structural", "type", "semantic"], title="the document claims authority",
+        summary="A reserved authority word (grant, approve, sudo and the like) used as a key, an "
+                "execution capability held by model_adapter, or controlled_write without "
+                "operator_plus_runtime authority.",
+        fix="A document can only request: remove the key, or request an authority that policy "
+            "outside the document can grant."),
+    "DNA-E-EXEC": dict(
+        layers=["structural", "type"], title="the document embeds execution",
+        summary="A reserved execution or network word (shell, exec, url, download and the like) "
+                "used as a key.",
+        fix="Reference a fixed verification profile instead of embedding commands or URLs."),
+    "DNA-E-IMPORT": dict(
+        layers=["structural", "type"], title="imports are not supported",
+        summary="A reserved import word (import, include, use, require_file, extends) used as a "
+                "key.",
+        fix="Refer to other artifacts by dna:sha256: content ID."),
+    "DNA-E-CYCLE": dict(
+        layers=["semantic"], title="a genome is its own parent",
+        summary="identity.genome_ref equals identity.parent_genome_ref.",
+        fix="Point parent_genome_ref at the previous generation's genome."),
+    "DNA-E-LINEAGE": dict(
+        layers=["semantic"], title="inconsistent lineage",
+        summary="parent_genome_ref without genome_ref, a metamorphosis without identity.genome_ref, "
+                "a metamorphosis parent other than genome_ref, or a target_generation other than "
+                "generation + 1.",
+        fix="A proposal derives from the organism's current genome and targets the next "
+            "generation."),
+    "DNA-E-CONFLICT": dict(
+        layers=["semantic"], title="both required and prohibited",
+        summary="The same name in both constraints.require and constraints.prohibit.",
+        fix="Remove it from one of the two lists."),
+    "DNA-E-SCOPE": dict(
+        layers=["semantic"], title="path outside the allowed scope",
+        summary="An allowed root inside a protected path, or a mutation path outside every allowed "
+                "root or overlapping a protected path.",
+        fix="Keep mutation paths inside allowed_roots and clear of protected_paths."),
+    "DNA-E-UNBOUNDED": dict(
+        layers=["semantic"], title="execution without limits",
+        summary="An execution capability without a limits block.",
+        fix="Add limits { wall_seconds N memory_mb N network \"deny\" native_execution "
+            "\"deny\" }."),
+    "DNA-E-EVIDENCE": dict(
+        layers=["semantic"], title="verified observation without refs",
+        summary="A verified_observation evidence block with no refs.",
+        fix="Link at least one artifact by content ID, or declare the evidence as a hypothesis."),
+    "DNA-E-SOURCE": dict(
+        layers=["tooling"], title="no exact .dna source form",
+        summary="decompile only: valid DNA-IR that .dna source cannot reproduce exactly "
+                "(multi-line text with a leading newline, trailing whitespace, a shared indent or "
+                "three double quotes; a named block called true, false or null; or source over "
+                "256 KiB).",
+        fix="Keep the compiled .json as the artifact; its content ID is unaffected."),
+}
 
 
 # ---------------------------------------------------------------- the spec
@@ -243,8 +399,14 @@ def content_id(v):
     return "dna:sha256:" + hashlib.sha256(canonical_bytes(v)).hexdigest()
 
 
-SPEC_HASH = "sha256:" + hashlib.sha256(canonical_bytes(
-    {"lang": LANG_VERSION, "ir": IR_VERSION, "spec": SPEC})).hexdigest()
+def spec_document():
+    """The object SPEC_HASH covers: SPEC_HASH is "sha256:" + the SHA-256 of
+    its canonical bytes. `dna_lang.py spec` prints exactly those bytes, so the
+    hash can be checked without trusting this module."""
+    return {"lang": LANG_VERSION, "ir": IR_VERSION, "spec": SPEC}
+
+
+SPEC_HASH = "sha256:" + hashlib.sha256(canonical_bytes(spec_document())).hexdigest()
 
 
 # ------------------------------------------------------------------- lexer
@@ -305,7 +467,7 @@ def lex(src):
             toks.append(Tok("str", text, pos))
             adv(j + 3 - i)
         elif c == '"':
-            j, buf = i + 1, []
+            j, buf, escape_diag = i + 1, [], None
             while True:
                 if j >= n or src[j] == "\n":
                     raise Invalid([Diag("DNA-E-SYNTAX", "unterminated string", pos=pos,
@@ -317,17 +479,28 @@ def lex(src):
                     e = src[j + 1:j + 2]
                     simple = {'"': '"', "\\": "\\", "n": "\n", "t": "\t", "/": "/"}
                     if e in simple:
+                        if e in _ESCAPE_HINTS and escape_diag is None:
+                            escape_diag = Diag("DNA-E-TEXT", f"\\{e} escape in a single-line string",
+                                               pos=pos, hint=_ESCAPE_HINTS[e])
                         buf.append(simple[e])
                         j += 2
                         continue
                     if e == "u" and re.fullmatch(r"[0-9A-Fa-f]{4}", src[j + 2:j + 6]):
-                        buf.append(chr(int(src[j + 2:j + 6], 16)))
+                        cp = int(src[j + 2:j + 6], 16)
+                        if 0xD800 <= cp <= 0xDFFF and escape_diag is None:
+                            escape_diag = Diag("DNA-E-TEXT", f"surrogate escape \\u{src[j + 2:j + 6]}",
+                                               pos=pos, hint=_ESCAPE_HINTS["u"])
+                        buf.append(chr(cp))
                         j += 6
                         continue
                     raise Invalid([Diag("DNA-E-SYNTAX", f"invalid escape \\{e}", pos=pos)])
                 buf.append(ch)
                 j += 1
             text = "".join(buf)
+            if escape_diag is not None and len(text) <= MAX_STRING:
+                # _check_text would refuse this text under the same rule; this
+                # message names the escape that put the character there.
+                raise Invalid([escape_diag])
             _check_text(text, pos, ())
             toks.append(Tok("str", text, pos))
             adv(j + 1 - i)
@@ -339,12 +512,16 @@ def lex(src):
             if end < n and (src[end] in ".eE" or src[end].isdigit()):
                 raise Invalid([Diag("DNA-E-TYPE", "only integers are allowed (no fractions, exponents "
                                     "or leading zeros)", pos=pos)])
+            if len(m.group().lstrip("-")) > len(str(MAX_INT)):
+                # More digits than MAX_INT is out of range already; checking
+                # first keeps int() from hitting Python's digit limit and crashing.
+                raise Invalid([Diag("DNA-E-LIMIT", "integer outside the IEEE-754 exact range", pos=pos)])
             val = int(m.group())
             if abs(val) > MAX_INT:
                 raise Invalid([Diag("DNA-E-LIMIT", "integer outside the IEEE-754 exact range", pos=pos)])
             toks.append(Tok("int", val, pos))
             adv(end - i)
-        elif c.isalpha() or c == "_":
+        elif "A" <= c <= "Z" or "a" <= c <= "z" or c == "_":
             m = re.compile(r"[A-Za-z_][A-Za-z0-9_.\-]*").match(src, i)
             word = m.group()
             if len(word) > MAX_NAME:
@@ -352,7 +529,9 @@ def lex(src):
             toks.append(Tok("ident", word, pos))
             adv(len(word))
         else:
-            raise Invalid([Diag("DNA-E-SYNTAX", f"unexpected character {c!r}", pos=pos)])
+            hint = ("identifiers are ASCII (letters, digits, _ . -); quote other text"
+                    if c.isalpha() else None)
+            raise Invalid([Diag("DNA-E-SYNTAX", f"unexpected character {c!r}", pos=pos, hint=hint)])
     toks.append(Tok("eof", None, (line, col)))
     return toks
 
@@ -782,13 +961,24 @@ def _no_float(s):
     raise Invalid([Diag("DNA-E-TYPE", f"non-integer number {s} in DNA-IR")])
 
 
+def _json_int(s):
+    """parse_int hook: the .dna lexer's integer rule, applied to compiled JSON,
+    so both inputs refuse the same integers with the same diagnostic. The
+    length test comes first so int() never meets Python's digit limit."""
+    if len(s.lstrip("-")) <= len(str(MAX_INT)):
+        v = int(s)
+        if abs(v) <= MAX_INT:
+            return v
+    raise Invalid([Diag("DNA-E-LIMIT", "integer outside the IEEE-754 exact range")])
+
+
 def load_ir(data):
     """Compiled DNA-IR bytes -> validated dict. Raises Invalid."""
     if len(data) > MAX_IR_BYTES:
         raise Invalid([Diag("DNA-E-LIMIT", f"DNA-IR larger than {MAX_IR_BYTES} bytes")])
     try:
         ir = json.loads(data.decode("utf-8"), object_pairs_hook=_no_dup_keys,
-                        parse_float=_no_float, parse_constant=_no_float)
+                        parse_float=_no_float, parse_constant=_no_float, parse_int=_json_int)
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as e:
         raise Invalid([Diag("DNA-E-SYNTAX", f"not valid JSON: {e}")])
     return validate_ir(ir)
@@ -801,6 +991,10 @@ def load_any(path):
     if path.endswith(".json"):
         ir = load_ir(data)
         return ir, data == canonical_bytes(ir)
+    if len(data) > MAX_SOURCE_BYTES:
+        # The read above stops early, so decoding could fail mid-character and
+        # report DNA-E-TEXT for what is really a size problem.
+        raise Invalid([Diag("DNA-E-LIMIT", f"source larger than {MAX_SOURCE_BYTES} bytes")])
     try:
         src = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -852,55 +1046,325 @@ def _print_inspect(s):
         print(f"      verify   {', '.join(m['required_profiles'])}")
 
 
+# ------------------------------------------------------------------ tooling
+# explain, decompile and diff. None of these change what a document means:
+# they read validated DNA-IR and never touch SPEC or the canonicalizer.
+
+def explain(rule=None):
+    """RULES entries as a list of dicts with the rule id added: every rule
+    sorted by id, or only the one named (DNA-E-SCOPE or just scope).
+    Raises KeyError for a rule that does not exist."""
+    if rule is None:
+        return [dict(rule=r, **RULES[r]) for r in sorted(RULES)]
+    key = rule.strip().upper()
+    if not key.startswith("DNA-E-"):
+        key = "DNA-E-" + key
+    return [dict(rule=key, **RULES[key])]
+
+
+_KEYWORD_NAMES = ("true", "false", "null")  # the parser reads these as values
+_WRAP = 88  # one-line lists longer than this are written one item per line
+
+
+def _source_problem(msg, path):
+    return Invalid([Diag("DNA-E-SOURCE", msg, path,
+                         hint="keep the compiled .json as the artifact; its content id is unaffected")])
+
+
+def _render_str(v, ind, path):
+    if "\n" not in v:
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    # A """ string is dedented, loses its leading newlines and trailing
+    # whitespace, and cannot contain """. Text that would change on the way
+    # back has no exact source form.
+    lines = v.split("\n")
+    if (v.startswith("\n") or v != v.rstrip() or any(ln != ln.rstrip() for ln in lines)
+            or textwrap.dedent(v) != v or '"""' in v):
+        raise _source_problem("multi-line text that a triple-quoted string cannot reproduce exactly "
+                              "(leading newline, trailing whitespace, shared indent or three quotes)",
+                              path)
+    inner = ind + "  "
+    return '"""\n' + "\n".join(inner + ln if ln else "" for ln in lines) + "\n" + inner + '"""'
+
+
+def _render_scalar(v, ind, path):
+    if v is True or v is False:
+        return "true" if v else "false"
+    if isinstance(v, int):
+        return str(v)
+    return _render_str(v, ind, path)
+
+
+def _render_field(key, v, ind, path):
+    if not isinstance(v, list):
+        return [f"{ind}{key} {_render_scalar(v, ind, path)}"]
+    items = [_render_scalar(x, ind + "  ", path + (i,)) for i, x in enumerate(v)]
+    one_line = f"{ind}{key} [{', '.join(items)}]"
+    if len(one_line) <= _WRAP and not any("\n" in x for x in items):
+        return [one_line]
+    return [f"{ind}{key} ["] + [f"{ind}  {x}," for x in items] + [f"{ind}]"]
+
+
+def _render_block(head, obj, spec, ind, path):
+    lines = [f"{ind}{head} {{"]
+    for key in spec.get("fields", {}):
+        if key in obj:
+            lines += _render_field(key, obj[key], ind + "  ", path + (key,))
+    for key, sub in spec.get("blocks", {}).items():
+        if key in obj:
+            lines += _render_block(key, obj[key], sub, ind + "  ", path + (key,))
+    lines.append(f"{ind}}}")
+    return lines
+
+
+def to_source(ir):
+    """Validated DNA-IR -> .dna source that compiles back to the same content
+    ID; that round trip is checked before returning. Blocks and fields come
+    out in spec order and named blocks sorted by name, so equal documents
+    render identically. Comments are not kept: DNA-IR has none. Raises
+    Invalid: the document's own diagnostics, or DNA-E-SOURCE for the rare
+    valid DNA-IR that no .dna source reproduces exactly."""
+    validate_ir(ir)
+    cid = content_id(ir)
+    out = [f"// decompiled from {cid}", f"organism {ir['name']} {{"]
+    for kind, spec in SPEC.items():
+        if not spec["named"]:
+            out += _render_block(kind, ir[kind], spec, "  ", (kind,))
+            continue
+        coll = ir[spec["ir_key"]]
+        for name in sorted(coll, key=lambda s: s.encode("utf-16-be")):
+            if name in _KEYWORD_NAMES:
+                raise _source_problem(f"{kind} block named {name!r}: the parser reads that word as a value",
+                                      (spec["ir_key"], name))
+            out += _render_block(f"{kind} {name}", coll[name], spec, "  ", (spec["ir_key"], name))
+    out.append("}")
+    text = "\n".join(out) + "\n"
+    if len(text.encode("utf-8")) > MAX_SOURCE_BYTES:
+        raise _source_problem(f"the source form is larger than {MAX_SOURCE_BYTES} bytes", ())
+    try:
+        same = content_id(compile_source(text)) == cid
+    except Invalid:
+        same = False
+    if not same:
+        raise _source_problem("the rendered source does not reproduce the content id", ())
+    return text
+
+
+def _spec_at(path):
+    """The field spec at an IR path (a tuple of keys), or None when the path
+    does not end at a field."""
+    found, rest = None, path[1:]
+    node = SPEC[path[0]] if path[0] in TOP_UNNAMED else None
+    kinds = {v: k for k, v in TOP_NAMED.items()}
+    if path[0] in kinds and rest:
+        node, rest = SPEC[kinds[path[0]]], rest[1:]
+    for i, key in enumerate(rest):
+        if node is None:
+            break
+        if i == len(rest) - 1:
+            found = node.get("fields", {}).get(key)
+        node = node.get("blocks", {}).get(key)
+    return found
+
+
+def _pointer(path):
+    return "/" + "/".join(str(p) for p in path)
+
+
+def _diff(a, b, path, out):
+    if isinstance(a, dict) and isinstance(b, dict):
+        for key in sorted(set(a) | set(b), key=lambda s: s.encode("utf-16-be")):
+            sub = path + (key,)
+            if key not in b:
+                out.append({"op": "remove", "path": _pointer(sub), "old": a[key]})
+            elif key not in a:
+                out.append({"op": "add", "path": _pointer(sub), "new": b[key]})
+            else:
+                _diff(a[key], b[key], sub, out)
+    elif a != b:
+        spec = _spec_at(path) if path else None
+        if isinstance(a, list) and isinstance(b, list) and spec is not None and spec.get("set"):
+            out.extend({"op": "remove", "path": _pointer(path), "old": x} for x in a if x not in b)
+            out.extend({"op": "add", "path": _pointer(path), "new": x} for x in b if x not in a)
+        else:
+            out.append({"op": "change", "path": _pointer(path), "old": a, "new": b})
+
+
+def diff_ir(old, new):
+    """What changed from old to new DNA-IR: a list of dicts with op ("add",
+    "remove" or "change"), path (JSON-pointer style) and the old and/or new
+    value. Set-valued lists are compared item by item, ordered lists and
+    scalars whole; an empty list means the content IDs are equal. Both
+    documents are validated first (raises Invalid)."""
+    validate_ir(old)
+    validate_ir(new)
+    changes = []
+    _diff(old, new, (), changes)
+    return changes
+
+
+def _brief(v):
+    s = canonicalize(v)
+    return s if len(s) <= 72 else s[:69] + "..."
+
+
+# ------------------------------------------------------------- command line
+
+def _report_invalid(file, e, as_json):
+    if as_json:
+        print(json.dumps({"ok": False, "file": file,
+                          "diagnostics": [d.as_dict() for d in e.diags]}, indent=2))
+    else:
+        for d in e.diags:
+            print(f"{file}:{d}", file=sys.stderr)
+        print(f"{file}: invalid ({len(e.diags)} problem(s))", file=sys.stderr)
+    return 1
+
+
+def _write_atomic(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def _write_stdout_bytes(data):
+    # Exact bytes when redirected, so `compile x.dna > x.dna.json` gives a file
+    # whose sha256 is the content id; a newline only for a terminal.
+    sys.stdout.buffer.write(data + (b"\n" if sys.stdout.isatty() else b""))
+    sys.stdout.buffer.flush()
+
+
+def _cmd_explain(a):
+    try:
+        entries = explain(a.rule)
+    except KeyError:
+        print(f"dna: unknown rule {a.rule!r} (run `explain` with no rule to list them)", file=sys.stderr)
+        return 2
+    if a.json:
+        print(json.dumps(entries if a.rule is None else entries[0], indent=2))
+    elif a.rule is None:
+        for e in entries:
+            print(f"{e['rule']:<17} {e['title']}")
+    else:
+        e = entries[0]
+        print(f"{e['rule']}: {e['title']}  (layer: {', '.join(e['layers'])})")
+        print(textwrap.fill(e["summary"], 76, initial_indent="  ", subsequent_indent="  "))
+        print(textwrap.fill("fix: " + e["fix"], 76, initial_indent="  ", subsequent_indent="       "))
+    return 0
+
+
+def _cmd_spec(a):
+    doc = spec_document()
+    if a.json:
+        print(json.dumps({"spec_hash": SPEC_HASH, "preimage": doc}, indent=2))
+    else:
+        _write_stdout_bytes(canonical_bytes(doc))
+        print(SPEC_HASH, file=sys.stderr)
+    return 0
+
+
+def _cmd_diff(a):
+    docs = []
+    for f in (a.old, a.new):
+        try:
+            docs.append(load_any(f)[0])
+        except OSError as e:
+            print(f"dna: {e}", file=sys.stderr)
+            return 2
+        except Invalid as e:
+            return _report_invalid(f, e, a.json)
+    changes = diff_ir(docs[0], docs[1])
+    ids = [content_id(d) for d in docs]
+    if a.json:
+        print(json.dumps({"ok": True, "identical": not changes,
+                          "old": {"file": a.old, "content_id": ids[0]},
+                          "new": {"file": a.new, "content_id": ids[1]},
+                          "changes": changes}, indent=2, ensure_ascii=False))
+        return 0
+    print(f"--- {a.old}  {ids[0]}")
+    print(f"+++ {a.new}  {ids[1]}")
+    marks = {"add": "+", "remove": "-", "change": "~"}
+    for c in changes:
+        if c["op"] == "change":
+            detail = f"{_brief(c['old'])} -> {_brief(c['new'])}"
+        else:
+            detail = _brief(c["old"] if c["op"] == "remove" else c["new"])
+        print(f"{marks[c['op']]} {c['path']}  {detail}")
+    print(f"{len(changes)} change(s)" if changes else "identical")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="dna", description=f"DNA::}}AI{{::Lang {LANG_VERSION} compiler")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for c, h in (("validate", "check a .dna or DNA-IR .json file"),
                  ("compile", "compile .dna to canonical DNA-IR"),
                  ("hash", "print the content ID"),
-                 ("inspect", "summarize an organism")):
+                 ("inspect", "summarize an organism"),
+                 ("decompile", "render DNA-IR (or .dna) as canonical .dna source")):
         p = sub.add_parser(c, help=h)
         p.add_argument("file")
         p.add_argument("--json", action="store_true", help="machine-readable output")
-        if c == "compile":
-            p.add_argument("-o", "--out", help="write canonical DNA-IR here (default: stdout)")
+        if c in ("compile", "decompile"):
+            p.add_argument("-o", "--out", help="write the output here (default: stdout)")
+        if c == "validate":
+            p.add_argument("--require-canonical", action="store_true",
+                           help="also fail a .json file whose bytes are not the canonical encoding")
+    p = sub.add_parser("diff", help="compare two documents field by field")
+    p.add_argument("old")
+    p.add_argument("new")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p = sub.add_parser("explain", help="describe diagnostic rules")
+    p.add_argument("rule", nargs="?", help="a rule such as DNA-E-SCOPE (default: list every rule)")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p = sub.add_parser("spec", help="print the pinned spec that SPEC_HASH covers")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
     a = ap.parse_args(argv)
+
+    if a.cmd == "explain":
+        return _cmd_explain(a)
+    if a.cmd == "spec":
+        return _cmd_spec(a)
+    if a.cmd == "diff":
+        return _cmd_diff(a)
 
     try:
         ir, canonical = load_any(a.file)
+        source = to_source(ir) if a.cmd == "decompile" else None
     except OSError as e:
         print(f"dna: {e}", file=sys.stderr)
         return 2
     except Invalid as e:
-        if a.json:
-            print(json.dumps({"ok": False, "file": a.file,
-                              "diagnostics": [d.as_dict() for d in e.diags]}, indent=2))
-        else:
-            for d in e.diags:
-                print(f"{a.file}:{d}", file=sys.stderr)
-            print(f"{a.file}: invalid ({len(e.diags)} problem(s))", file=sys.stderr)
-        return 1
+        return _report_invalid(a.file, e, a.json)
 
     cid = content_id(ir)
     result = {"ok": True, "file": a.file, "content_id": cid}
     if canonical is not None:
         result["canonical_bytes"] = canonical
-    if a.cmd == "compile":
-        data = canonical_bytes(ir)
+    if a.cmd == "validate" and a.require_canonical and canonical is False:
+        return _report_invalid(a.file, Invalid([Diag(
+            "DNA-E-CANONICAL", "file bytes are not the canonical encoding (its sha256 is not the "
+            "content id)", hint="rewrite it with `dna_lang.py compile -o`")]), a.json)
+    if a.cmd in ("compile", "decompile"):
+        data = canonical_bytes(ir) if a.cmd == "compile" else source.encode("utf-8")
         if a.out:
-            tmp = a.out + ".tmp"
-            with open(tmp, "wb") as f:
-                f.write(data)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, a.out)
+            _write_atomic(a.out, data)
             result["out"] = a.out
         elif not a.json:
-            sys.stdout.buffer.write(data + b"\n")
+            if a.cmd == "compile":
+                _write_stdout_bytes(data)
+            else:
+                sys.stdout.write(source)
+                sys.stdout.flush()
             print(cid, file=sys.stderr)
             return 0
-        else:
+        elif a.cmd == "compile":
             result["ir"] = ir
+        else:
+            result["source"] = source
     if a.cmd == "inspect":
         result["summary"] = summarize(ir)
     if a.json:
@@ -915,7 +1379,8 @@ def main(argv=None):
         extra = ""
         if canonical is False:
             extra = " (valid, but bytes are not canonical: sha256 of the file differs from the id)"
-        print(f"{a.file}: ok {cid}{extra}" + (f" -> {a.out}" if a.cmd == "compile" else ""))
+        out = f" -> {a.out}" if a.cmd in ("compile", "decompile") and a.out else ""
+        print(f"{a.file}: ok {cid}{extra}{out}")
     return 0
 
 

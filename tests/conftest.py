@@ -74,6 +74,8 @@ PY39_MODULES = {
     "test_trio_command.py": "dnalang",
     "test_node_beta.py": "dnalang",
     "test_bluequbit_adapter.py": "qiskit",
+    "test_qec_5q_syndrome_smoke.py": "qiskit",
+    "test_rep7_qec003_dryrun.py": "qiskit",
     "test_xtop005_arms.py": "qiskit",
     "test_xtop005_code422.py": "qiskit",
 }

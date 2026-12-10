@@ -6,6 +6,7 @@ subprocesses (sys.executable) run in a temporary repository.
 
 import json
 import os
+import subprocess
 import sys
 
 import pytest
@@ -225,6 +226,8 @@ def test_repl_run_receipt_records_unbacked_claims(repo):
 
 
 def test_cli_exit_codes(repo, monkeypatch, capsys):
+    # The CLI confines a run to a git work tree (P0-02), so the repository is one.
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
     monkeypatch.setattr(code_agent.CodeAgent, "_preflight_live_model", lambda self: ("UNAVAILABLE", "DAEMON_UNAVAILABLE: x"))
     rc = task_main(["fix", "--root", str(repo), "--accept", ACCEPT, "--receipts", str(repo.parent / "c.jsonl"),
                     "--runs-dir", str(repo.parent / "runs")])

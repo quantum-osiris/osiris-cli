@@ -1,0 +1,439 @@
+{
+  "classification": {
+    "analysis": "CLASSICAL_REFERENCE",
+    "data": "PHYSICAL_QPU",
+    "processor_independent_replication": "NO_EVIDENCE",
+    "protocol_verdict": "SUPPORTED",
+    "secondary": "INCONCLUSIVE"
+  },
+  "eligibility": {
+    "all_jobs_done_on_ibm_fez": true,
+    "calibration_age_at_submission_h": [
+      0.79,
+      0.41,
+      0.6,
+      0.27,
+      0.61,
+      1.18
+    ],
+    "distinct_calibration_timestamps": true,
+    "fresh_snapshot_captured_s_before_submission": [
+      0.0,
+      0.0,
+      0.0,
+      0.1,
+      0.0,
+      0.0
+    ],
+    "ibm_created_minus_local_submitted_s": [
+      2.0,
+      4.0,
+      14.1,
+      1.9,
+      5.4,
+      1.4
+    ],
+    "min_spacing_h": 12.195,
+    "no_failed_or_resubmitted_jobs": true,
+    "no_gate_violations_recorded": true,
+    "prereg_commit_timestamp_before_w1": true,
+    "same_prereg_hash_all_windows": true,
+    "same_qpy_hash_all_windows": true,
+    "spacing_ok": true
+  },
+  "frozen_beats_fresh_windows": 5,
+  "frozen_vs_fresh_exploratory": {
+    "label": "EXPLORATORY / POST HOC: describes these six windows only; tests nothing",
+    "mean_component_rho": {
+      "fresh_cz_only": 0.731313,
+      "fresh_ro_max_only": -0.127273,
+      "fresh_ro_mean_only": 0.036363,
+      "fresh_sx_only": 0.511158,
+      "frozen_cz_only": 0.630303,
+      "frozen_ro_mean_only": 0.09697,
+      "frozen_sx_only": 0.644445,
+      "identity_return_only": 0.124593
+    },
+    "mean_rank_residual_score_minus_heldout": {
+      "0": {
+        "fresh": -0.5,
+        "frozen": -1.0
+      },
+      "1": {
+        "fresh": 1.167,
+        "frozen": 1.833
+      },
+      "2": {
+        "fresh": 1.667,
+        "frozen": -1.0
+      },
+      "3": {
+        "fresh": -0.5,
+        "frozen": -0.5
+      },
+      "4": {
+        "fresh": 0.0,
+        "frozen": 0.0
+      },
+      "5": {
+        "fresh": -1.667,
+        "frozen": -2.5
+      },
+      "6": {
+        "fresh": -0.833,
+        "frozen": 0.0
+      },
+      "7": {
+        "fresh": 4.5,
+        "frozen": 4.167
+      },
+      "8": {
+        "fresh": -1.5,
+        "frozen": -0.333
+      },
+      "9": {
+        "fresh": -2.333,
+        "frozen": -0.667
+      }
+    },
+    "per_window": [
+      {
+        "component_rho": {
+          "fresh_cz_only": 0.612121,
+          "fresh_ro_max_only": -0.054545,
+          "fresh_ro_mean_only": 0.054545,
+          "fresh_sx_only": 0.69697,
+          "frozen_cz_only": 0.648485,
+          "frozen_ro_mean_only": 0.212121,
+          "frozen_sx_only": 0.575758,
+          "identity_return_only": -0.042424
+        },
+        "rho_fresh_vs_frozen_scores": 0.951515,
+        "window": "W1"
+      },
+      {
+        "component_rho": {
+          "fresh_cz_only": 0.563636,
+          "fresh_ro_max_only": 0.042424,
+          "fresh_ro_mean_only": 0.066667,
+          "fresh_sx_only": 0.515152,
+          "frozen_cz_only": 0.636364,
+          "frozen_ro_mean_only": 0.127273,
+          "frozen_sx_only": 0.6,
+          "identity_return_only": -0.006061
+        },
+        "rho_fresh_vs_frozen_scores": 0.915152,
+        "window": "W2"
+      },
+      {
+        "component_rho": {
+          "fresh_cz_only": 0.69697,
+          "fresh_ro_max_only": 0.030303,
+          "fresh_ro_mean_only": 0.139394,
+          "fresh_sx_only": 0.527273,
+          "frozen_cz_only": 0.624242,
+          "frozen_ro_mean_only": 0.090909,
+          "frozen_sx_only": 0.648485,
+          "identity_return_only": 0.10303
+        },
+        "rho_fresh_vs_frozen_scores": 0.90303,
+        "window": "W3"
+      },
+      {
+        "component_rho": {
+          "fresh_cz_only": 0.769697,
+          "fresh_ro_max_only": -0.406061,
+          "fresh_ro_mean_only": -0.175758,
+          "fresh_sx_only": 0.091186,
+          "frozen_cz_only": 0.672727,
+          "frozen_ro_mean_only": 0.10303,
+          "frozen_sx_only": 0.636364,
+          "identity_return_only": 0.553194
+        },
+        "rho_fresh_vs_frozen_scores": 0.866667,
+        "window": "W4"
+      },
+      {
+        "component_rho": {
+          "fresh_cz_only": 0.890909,
+          "fresh_ro_max_only": -0.2,
+          "fresh_ro_mean_only": 0.284848,
+          "fresh_sx_only": 0.69697,
+          "frozen_cz_only": 0.648485,
+          "frozen_ro_mean_only": 0.115152,
+          "frozen_sx_only": 0.660606,
+          "identity_return_only": 0.231004
+        },
+        "rho_fresh_vs_frozen_scores": 0.842424,
+        "window": "W5"
+      },
+      {
+        "component_rho": {
+          "fresh_cz_only": 0.854545,
+          "fresh_ro_max_only": -0.175758,
+          "fresh_ro_mean_only": -0.151515,
+          "fresh_sx_only": 0.539394,
+          "frozen_cz_only": 0.551515,
+          "frozen_ro_mean_only": -0.066667,
+          "frozen_sx_only": 0.745455,
+          "identity_return_only": -0.091186
+        },
+        "rho_fresh_vs_frozen_scores": 0.757576,
+        "window": "W6"
+      }
+    ],
+    "rho_fresh_vs_calibration_age_spearman_n6": 0.428571
+  },
+  "ideal_targets": {
+    "argmax_not_target": 0,
+    "circuits_checked": 240,
+    "min_ideal_p_target_by_workload": {
+      "BT2T_72CZ_x00": 1.0,
+      "BT2T_72CZ_x02": 1.0,
+      "BT2T_72CZ_x08": 1.0,
+      "CLIFFORD_30CZ": 1.0,
+      "ECHO_PROBE_16CZ": 1.0,
+      "IDENTITY_CTRL_0CZ": 1.0,
+      "MIRROR_24CZ": 1.0,
+      "OVERROT_CTRL_016": 0.944384892
+    }
+  },
+  "inputs": {
+    "preregistration_md_sha256": "7ec047a288e5d5addfd923e30dcfe5ab218ae3b5949621be1c540a0dae3b331a",
+    "qpy_sha256": "538af9bec5fd1ab2536272e5b33c50021d4e87247cb6f84cbbb415df3b406011",
+    "staging_snapshot_sha256": "df7a01b97598e9c525d1386a3f7f1ad46e89611191182ee8f6490269f74f23d1"
+  },
+  "issues": [],
+  "mean_rho": {
+    "echo": 0.836364,
+    "fresh": 0.694949,
+    "frozen": 0.767677,
+    "topology": 0.214142
+  },
+  "primary": {
+    "dz": 0.974028,
+    "exact_ci": [
+      0.026263,
+      0.230303
+    ],
+    "mean": 0.141414,
+    "n_exact": 46656,
+    "seeded_ci": [
+      0.024243,
+      0.230303
+    ],
+    "sign_p": 0.21875,
+    "sign_positive": 5,
+    "t_ci": [
+      -0.010948,
+      0.293776
+    ],
+    "t_quantile_0975": 2.570582,
+    "wilcoxon_p": 0.09375
+  },
+  "provenance_note": "The preregistration commit timestamp is self-reported by git. The earliest third-party timestamp found for commit 2df624e5 is GitHub PR #95, opened 2026-12-01T07:01:31Z, after W1 and W2 ran. All six window records carry the same preregistration hash.",
+  "schema": "osiris.echo_fez_confirm.independent_reanalysis/1",
+  "secondary": {
+    "dz": 0.391535,
+    "exact_ci": [
+      -0.064646,
+      0.191919
+    ],
+    "mean": 0.068687,
+    "n_exact": 46656,
+    "seeded_ci": [
+      -0.066667,
+      0.191919
+    ],
+    "sign_p": 0.6875,
+    "sign_positive": 4,
+    "t_ci": [
+      -0.115415,
+      0.252789
+    ],
+    "t_quantile_0975": 2.570582,
+    "wilcoxon_p": 0.4375
+  },
+  "windows": [
+    {
+      "backend": "ibm_fez",
+      "bad_bitstring_keys": 0,
+      "calibration_last_update": "2026-11-30T09:01:20-05:00",
+      "delta_primary": -0.121212,
+      "delta_secondary": -0.181818,
+      "gate_violations": [],
+      "job_created_utc": "2026-11-30T14:48:59.081112Z",
+      "job_finished_utc": "2026-11-30T14:50:38.389654Z",
+      "job_id": "dc6opmuq4uuc73abuvdg",
+      "n_cells": 80,
+      "prereg_sha256": "7ec047a288e5d5addfd923e30dcfe5ab218ae3b5949621be1c540a0dae3b331a",
+      "prior_failed_job_ids": [],
+      "qpy_sha256": "538af9bec5fd1ab2536272e5b33c50021d4e87247cb6f84cbbb415df3b406011",
+      "rho": {
+        "echo": 0.660606,
+        "fresh": 0.781818,
+        "frozen": 0.842424,
+        "topology": 0.030303
+      },
+      "snapshot_captured_utc": "2026-11-30T14:48:57.013426+00:00",
+      "status": "DONE",
+      "submitted_utc": "2026-11-30T14:48:57.054423+00:00",
+      "ties": {
+        "echo": 0,
+        "fresh": 0,
+        "heldout": 0
+      },
+      "window": "W1"
+    },
+    {
+      "backend": "ibm_fez",
+      "bad_bitstring_keys": 0,
+      "calibration_last_update": "2026-11-30T23:59:32-05:00",
+      "delta_primary": 0.242424,
+      "delta_secondary": 0.169697,
+      "gate_violations": [],
+      "job_created_utc": "2026-12-01T05:24:03.305322Z",
+      "job_finished_utc": "2026-12-01T05:25:20.609465Z",
+      "job_id": "dc75jsthdvas73btfqr0",
+      "n_cells": 80,
+      "prereg_sha256": "7ec047a288e5d5addfd923e30dcfe5ab218ae3b5949621be1c540a0dae3b331a",
+      "prior_failed_job_ids": [],
+      "qpy_sha256": "538af9bec5fd1ab2536272e5b33c50021d4e87247cb6f84cbbb415df3b406011",
+      "rho": {
+        "echo": 0.939394,
+        "fresh": 0.69697,
+        "frozen": 0.769697,
+        "topology": 0.236364
+      },
+      "snapshot_captured_utc": "2026-12-01T05:23:59.255372+00:00",
+      "status": "DONE",
+      "submitted_utc": "2026-12-01T05:23:59.291087+00:00",
+      "ties": {
+        "echo": 0,
+        "fresh": 0,
+        "heldout": 0
+      },
+      "window": "W2"
+    },
+    {
+      "backend": "ibm_fez",
+      "bad_bitstring_keys": 0,
+      "calibration_last_update": "2026-12-01T11:59:45-05:00",
+      "delta_primary": 0.218182,
+      "delta_secondary": 0.084848,
+      "gate_violations": [],
+      "job_created_utc": "2026-12-01T17:35:56.401136Z",
+      "job_finished_utc": "2026-12-01T17:37:17.16018Z",
+      "job_id": "dc7gav5hdvas73bu3ch0",
+      "n_cells": 80,
+      "prereg_sha256": "7ec047a288e5d5addfd923e30dcfe5ab218ae3b5949621be1c540a0dae3b331a",
+      "prior_failed_job_ids": [],
+      "qpy_sha256": "538af9bec5fd1ab2536272e5b33c50021d4e87247cb6f84cbbb415df3b406011",
+      "rho": {
+        "echo": 0.830303,
+        "fresh": 0.612121,
+        "frozen": 0.745455,
+        "topology": 0.248485
+      },
+      "snapshot_captured_utc": "2026-12-01T17:35:42.269323+00:00",
+      "status": "DONE",
+      "submitted_utc": "2026-12-01T17:35:42.302384+00:00",
+      "ties": {
+        "echo": 0,
+        "fresh": 0,
+        "heldout": 0
+      },
+      "window": "W3"
+    },
+    {
+      "backend": "ibm_fez",
+      "bad_bitstring_keys": 0,
+      "calibration_last_update": "2026-12-05T07:23:53-05:00",
+      "delta_primary": 0.060606,
+      "delta_secondary": -0.109091,
+      "gate_violations": [],
+      "job_created_utc": "2026-12-05T12:39:54.182913Z",
+      "job_finished_utc": "2026-12-05T12:40:35.795607Z",
+      "job_id": "dca0c6i47qes73bkasug",
+      "n_cells": 80,
+      "prereg_sha256": "7ec047a288e5d5addfd923e30dcfe5ab218ae3b5949621be1c540a0dae3b331a",
+      "prior_failed_job_ids": [],
+      "qpy_sha256": "538af9bec5fd1ab2536272e5b33c50021d4e87247cb6f84cbbb415df3b406011",
+      "rho": {
+        "echo": 0.721212,
+        "fresh": 0.660606,
+        "frozen": 0.830303,
+        "topology": 0.212121
+      },
+      "snapshot_captured_utc": "2026-12-05T12:39:52.208892+00:00",
+      "status": "DONE",
+      "submitted_utc": "2026-12-05T12:39:52.285221+00:00",
+      "ties": {
+        "echo": 0,
+        "fresh": 0,
+        "heldout": 0
+      },
+      "window": "W4"
+    },
+    {
+      "backend": "ibm_fez",
+      "bad_bitstring_keys": 0,
+      "calibration_last_update": "2026-12-07T12:13:00-05:00",
+      "delta_primary": 0.230303,
+      "delta_secondary": 0.206061,
+      "gate_violations": [],
+      "job_created_utc": "2026-12-07T17:49:48.155031Z",
+      "job_finished_utc": "2026-12-07T17:50:27.878272Z",
+      "job_id": "dcbf3f06hquc73a90f2g",
+      "n_cells": 80,
+      "prereg_sha256": "7ec047a288e5d5addfd923e30dcfe5ab218ae3b5949621be1c540a0dae3b331a",
+      "prior_failed_job_ids": [],
+      "qpy_sha256": "538af9bec5fd1ab2536272e5b33c50021d4e87247cb6f84cbbb415df3b406011",
+      "rho": {
+        "echo": 0.963636,
+        "fresh": 0.733333,
+        "frozen": 0.757576,
+        "topology": 0.248485
+      },
+      "snapshot_captured_utc": "2026-12-07T17:49:42.742127+00:00",
+      "status": "DONE",
+      "submitted_utc": "2026-12-07T17:49:42.781791+00:00",
+      "ties": {
+        "echo": 0,
+        "fresh": 0,
+        "heldout": 0
+      },
+      "window": "W5"
+    },
+    {
+      "backend": "ibm_fez",
+      "bad_bitstring_keys": 0,
+      "calibration_last_update": "2026-12-08T16:07:31-05:00",
+      "delta_primary": 0.218182,
+      "delta_secondary": 0.242424,
+      "gate_violations": [],
+      "job_created_utc": "2026-12-08T22:18:07.046495Z",
+      "job_finished_utc": "2026-12-08T22:18:45.750337Z",
+      "job_id": "dcc847ntgevs73f09cig",
+      "n_cells": 80,
+      "prereg_sha256": "7ec047a288e5d5addfd923e30dcfe5ab218ae3b5949621be1c540a0dae3b331a",
+      "prior_failed_job_ids": [],
+      "qpy_sha256": "538af9bec5fd1ab2536272e5b33c50021d4e87247cb6f84cbbb415df3b406011",
+      "rho": {
+        "echo": 0.90303,
+        "fresh": 0.684848,
+        "frozen": 0.660606,
+        "topology": 0.309091
+      },
+      "snapshot_captured_utc": "2026-12-08T22:18:05.632691+00:00",
+      "status": "DONE",
+      "submitted_utc": "2026-12-08T22:18:05.682109+00:00",
+      "ties": {
+        "echo": 0,
+        "fresh": 0,
+        "heldout": 0
+      },
+      "window": "W6"
+    }
+  ]
+}

@@ -49,6 +49,42 @@ def instructions(path: str, module_name: str) -> str:
 No markdown, no commentary."""
 
 
+def diagnose(raw) -> str:
+    """Why parse_proposal(raw) found no usable proposal, as one stable code ("OK" if it would).
+
+    EMPTY_RESPONSE, TRUNCATED_JSON (the document stops mid-value: a token limit, a dropped
+    connection), INVALID_JSON:<msg>, TAGS_INCOMPLETE (legacy tags, not both blocks),
+    NOT_AN_OBJECT, MISSING_FIELD:<f>, NOT_A_STRING:<f>, EMPTY_FIELD:<f>. A diagnosis of the
+    reply's shape only: it says nothing about whether the content is right.
+    """
+    if not isinstance(raw, str) or not raw.strip():
+        return "EMPTY_RESPONSE"
+    if parse_proposal(raw) is not None:
+        return "OK"
+    text = raw.strip()
+    fence = _FENCE_RE.match(text)
+    if fence:
+        text = fence.group(1)
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        if _WRITE_FILE_RE.search(raw) or _TEST_FUNCTION_RE.search(raw):
+            return "TAGS_INCOMPLETE"
+        if not text.rstrip().endswith("}") and (exc.pos >= len(text) - 1 or exc.msg.startswith("Unterminated")):
+            return "TRUNCATED_JSON"
+        return f"INVALID_JSON:{exc.msg}"
+    if not isinstance(data, dict):
+        return "NOT_AN_OBJECT"
+    for f in FIELDS:
+        if f not in data:
+            return f"MISSING_FIELD:{f}"
+        if not isinstance(data[f], str):
+            return f"NOT_A_STRING:{f}"
+        if not data[f].strip():
+            return f"EMPTY_FIELD:{f}"
+    return "OK"
+
+
 def parse_proposal(raw: str):
     """Returns {"path", "module", "test", "format"} or None. Accepts the JSON
     object (optionally inside a ```json fence) or the legacy tag format."""

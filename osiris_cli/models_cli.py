@@ -357,7 +357,7 @@ def probe_substrate(task: str = "") -> Dict[str, Any]:
         pass
 
     packages = {}
-    for pkg in ("qiskit", "pytket", "qnexus", "guppylang", "selene_sim", "stim", "pymatching", "rfc8785", "cryptography"):
+    for pkg in ("qiskit", "pytket", "bluequbit", "qnexus", "guppylang", "selene_sim", "stim", "pymatching", "rfc8785", "cryptography"):
         packages[pkg] = importlib.util.find_spec(pkg) is not None
 
     osiris_home = Path(os.path.expanduser(os.environ.get("OSIRIS_HOME", "~/.osiris")))
@@ -390,8 +390,13 @@ def probe_substrate(task: str = "") -> Dict[str, Any]:
             "substrate": "Termux ARM64 / Samsung Galaxy Fold",
             "edge_host": edge_host or None,
             "trust_store_present": alpha_paired,
-            "capabilities": ["edge_llm_inference", "ed25519_capsule_signing", "semantic_voice_input"],
-            "status": "CONFIGURED" if (alpha_paired or edge_host) else "STANDBY_OFFLINE_CAPABLE",
+            "capabilities_declared": ["edge_llm_inference", "ed25519_capsule_signing", "semantic_voice_input"],
+            "configured": bool(alpha_paired or edge_host),
+            # P0-08: configuration and an earlier pairing are not availability. Nothing here probes the
+            # transport or checks an attested execution, so Node Alpha is reported UNAVAILABLE
+            # (`osiris bridge status` / `osiris bridge verify` check it).
+            "status": "UNAVAILABLE",
+            "status_reason": "transport and authenticated execution not verified by this command",
         },
         "failover_policy": "LOCAL_WORKSTATION_FIRST_FAIL_CLOSED_ON_AMBIGUITY",
         "offline_capable": True,
@@ -414,12 +419,20 @@ def _shor_preset_data(preset: str, shots: int = 4096) -> Dict[str, Any]:
         factors = [3, 7]
     else:
         n_val, a_val, n_count, n_work, order_r = 15, 7, 4, 4, 4
+        # Repaired ShorPeriodProbe_N15 (a=7 mod 15): CSWAP + CX (7x mod 15) + CSWAP (4x mod 15) + inverse QFT
         qasm = (
             'OPENQASM 2.0;\ninclude "qelib1.inc";\n'
-            "qreg c[4];\nqreg w[4];\ncreg m[4];\n"
-            "x w[0];\nh c[0];\nh c[1];\nh c[2];\nh c[3];\n"
-            "cx c[0],w[1];\ncx c[0],w[2];\n"
-            "measure c -> m;\n"
+            "qreg q[8];\ncreg c[4];\n"
+            "h q[0];\nh q[1];\nh q[2];\nh q[3];\nx q[7];\n"
+            "cswap q[3],q[6],q[7];\ncswap q[3],q[5],q[6];\ncswap q[3],q[4],q[5];\n"
+            "cx q[3],q[4];\ncx q[3],q[5];\ncx q[3],q[6];\ncx q[3],q[7];\n"
+            "cswap q[2],q[4],q[6];\ncswap q[2],q[5],q[7];\n"
+            "h q[0];\ncp(-pi/2) q[0],q[1];\nh q[1];\n"
+            "cp(-pi/4) q[0],q[2];\ncp(-pi/2) q[1],q[2];\nh q[2];\n"
+            "cp(-pi/8) q[0],q[3];\ncp(-pi/4) q[1],q[3];\ncp(-pi/2) q[2],q[3];\nh q[3];\n"
+            "swap q[0],q[3];\nswap q[1],q[2];\n"
+            "measure q[0] -> c[3];\nmeasure q[1] -> c[2];\n"
+            "measure q[2] -> c[1];\nmeasure q[3] -> c[0];\n"
         )
         peaks = {"0": 0.25, "4": 0.25, "8": 0.25, "12": 0.25}
         p_valid = 0.75

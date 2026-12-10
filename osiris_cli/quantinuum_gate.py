@@ -526,7 +526,15 @@ def verify_quantinuum_circuit(
         mode = (emulate or "qccd").strip().lower()
         if mode == "ideal":
             nmodel = QCCDNoiseModel.ideal()
-        elif mode in ("qccd", "selene", "h2", "helios"):
+        elif mode == "selene":
+            # S117 WP-08: this path is OSIRIS's own trajectory model. Accepting "selene" here labelled a local
+            # substitute as selene-sim execution. Real selene-sim runs go through osiris_cli.providers.guppy_ladder.
+            raise QuantinuumGateError(
+                "INVALID_EMULATOR",
+                "--emulate selene is not selene-sim: this gate runs the OSIRIS local QCCD trajectory model "
+                "('qccd' or 'ideal'). For selene-sim execution use `python -m osiris_cli.providers.guppy_ladder`.",
+            )
+        elif mode in ("qccd", "h2", "helios"):
             nmodel = spec.noise_model()
         else:
             raise QuantinuumGateError(

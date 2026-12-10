@@ -123,3 +123,13 @@ def test_stale_lock_is_not_a_running_puller(monkeypatch, tmp_path):
     lock.parent.mkdir(parents=True)
     lock.write_text("999999999")
     assert ob._puller_running() is False
+
+
+def test_pull_in_progress_reports_a_live_puller_only(monkeypatch, tmp_path):
+    import os
+    monkeypatch.setenv("OSIRIS_HOME", str(tmp_path))
+    assert ob.pull_in_progress() is None
+    lock = ob._lock_path()
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text(str(os.getpid()))
+    assert ob.pull_in_progress() == os.getpid()

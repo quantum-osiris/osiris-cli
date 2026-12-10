@@ -632,7 +632,10 @@ def test_r4_run_synergy_pipeline_never_calls_unapproved_organism_learn_on_reject
     assert learned == [], "Unapplied synthesis candidates must NEVER train Engine 3 before human approval"
 
 
-def test_r4_protege_mentor_routing_prefers_verified_coder_and_demotes_zero_pass_model(tmp_path, monkeypatch):
+def test_r4_protege_mentor_routing_keeps_the_coder_default_on_small_samples(tmp_path, monkeypatch):
+    """0/3 (gemma3:4b) and an integrity-excluded 1/1 (qwen2.5-coder:7b, artifact missing) separate
+    nothing, so no model is promoted or demoted and the coder default holds (S118: no promotion
+    from insufficient samples; before, 0/3 demoted gemma3:4b)."""
     monkeypatch.delenv("OSIRIS_CHAT_MODEL", raising=False)
     monkeypatch.delenv("OSIRIS_CODE_MODEL", raising=False)
 
@@ -682,12 +685,19 @@ def test_r4_protege_mentor_routing_prefers_verified_coder_and_demotes_zero_pass_
 
     saved_chat, saved_code = otc.CHAT_MODEL, otc.CODE_MODEL
     try:
+        assert otc._protege_mentor_ranking(["gemma3:4b", "qwen2.5-coder:7b"], bench_dir=str(tmp_path)) == ([], set())
         otc._resolve_active_models(
             installed=["gemma3:4b", "qwen2.5-coder:7b"],
             bench_dir=str(tmp_path),
         )
-        assert otc.CODE_MODEL == "qwen2.5-coder:7b"
-        assert otc.CHAT_MODEL == "qwen2.5-coder:7b"
+        # The bench evidence changed nothing: both roles are what the router picks with no bench
+        # ledger at all (role priors, substrate guard and local stats are this machine's either way).
+        from osiris_cli import evidence_router
+        no_bench = str(tmp_path / "no-bench")
+        for role, model in (("architect", otc.CHAT_MODEL), ("code", otc.CODE_MODEL)):
+            base = evidence_router.select_for_role(role, installed=["gemma3:4b", "qwen2.5-coder:7b"],
+                                                   bench_dir=no_bench)
+            assert model == base.model, role
         assert otc.SYNTHESIS_MAX_TOKENS >= 4096
     finally:
         otc.CHAT_MODEL, otc.CODE_MODEL = saved_chat, saved_code
@@ -697,7 +707,7 @@ def test_r4_frozen_runner_and_invariant_first_hashes_unchanged_and_contract_crit
     # Audited pin from tests/test_sprint0_routing_and_code_agent.py; af49b2bd (owner-reviewed in
     # 078d43e8) was superseded by the deliberate mistral-backend bump and stays comparable via
     # protege.COMPATIBLE_RUNNERS. R0-R4 do not touch runner files.
-    assert osiris_bench.runner_sha256() == "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322"
+    assert osiris_bench.runner_sha256() == "d6d6e56c46910fd6384ff461b1258cccbe813de1df858b4ffa488ae85c9f78ca"
     assert osiris_bench.runner_sha256() == protege.current_runner()
     assert "invariant-first-v1" in prompt_strategies.STRATEGIES
     assert "contract-critic-v1" in prompt_strategies.STRATEGIES

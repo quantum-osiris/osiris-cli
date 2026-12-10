@@ -31,7 +31,7 @@ import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 # Sized for a 12 GB GPU / ~13 GB WSL host: every model here runs locally. Larger tags such as
 # nemotron:70b (43 GB) are left out on purpose; add them through OSIRIS_OLLAMA_MODELS.
@@ -105,10 +105,77 @@ def _vram_gb() -> float:
         return 0.0
 
 
+def _ram_available_gb() -> Optional[float]:
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) / 1024 / 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return _ram_gb()
+
+
+def _free_vram_gb() -> float:
+    exe = shutil.which("nvidia-smi")
+    if not exe:
+        return 0.0
+    try:
+        out = subprocess.run(
+            [exe, "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        ).stdout
+        return sum(float(x) for x in out.split()) / 1024
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0.0
+
+
 def memory_budget_gb() -> Optional[float]:
     """Usable model memory: 85% of RAM plus GPU memory; None when RAM is unknown."""
     ram = _ram_gb()
     return None if ram is None else 0.85 * ram + _vram_gb()
+
+
+def select_memory_fitted_model(
+    installed: Sequence[str],
+    *,
+    preferred_order: Sequence[str] = (
+        "qwen3:8b",
+        "qwen2.5-coder:7b",
+        "mistral:7b",
+        "gemma3:4b",
+        "nemotron-mini:4b",
+        "llama3.2:3b",
+        "gemma3:1b",
+    ),
+    mem_avail_gb: Optional[float] = None,
+    free_vram_gb: Optional[float] = None,
+    sizes: Optional[Dict[str, float]] = None,
+) -> Optional[str]:
+    """Select the highest-priority installed model whose weights fit live free RAM + VRAM."""
+    if not installed:
+        return None
+    size_table = MODEL_SIZE_GB if sizes is None else sizes
+    ram_free = _ram_available_gb() if mem_avail_gb is None else mem_avail_gb
+    vram_free = _free_vram_gb() if free_vram_gb is None else free_vram_gb
+    usable_gb = None if ram_free is None else max(0.0, 0.85 * float(ram_free) + float(vram_free))
+
+    norm_installed = {name if ":" in name else f"{name}:latest": name for name in installed}
+    ordered_candidates: List[str] = []
+    for pref in preferred_order:
+        key = pref if ":" in pref else f"{pref}:latest"
+        if key in norm_installed and norm_installed[key] not in ordered_candidates:
+            ordered_candidates.append(norm_installed[key])
+    for name in installed:
+        if name not in ordered_candidates:
+            ordered_candidates.append(name)
+
+    for candidate in ordered_candidates:
+        est_size = size_table.get(candidate)
+        if est_size is None or usable_gb is None or est_size <= usable_gb:
+            return candidate
+    return None
 
 
 def _models_dir() -> Path:
@@ -211,6 +278,10 @@ def _lock_path() -> Path:
     return _home() / "run" / "ollama-pull.lock"
 
 
+def _state_path() -> Path:
+    return _home() / "run" / "ollama-pull.state.json"
+
+
 def _result_path() -> Path:
     return _home() / "run" / "ollama-pull.last.json"
 
@@ -219,16 +290,39 @@ def _pull_log() -> Path:
     return _home() / "logs" / "ollama-pull.log"
 
 
+def _write_pull_state(payload: Dict[str, Any]) -> None:
+    sp = _state_path()
+    try:
+        sp.parent.mkdir(parents=True, exist_ok=True)
+        tmp = sp.parent / f".{sp.name}.tmp.{os.getpid()}"
+        tmp.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
+        os.replace(str(tmp), str(sp))
+    except OSError:
+        pass
+
+
+def _cleanup_stale_pull_files() -> None:
+    for p in (_lock_path(), _state_path()):
+        try:
+            p.unlink()
+        except OSError:
+            pass
+
+
 def _puller_pid() -> Optional[int]:
-    """PID of a live background puller, else None."""
+    """PID of a live background puller, else None (auto-reaping stale PID lock/state files)."""
     lock = _lock_path()
     try:
         pid = int(lock.read_text().strip())
     except (OSError, ValueError):
         return None
+    if pid <= 0:
+        _cleanup_stale_pull_files()
+        return None
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
+        _cleanup_stale_pull_files()
         return None
     except PermissionError:
         return pid
@@ -237,6 +331,46 @@ def _puller_pid() -> Optional[int]:
 
 def _puller_running() -> bool:
     return _puller_pid() is not None
+
+
+def pull_in_progress() -> Optional[int]:
+    """PID of the background model puller while it runs, else None. The REPL holds its prewarm
+    while one runs: loading a model during a pull starved the Fold8 and Ollama answered HTTP 500
+    (2026-12-05)."""
+    return _puller_pid()
+
+
+def pull_state() -> Optional[Dict[str, Any]]:
+    """Structured download lifecycle state while a puller is alive; None when idle or stale."""
+    pid = _puller_pid()
+    if pid is None:
+        return None
+    try:
+        data = json.loads(_state_path().read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            data.setdefault("pid", pid)
+            return data
+    except (OSError, ValueError):
+        pass
+    return {"active_model": None, "pending_models": [], "pid": pid, "schema": "osiris.ollama.pull.state.v1"}
+
+
+def is_model_pulling(model: Optional[str] = None) -> bool:
+    """True if any download is active (when `model` is None) or if `model` is active/queued."""
+    st = pull_state()
+    if st is None:
+        return False
+    if not model:
+        return True
+    target = model if ":" in model else f"{model}:latest"
+    active = st.get("active_model")
+    pending = st.get("pending_models") or []
+    candidates = ([active] if isinstance(active, str) else []) + [
+        p for p in pending if isinstance(p, str)
+    ]
+    if not candidates:
+        return True
+    return any((c if ":" in c else f"{c}:latest") == target for c in candidates)
 
 
 def last_failures() -> List[str]:
@@ -256,6 +390,17 @@ def spawn_puller(models: Sequence[str]) -> Optional[str]:
     lock = _lock_path()
     lock.parent.mkdir(parents=True, exist_ok=True)
     lock.write_text(str(proc.pid))
+    _write_pull_state(
+        {
+            "active_model": models[0],
+            "completed_models": [],
+            "failed_models": [],
+            "pending_models": list(models),
+            "pid": proc.pid,
+            "schema": "osiris.ollama.pull.state.v1",
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        }
+    )
     return (f"pulling {len(models)} model(s) in the background, smallest first: {', '.join(models)} "
             f"(progress: tail -f {_pull_log()})")
 
@@ -317,8 +462,20 @@ def _pull_all(models: Sequence[str]) -> int:
         return 1
     ok: List[str] = []
     failed: List[str] = []
+    model_list = list(models)
     try:
-        for m in models:
+        for idx, m in enumerate(model_list):
+            _write_pull_state(
+                {
+                    "active_model": m,
+                    "completed_models": list(ok),
+                    "failed_models": list(failed),
+                    "pending_models": model_list[idx:],
+                    "pid": os.getpid(),
+                    "schema": "osiris.ollama.pull.state.v1",
+                    "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                }
+            )
             print(f"== {time.strftime('%Y-%m-%dT%H:%M:%S')} pull {m}", flush=True)
             rc = subprocess.run([exe, "pull", m], stdin=subprocess.DEVNULL).returncode
             print(f"== {m}: {'ok' if rc == 0 else f'failed (exit {rc})'}", flush=True)
@@ -333,6 +490,10 @@ def _pull_all(models: Sequence[str]) -> int:
         try:
             if _lock_path().read_text().strip() == str(os.getpid()):
                 _lock_path().unlink()
+        except OSError:
+            pass
+        try:
+            _state_path().unlink()
         except OSError:
             pass
     return 1 if failed else 0
