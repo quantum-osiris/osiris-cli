@@ -1776,12 +1776,58 @@ def execute_firewall_status(state: Optional[OsirisReplState] = None) -> None:
     print()
 
 
+def _inside_git_work_tree(path: str) -> bool:
+    try:
+        r = subprocess.run(["git", "-C", path, "rev-parse", "--is-inside-work-tree"],
+                           capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0 and r.stdout.strip() == "true"
+
+
+def _pr_context(args: List[str]) -> tuple:
+    """(remaining args, repo slug or None, gh working directory or None, note for the operator).
+
+    gh infers the repository from the current checkout, so `/pr list` typed from ~ used to fail with
+    "not a git repository". `-R owner/name` / `--repo owner/name` pins one; outside any checkout the
+    PR commands fall back to the osiris-cli checkout this REPL runs from, and say so."""
+    rest, repo = [], None
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-R", "--repo") and i + 1 < len(args):
+            repo = args[i + 1]
+            i += 2
+            continue
+        if a.startswith("--repo="):
+            repo = a.split("=", 1)[1]
+            i += 1
+            continue
+        rest.append(a)
+        i += 1
+    if repo or _inside_git_work_tree(os.getcwd()):
+        return rest, repo, None, ""
+    from osiris_cli.probes import package_repo_root
+    pkg = package_repo_root()
+    if pkg is None:
+        return rest, None, None, ("not inside a git checkout; cd into a repository or use "
+                                  "/pr list -R owner/name")
+    return rest, None, str(pkg), (f"not inside a git checkout -- showing the osiris-cli checkout at {pkg} "
+                                  f"(use -R owner/name for another repository)")
+
+
 def execute_pr(args: Optional[List[str]] = None) -> None:
     """Executes GitHub PR and repo management commands."""
     from osiris_cli.github_bridge import GitHubBridge
-    bridge = GitHubBridge()
-    args = args or []
+    args, repo, gh_cwd, note = _pr_context(list(args or []))
+    try:
+        bridge = GitHubBridge(cwd=gh_cwd, repo=repo)
+    except ValueError as exc:
+        print(f"[GITHUB] {exc}")
+        return
     sub = args[0].lower() if args else "status"
+    if note and sub in ("status", "dash", "dashboard", "list", "prs", "view", "show", "checks", "ci"):
+        print(f"[GITHUB] {note}")
 
     if sub in ("status", "dash", "dashboard"):
         print("\n" + bridge.format_dashboard() + "\n")
@@ -1841,7 +1887,8 @@ def execute_pr(args: Optional[List[str]] = None) -> None:
         print("\n\033[1;31m[SYS-021 BLOCKED] Mutating GitHub operations require payload-bound authorization grant.\033[0m")
         print("  Remote merges and repository mutations cannot be triggered from conversational directives.\n")
     else:
-        print(f"[GITHUB] Unknown subcommand '{sub}'. Usage: /pr [status|list|view <id>|checks <id>|repos]")
+        print(f"[GITHUB] Unknown subcommand '{sub}'. Usage: /pr [status|list|view <id>|checks <id>|repos] "
+              f"[-R owner/name]")
 
 
 def execute_sync(args: Optional[List[str]] = None) -> None:

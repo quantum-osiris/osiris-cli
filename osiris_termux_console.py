@@ -142,8 +142,13 @@ def _detect_installed_ollama_models(timeout: float = 1.0) -> list:
 
 
 def _protege_mentor_ranking(installed: list, bench_dir: str = None) -> tuple:
-    """Consult verified bench ledger (`protege.py`) to prefer mentors with verified passes
-    and demote models with >=3 scored candidates and 0 verified passes."""
+    """Consult the verified bench ledger (`protege.py`) for a routing change.
+
+    Returns (ranked, demoted). `ranked` holds the overall leader only when the
+    evidence separates it from every other model with enough scored candidates
+    (protege.separation); `demoted` holds the models the evidence separates
+    below another. Overlapping intervals and small samples change nothing:
+    0/3 is not evidence that a model is worse than an unmeasured one."""
     if not installed:
         return [], set()
     try:
@@ -158,29 +163,10 @@ def _protege_mentor_ranking(installed: list, bench_dir: str = None) -> tuple:
         card = protege.scorecard(cands)
         if not card:
             return [], set()
-        _picks, overall = protege.route(card)
-        ranked = []
-        if overall and overall.startswith("ollama/"):
-            lead = overall.split("/", 1)[1]
-            if lead in installed:
-                ranked.append(lead)
-        scored_verified = []
-        demoted = set()
-        for mentor_id, stats in card.items():
-            if not mentor_id.startswith("ollama/"):
-                continue
-            mname = mentor_id.split("/", 1)[1]
-            if mname not in installed:
-                continue
-            if stats.get("verified", 0) > 0:
-                lb = protege.wilson_lower(stats["verified"], stats["candidates"])
-                scored_verified.append((lb, stats["verified"], -stats.get("false_confidence", 0), mname))
-            elif stats.get("candidates", 0) >= 3 and stats.get("verified", 0) == 0:
-                demoted.add(mname)
-        scored_verified.sort(reverse=True)
-        for _lb, _v, _fc, mname in scored_verified:
-            if mname not in ranked:
-                ranked.append(mname)
+        sep = protege.separation(card)
+        local = lambda mentor: mentor.split("/", 1)[1] if mentor and mentor.startswith("ollama/") else None
+        ranked = [local(sep["leader"])] if local(sep["leader"]) in installed else []
+        demoted = {local(m) for m in sep["laggards"]} & set(installed)
         return ranked, demoted
     except Exception:
         return [], set()
@@ -209,8 +195,18 @@ def _pick_preferred_model(installed: list, preferences: tuple, ranked: list, dem
     return (non_demoted or installed)[0]
 
 
+# How the current CHAT_MODEL / CODE_MODEL were chosen, for /models and /status:
+# role -> (model, source). Sources: "pinned" (OSIRIS_*_MODEL), "separated bench leader",
+# "evidence router", "preference default", "built-in default".
+MODEL_ROUTING = {"chat": (CHAT_MODEL, "built-in default"), "code": (CODE_MODEL, "built-in default")}
+
+
 def _resolve_active_models(installed: list = None, bench_dir: str = None):
     global CHAT_MODEL, CODE_MODEL
+    if os.environ.get("OSIRIS_CHAT_MODEL"):
+        MODEL_ROUTING["chat"] = (CHAT_MODEL, "pinned by OSIRIS_CHAT_MODEL")
+    if os.environ.get("OSIRIS_CODE_MODEL"):
+        MODEL_ROUTING["code"] = (CODE_MODEL, "pinned by OSIRIS_CODE_MODEL")
     # If user explicitly specified via env var, honor it
     if os.environ.get("OSIRIS_CHAT_MODEL") and os.environ.get("OSIRIS_CODE_MODEL"):
         return
@@ -229,17 +225,23 @@ def _resolve_active_models(installed: list = None, bench_dir: str = None):
     if not os.environ.get("OSIRIS_CHAT_MODEL"):
         if ranked:
             CHAT_MODEL = _pick_preferred_model(installed, ARCHITECT_PREFERENCES, ranked, demoted, prefer_ranked_first=True)
+            MODEL_ROUTING["chat"] = (CHAT_MODEL, "separated bench leader")
         elif arch_pick is not None:
             CHAT_MODEL = arch_pick.model
+            MODEL_ROUTING["chat"] = (CHAT_MODEL, "evidence router")
         else:
             CHAT_MODEL = _pick_preferred_model(installed, ARCHITECT_PREFERENCES, ranked, demoted, prefer_ranked_first=False)
+            MODEL_ROUTING["chat"] = (CHAT_MODEL, "preference default")
     if not os.environ.get("OSIRIS_CODE_MODEL"):
         if ranked:
             CODE_MODEL = _pick_preferred_model(installed, SYNTHESIZER_PREFERENCES, ranked, demoted, prefer_ranked_first=True)
+            MODEL_ROUTING["code"] = (CODE_MODEL, "separated bench leader")
         elif code_pick is not None:
             CODE_MODEL = code_pick.model
+            MODEL_ROUTING["code"] = (CODE_MODEL, "evidence router")
         else:
             CODE_MODEL = _pick_preferred_model(installed, SYNTHESIZER_PREFERENCES, ranked, demoted, prefer_ranked_first=True)
+            MODEL_ROUTING["code"] = (CODE_MODEL, "preference default")
 
 try:
     _resolve_active_models()
@@ -2039,8 +2041,9 @@ def _next_best():
                 cmd = "/bench" if chosen == BENCH_DEFAULT_MODEL else f"/bench {chosen}"
                 return dict(label=f"Benchmark {chosen} on 3 tasks", cmd=cmd,
                             why="no model has been measured yet, so no model advice is possible",
-                            will="3 local tasks, 1 attempt each, scored by hidden tests (minutes on a phone)",
-                            wont="change code, use cloud quota, or change which model OSIRIS calls")
+                            will=f"3 local tasks, 1 attempt each, scored by hidden tests (minutes {_where()})",
+                            wont="change code, use cloud quota, or change the models OSIRIS calls (a later "
+                                 "separated result can)")
         nb = _next_mentor_round(protege)
         if nb:
             return nb
@@ -2056,6 +2059,43 @@ BENCH_LOCAL_MENTORS = (
     "gemma-3-270m", "gemma-2-2b",
     "qwen2.5-coder:7b", "deepseek-coder", "llama3.2:1b",
 )
+
+
+def _on_phone() -> bool:
+    """True on Node Alpha (Android/Termux). Unknown substrate: False, so a workstation is never
+    told it is a phone (the S118 session on Node Beta read "minutes on a phone")."""
+    try:
+        from osiris.substrate import node_type
+        return node_type() == "NODE_ALPHA_MOBILE"
+    except Exception:  # noqa: BLE001 - no substrate module: say nothing rather than guess
+        return False
+
+
+def _where() -> str:
+    return "on a phone" if _on_phone() else "on this machine"
+
+
+def _mentor_round_order() -> tuple:
+    """Which installed mentors the next bench round should measure first. On the phone, the
+    small-model list as written. On a workstation the models OSIRIS actually calls come first
+    and sub-2B models last: a round on gemma3:1b says nothing about the 7-8B models drafting
+    code there, which need 9 candidates each before any comparison can separate them."""
+    if _on_phone():
+        return BENCH_LOCAL_MENTORS
+    in_use = tuple(dict.fromkeys(m for m in (CODE_MODEL, CHAT_MODEL) if m))
+    rest = [m for m in BENCH_LOCAL_MENTORS if m not in in_use]
+    tiny = [m for m in rest if estimate_param_b(m) < 2.0]
+    return in_use + tuple(m for m in rest if m not in tiny) + tuple(tiny)
+
+
+def estimate_param_b(model: str) -> float:
+    """Parameter count in billions from the tag ("gemma3:1b" 1.0, "gemma-3-270m" 0.27);
+    3.0 when the tag does not say, so an unknown size sorts with the mid-size models."""
+    sizes = re.findall(r"(?<![a-z0-9.])(\d+(?:\.\d+)?)([bm])(?![a-z0-9])", (model or "").lower().replace(":", "-"))
+    if not sizes:
+        return 3.0
+    num, unit = sizes[-1]
+    return float(num) / (1000.0 if unit == "m" else 1.0)
 
 
 def canonicalize_ollama_tag(model: str) -> str:
@@ -2111,17 +2151,23 @@ def _next_mentor_round(protege):
     card = protege.scorecard(protege.candidates(entries, protege.current_suite(), protege.current_runner())[0])
     have = lambda m: m in installed or f"{m}:latest" in installed
     n = lambda m: card.get(f"ollama/{m}", {}).get("candidates", 0)
-    measured = [f"{m} {card[f'ollama/{m}']['verified']}/{n(m)}" for m in BENCH_LOCAL_MENTORS if n(m)]
+    measured = [f"{m} {card[f'ollama/{m}']['verified']}/{n(m)}" for m in _mentor_round_order() if n(m)]
     done = ("measured so far: " + ", ".join(measured) + " hidden-test passes") if measured else "nothing measured"
-    for need, scope, cmd_tail, will in ((3, "the same 3 tasks", "", "3 local tasks, 1 attempt each"),
-                                        (MIN_EVIDENCE_PER_MENTOR, "all 9 tasks", " all", "9 local tasks, 1 attempt each")):
-        for m in BENCH_LOCAL_MENTORS:
-            if have(m) and n(m) < need:
-                return dict(label=f"Benchmark {m} on {scope}", cmd=f"/bench {m}{cmd_tail}".replace(
-                            f"/bench {BENCH_DEFAULT_MODEL}", "/bench"),
-                            why=f"{done}; {m} has {n(m)} of the {need} candidates a fair comparison needs",
-                            will=f"{will}, scored by the same hidden tests (minutes to tens of minutes on a phone)",
-                            wont="change code, use cloud quota, or change which model OSIRIS calls")
+    rounds = ((3, "the same 3 tasks", "", "3 local tasks, 1 attempt each"),
+              (MIN_EVIDENCE_PER_MENTOR, "all 9 tasks", " all", "9 local tasks, 1 attempt each"))
+    order = _mentor_round_order()
+    in_use = () if _on_phone() else tuple(m for m in (CODE_MODEL, CHAT_MODEL) if m in order)
+    # On a workstation the models in use get their full 9 before anything else is measured.
+    plan = [(r, m) for m in dict.fromkeys(in_use) for r in rounds]
+    plan += [(r, m) for r in rounds for m in order if m not in in_use]
+    for (need, scope, cmd_tail, will), m in plan:
+        if have(m) and n(m) < need:
+            return dict(label=f"Benchmark {m} on {scope}", cmd=f"/bench {m}{cmd_tail}".replace(
+                        f"/bench {BENCH_DEFAULT_MODEL}", "/bench"),
+                        why=f"{done}; {m} has {n(m)} of the {need} candidates a fair comparison needs",
+                        will=f"{will}, scored by the same hidden tests (minutes to tens of minutes {_where()})",
+                        wont="change code, use cloud quota, or change the models OSIRIS calls (a later "
+                             "separated result can)")
     return None
 
 
@@ -2244,11 +2290,12 @@ def _english_evidence(want_round=True):
         paras.append(s_)
     _picks, overall = protege.route(card)
     if overall:
-        paras.append(f"On this evidence {_short(overall)} leads -- as advice only; OSIRIS has not changed which "
-                     f"model it calls.")
+        paras.append(f"On this evidence {_short(overall)} is ahead of every other measured model (the 95% "
+                     f"intervals do not overlap), so OSIRIS uses it as its default chat and draft model unless "
+                     f"OSIRIS_CHAT_MODEL / OSIRIS_CODE_MODEL pin another.")
     elif len(card) >= 2:
-        paras.append("That is too little evidence to call either model better; more rounds on the same tasks "
-                     "are needed.")
+        paras.append("That is too little evidence to call either model better (the 95% intervals overlap); "
+                     "OSIRIS keeps its default models. More rounds on the same tasks are needed.")
     elif card:
         paras.append("There is no second model measured on the same tasks yet, so there is nothing to compare.")
     rnd = protege.latest_round(entries) if want_round else None
@@ -3691,7 +3738,7 @@ def _bench_preflight(command, argv, label, ui):
     if _bench_refused(argv[3], argv[argv.index("--model") + 1] if "--model" in argv else BENCH_DEFAULT_MODEL, ui):
         return
 
-    est, base = "a few minutes per task on a phone", "no earlier round to compare with"
+    est, base = f"a few minutes per task {_where()} (no earlier round timed)", "no earlier round to compare with"
     entries, problem = protege.load_ledger()
     if not problem:
         rnd = protege.latest_round(entries)
@@ -6326,12 +6373,7 @@ def _is_unknown_command(text: str) -> bool:
 
 def _charger_note() -> list:
     """The charger reminder, only on the phone (Node Alpha); a desktop has no battery to drain."""
-    try:
-        from osiris.substrate import node_type
-        on_phone = node_type() == "NODE_ALPHA_MOBILE"
-    except Exception:  # noqa: BLE001 - no substrate module: say nothing rather than guess
-        on_phone = False
-    return ["", "Plug in the charger: the phone works hard for the whole round."] if on_phone else []
+    return ["", "Plug in the charger: the phone works hard for the whole round."] if _on_phone() else []
 
 
 def _unknown_command(text: str):

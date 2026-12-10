@@ -165,7 +165,11 @@ _UNIT_RE = re.compile(r"\bbytes?\s*(?:per|/)\s*bits?\b", re.IGNORECASE)
 _GATE_OPEN_RE = re.compile(
     r"\b(?:speaking\s+)?gate\s+(?:is\s+|has\s+|was\s+)?(?:now\s+)?(?:open|opened|passed)\b"
     r"|\bcore\s+(?:has\s+)?(?:now\s+)?(?:earned|passed)\b[^.\n]{0,30}\b(?:voice|gate)\b"
-    r"|\b(?:I am|I'm)\s+(?:now\s+)?speaking\s+(?:with|in|from)\s+my\s+own\s+(?:voice|weights)\b",
+    r"|\b(?:I am|I'm)\s+(?:now\s+)?speaking\s+(?:with|in|from)\s+my\s+own\s+(?:voice|weights)\b"
+    # "my core still speaks on its own at <= 2" (S118 session, gate closed at 3+ bits/byte)
+    r"|\bcore\s+(?:still|now|already)\s+(?:speaks|is\s+speaking|answers)\b"
+    r"|\bcore\s+(?:speaks|is\s+speaking|answers)\s+(?:on\s+its\s+own|by\s+itself|for\s+itself"
+    r"|in\s+its\s+own\s+voice)\b",
     re.IGNORECASE,
 )
 

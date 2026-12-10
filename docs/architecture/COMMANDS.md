@@ -118,7 +118,7 @@ Generated from `osiris_cli/command_registry.py` by `python -m osiris_cli.command
 | `/sync`, `sync` | `/sync [status\|plan]` | repl | SUBPROCESS | none |
 | `/provision`, `provision`, `/edge`, `edge` | `/provision [status\|discover\|check]` | repl | SUBPROCESS | none |
 | `/edge` | `/edge [status\|discover\|check]` | repl | SUBPROCESS | none |
-| `/pr`, `pr` | `/pr [status\|list\|view <id>]` | repl | NETWORK | none |
+| `/pr`, `pr` | `/pr [status\|list\|view <id>]`<br>`/pr checks <id> \| /pr repos`<br>`/pr list -R owner/name` | repl | NETWORK | none |
 | `/tap` | `/tap` | console | SESSION | none |
 | `/ui` | `/ui [rich\|plain\|access]` | console | SESSION | none |
 | `/clean`, `/c`, `/compact` | `/clean` | repl | SESSION | none |
