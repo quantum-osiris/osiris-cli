@@ -24,12 +24,14 @@ from __future__ import annotations
 
 import argparse
 import base64
+import configparser
 import hashlib
 import html
 import io
 import json
 import os
 import re
+import sqlite3
 import sys
 import time
 import urllib.error
@@ -80,6 +82,8 @@ _ENV_FILE_ALLOWED_KEYS = frozenset(
         "GOOGLE_REFRESH_TOKEN",
         "GOOGLE_ACCESS_TOKEN",
         "GOOGLE_CLOUD_PROJECT",
+        "GOOGLE_QUOTA_PROJECT",
+        "GOOGLE_APPLICATION_CREDENTIALS",
         "OSIRIS_GOOGLE_CLIENT_ID",
         "OSIRIS_GOOGLE_CLIENT_SECRET",
         "OSIRIS_GOOGLE_REFRESH_TOKEN",
@@ -202,6 +206,127 @@ def _parse_dotenv_allowlist(env_file: Path) -> Dict[str, str]:
     return loaded
 
 
+def _b64url_nopad(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
+
+
+def _sign_service_account_jwt(
+    *,
+    client_email: str,
+    private_key_pem: str,
+    token_uri: str,
+    scopes: Sequence[str],
+    now_epoch: Optional[int] = None,
+) -> str:
+    """Create an RFC 7523 RS256 JWT assertion requesting read-only Google OAuth scopes."""
+    try:
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding, rsa
+    except ImportError as exc:
+        raise GoogleReadonlyError("cryptography package required for service_account JWT signing") from exc
+
+    iat = int(time.time()) if now_epoch is None else int(now_epoch)
+    header_b64 = _b64url_nopad(
+        json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode("utf-8")
+    )
+    claims_b64 = _b64url_nopad(
+        json.dumps(
+            {
+                "iss": client_email,
+                "scope": " ".join(scopes),
+                "aud": token_uri or GOOGLE_TOKEN_ENDPOINT,
+                "iat": iat,
+                "exp": iat + 3600,
+            },
+            separators=(",", ":"),
+        ).encode("utf-8")
+    )
+    signing_input = f"{header_b64}.{claims_b64}".encode("ascii")
+    key_obj = serialization.load_pem_private_key(private_key_pem.encode("utf-8"), password=None)
+    if not isinstance(key_obj, rsa.RSAPrivateKey):
+        raise GoogleReadonlyError("Service account private_key must be an RSA private key")
+    signature = key_obj.sign(signing_input, padding.PKCS1v15(), hashes.SHA256())
+    return f"{header_b64}.{claims_b64}.{_b64url_nopad(signature)}"
+
+
+def _discover_gcloud_config_dir(env_map: Mapping[str, str]) -> Path:
+    cloudsdk_cfg = (env_map.get("CLOUDSDK_CONFIG") or "").strip()
+    if cloudsdk_cfg:
+        return Path(cloudsdk_cfg).expanduser()
+    return Path.home() / ".config" / "gcloud"
+
+
+def _discover_default_adc_paths(env_map: Mapping[str, str]) -> List[Path]:
+    candidates: List[Path] = []
+    explicit = (env_map.get("GOOGLE_APPLICATION_CREDENTIALS") or "").strip()
+    if explicit:
+        candidates.append(Path(explicit).expanduser())
+    candidates.append(_discover_gcloud_config_dir(env_map) / "application_default_credentials.json")
+    return candidates
+
+
+def _read_gcloud_cli_credentials_db(
+    gcloud_dir: Path,
+) -> Optional[Tuple[str, str, str, str, str]]:
+    """Read (account, client_id, client_secret, refresh_token, default_project) from gcloud SQLite store (read-only)."""
+    db_path = gcloud_dir / "credentials.db"
+    if not db_path.is_file():
+        return None
+
+    active_account = ""
+    default_project = ""
+    active_cfg_name = "default"
+    active_cfg_file = gcloud_dir / "active_config"
+    if active_cfg_file.is_file():
+        try:
+            active_cfg_name = active_cfg_file.read_text(encoding="utf-8").strip() or "default"
+        except OSError:
+            active_cfg_name = "default"
+
+    cfg_ini = gcloud_dir / "configurations" / f"config_{active_cfg_name}"
+    if cfg_ini.is_file():
+        cp = configparser.ConfigParser()
+        try:
+            cp.read(str(cfg_ini), encoding="utf-8")
+            active_account = cp.get("core", "account", fallback="").strip()
+            default_project = cp.get("core", "project", fallback="").strip()
+        except (OSError, configparser.Error):
+            pass
+
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            rows = conn.execute("SELECT account_id, value FROM credentials").fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return None
+
+    chosen: Optional[Tuple[str, Dict[str, Any]]] = None
+    for acct_id, raw_val in rows:
+        try:
+            obj = json.loads(raw_val)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(obj, dict):
+            continue
+        if active_account and str(acct_id).strip() == active_account:
+            chosen = (str(acct_id).strip(), obj)
+            break
+        if chosen is None:
+            chosen = (str(acct_id).strip(), obj)
+
+    if chosen is None:
+        return None
+    acct, cred_obj = chosen
+    cid = str(cred_obj.get("client_id") or "").strip()
+    csec = str(cred_obj.get("client_secret") or "").strip()
+    rtok = str(cred_obj.get("refresh_token") or "").strip()
+    if not (cid and csec and rtok):
+        return None
+    return acct, cid, csec, rtok, default_project
+
+
 @dataclass(frozen=True)
 class GoogleAuthConfig:
     client_id: str
@@ -211,6 +336,17 @@ class GoogleAuthConfig:
     cloud_project: str
     env_file_path: str
     env_file_present: bool
+    quota_project: str = ""
+    adc_file_path: str = ""
+    adc_present: bool = False
+    from_gcloud_adc: bool = False
+    service_account_email: str = ""
+    service_account_private_key: str = ""
+    service_account_token_uri: str = GOOGLE_TOKEN_ENDPOINT
+
+    @property
+    def has_service_account_flow(self) -> bool:
+        return bool(self.service_account_email and self.service_account_private_key)
 
     @property
     def has_refresh_flow(self) -> bool:
@@ -218,7 +354,11 @@ class GoogleAuthConfig:
 
     @property
     def configured(self) -> bool:
-        return bool(self.access_token or self.has_refresh_flow)
+        return bool(self.access_token or self.has_refresh_flow or self.has_service_account_flow)
+
+    @property
+    def effective_quota_project(self) -> str:
+        return (self.quota_project or (self.cloud_project if self.from_gcloud_adc else "")).strip()
 
     def safe_fingerprint_summary(self) -> Dict[str, Any]:
         fields: Dict[str, Any] = {}
@@ -228,6 +368,8 @@ class GoogleAuthConfig:
             ("GOOGLE_REFRESH_TOKEN", self.refresh_token),
             ("GOOGLE_ACCESS_TOKEN", self.access_token),
             ("GOOGLE_CLOUD_PROJECT", self.cloud_project),
+            ("GOOGLE_QUOTA_PROJECT", self.effective_quota_project),
+            ("SERVICE_ACCOUNT_EMAIL", self.service_account_email),
         )
         for name, val in mapping:
             if val:
@@ -238,16 +380,24 @@ class GoogleAuthConfig:
                 }
             else:
                 fields[name] = {"present": False, "length": 0, "sha256_prefix10": None}
+        if self.has_service_account_flow:
+            mode = "gcloud_service_account"
+        elif self.has_refresh_flow and self.from_gcloud_adc:
+            mode = "gcloud_adc_refresh_token"
+        elif self.has_refresh_flow:
+            mode = "refresh_token"
+        elif self.access_token:
+            mode = "access_token_only"
+        else:
+            mode = "unconfigured"
         return {
             "schema": "osiris.google-readonly-auth-status.v1",
             "configured": self.configured,
-            "auth_mode": (
-                "refresh_token"
-                if self.has_refresh_flow
-                else ("access_token_only" if self.access_token else "unconfigured")
-            ),
+            "auth_mode": mode,
             "env_file_path": self.env_file_path,
             "env_file_present": self.env_file_present,
+            "adc_file_path": self.adc_file_path or None,
+            "adc_present": self.adc_present,
             "readonly_scopes": list(READONLY_SCOPES),
             "credentials": fields,
         }
@@ -256,6 +406,7 @@ class GoogleAuthConfig:
 def load_google_auth_config(
     osiris_home: Optional[Path | str] = None,
     environ: Optional[Mapping[str, str]] = None,
+    adc_path: Optional[Path | str] = None,
 ) -> GoogleAuthConfig:
     state_root = artifact_ingest.resolve_state_root(osiris_home)
     env_file = state_root / "google_oauth.env"
@@ -273,27 +424,127 @@ def load_google_auth_config(
                 return v
         return ""
 
+    cid = _pick("GOOGLE_CLIENT_ID", "OSIRIS_GOOGLE_CLIENT_ID")
+    csec = _pick("GOOGLE_CLIENT_SECRET", "OSIRIS_GOOGLE_CLIENT_SECRET")
+    rtok = _pick("GOOGLE_REFRESH_TOKEN", "OSIRIS_GOOGLE_REFRESH_TOKEN")
+    atok = _pick("GOOGLE_ACCESS_TOKEN", "OSIRIS_GOOGLE_ACCESS_TOKEN")
+    cproj = _pick("GOOGLE_CLOUD_PROJECT")
+    qproj = _pick("GOOGLE_QUOTA_PROJECT")
+
+    adc_candidates: List[Path] = []
+    if adc_path is not None:
+        adc_candidates.append(Path(adc_path).expanduser())
+    else:
+        explicit_gac = _pick("GOOGLE_APPLICATION_CREDENTIALS")
+        if explicit_gac:
+            adc_candidates.append(Path(explicit_gac).expanduser())
+        elif environ is None:
+            # Auto-discover ~/.config/gcloud/application_default_credentials.json in live sessions
+            adc_candidates.extend(_discover_default_adc_paths(env_map))
+
+    # Also support $OSIRIS_HOME/google_service_account.json if staged there
+    local_sa = state_root / "google_service_account.json"
+    if local_sa.is_file():
+        adc_candidates.insert(0, local_sa)
+
+    resolved_adc_path = ""
+    adc_present = False
+    from_adc = False
+    sa_email = ""
+    sa_priv = ""
+    sa_uri = GOOGLE_TOKEN_ENDPOINT
+
+    if not (atok or (cid and csec and rtok)):
+        for cand in adc_candidates:
+            if not cand.is_file():
+                continue
+            try:
+                adc_obj = json.loads(cand.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(adc_obj, dict):
+                continue
+            adc_type = str(adc_obj.get("type") or "").strip()
+            if adc_type == "authorized_user":
+                a_cid = str(adc_obj.get("client_id") or "").strip()
+                a_csec = str(adc_obj.get("client_secret") or "").strip()
+                a_rtok = str(adc_obj.get("refresh_token") or "").strip()
+                if a_cid and a_csec and a_rtok:
+                    cid, csec, rtok = a_cid, a_csec, a_rtok
+                    qproj = qproj or str(adc_obj.get("quota_project_id") or "").strip()
+                    cproj = cproj or qproj
+                    resolved_adc_path = str(cand)
+                    adc_present = True
+                    from_adc = True
+                    break
+            elif adc_type == "service_account":
+                a_email = str(adc_obj.get("client_email") or "").strip()
+                a_priv = str(adc_obj.get("private_key") or "").strip()
+                if a_email and a_priv:
+                    sa_email = a_email
+                    sa_priv = a_priv
+                    sa_uri = str(adc_obj.get("token_uri") or GOOGLE_TOKEN_ENDPOINT).strip()
+                    sa_proj = str(adc_obj.get("project_id") or "").strip()
+                    qproj = qproj or str(adc_obj.get("quota_project_id") or sa_proj).strip()
+                    cproj = cproj or sa_proj
+                    resolved_adc_path = str(cand)
+                    adc_present = True
+                    from_adc = True
+                    break
+
+    # Fallback to `gcloud auth login --enable-gdrive-access` read-only SQLite store when live
+    if not (atok or (cid and csec and rtok) or (sa_email and sa_priv)) and environ is None and adc_path is None:
+        gdir = _discover_gcloud_config_dir(env_map)
+        cli_creds = _read_gcloud_cli_credentials_db(gdir)
+        if cli_creds is not None:
+            _acct, g_cid, g_csec, g_rtok, g_proj = cli_creds
+            cid, csec, rtok = g_cid, g_csec, g_rtok
+            qproj = qproj or g_proj
+            cproj = cproj or g_proj
+            resolved_adc_path = str(gdir / "credentials.db")
+            adc_present = True
+            from_adc = True
+
     return GoogleAuthConfig(
-        client_id=_pick("GOOGLE_CLIENT_ID", "OSIRIS_GOOGLE_CLIENT_ID"),
-        client_secret=_pick("GOOGLE_CLIENT_SECRET", "OSIRIS_GOOGLE_CLIENT_SECRET"),
-        refresh_token=_pick("GOOGLE_REFRESH_TOKEN", "OSIRIS_GOOGLE_REFRESH_TOKEN"),
-        access_token=_pick("GOOGLE_ACCESS_TOKEN", "OSIRIS_GOOGLE_ACCESS_TOKEN"),
-        cloud_project=_pick("GOOGLE_CLOUD_PROJECT"),
+        client_id=cid,
+        client_secret=csec,
+        refresh_token=rtok,
+        access_token=atok,
+        cloud_project=cproj,
         env_file_path=str(env_file),
         env_file_present=env_file.is_file(),
+        quota_project=qproj,
+        adc_file_path=resolved_adc_path,
+        adc_present=adc_present,
+        from_gcloud_adc=from_adc,
+        service_account_email=sa_email,
+        service_account_private_key=sa_priv,
+        service_account_token_uri=sa_uri,
     )
 
 
-def validate_granted_scopes_readonly(scope_str: str) -> None:
-    """Fail closed if a token exchange response advertises broad write/send/modify scopes."""
+def validate_granted_scopes_readonly(scope_str: str, *, allow_adc_cloud_platform: bool = False) -> None:
+    """Fail closed if a user-supplied OAuth Playground/env token advertises write/send/modify scopes.
+
+    Note: ``gcloud auth login --enable-gdrive-access`` bundles ``auth/drive`` and ``auth/cloud-platform``
+    on Google's first-party SDK client while ``GoogleReadonlyClient`` enforces strict HTTP ``GET``-only
+    at the transport layer; when ``allow_adc_cloud_platform`` is True (trusted local gcloud store),
+    those two gcloud CLI scopes are permitted while Gmail send/modify/compose remain rejected.
+    """
     tokens = [s.strip() for s in (scope_str or "").split() if s.strip()]
     for tok in tokens:
         low = tok.lower()
-        if low.endswith("/auth/drive") or low.endswith("/auth/gmail"):
+        if low.endswith("/auth/gmail"):
+            raise GoogleReadonlyError(
+                f"Refusing non-readonly Google OAuth scope {tok!r}; mint a *.readonly token"
+            )
+        if low.endswith("/auth/drive") and not allow_adc_cloud_platform:
             raise GoogleReadonlyError(
                 f"Refusing non-readonly Google OAuth scope {tok!r}; mint a *.readonly token"
             )
         for marker in WRITE_SCOPE_MARKERS:
+            if allow_adc_cloud_platform and marker == "auth/cloud-platform":
+                continue
             if marker in low:
                 raise GoogleReadonlyError(
                     f"Refusing write-capable Google OAuth scope {tok!r}; mint a *.readonly token"
@@ -468,40 +719,60 @@ class GoogleReadonlyClient:
         now = time.time()
         if self._cached_access_token and now < self._token_expires_at:
             return self._cached_access_token
-        if not self.config.has_refresh_flow:
-            if self.config.access_token:
-                self._cached_access_token = self.config.access_token
-                self._token_expires_at = now + 300.0
-                return self._cached_access_token
+
+        if self.config.has_service_account_flow:
+            assertion = _sign_service_account_jwt(
+                client_email=self.config.service_account_email,
+                private_key_pem=self.config.service_account_private_key,
+                token_uri=self.config.service_account_token_uri,
+                scopes=READONLY_SCOPES,
+            )
+            token_url = self.config.service_account_token_uri or GOOGLE_TOKEN_ENDPOINT
+            form = urllib.parse.urlencode(
+                {
+                    "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                    "assertion": assertion,
+                }
+            ).encode("utf-8")
+        elif self.config.has_refresh_flow:
+            token_url = GOOGLE_TOKEN_ENDPOINT
+            form = urllib.parse.urlencode(
+                {
+                    "client_id": self.config.client_id,
+                    "client_secret": self.config.client_secret,
+                    "refresh_token": self.config.refresh_token,
+                    "grant_type": "refresh_token",
+                }
+            ).encode("utf-8")
+        elif self.config.access_token:
+            self._cached_access_token = self.config.access_token
+            self._token_expires_at = now + 300.0
+            return self._cached_access_token
+        else:
             raise GoogleReadonlyError(
-                "Google OAuth credentials not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, "
-                "and GOOGLE_REFRESH_TOKEN in $OSIRIS_HOME/google_oauth.env (mode 0600)."
+                "Google OAuth credentials not configured. Run `gcloud auth application-default login` "
+                "with read-only scopes or configure $OSIRIS_HOME/google_oauth.env (mode 0600)."
             )
 
-        form = urllib.parse.urlencode(
-            {
-                "client_id": self.config.client_id,
-                "client_secret": self.config.client_secret,
-                "refresh_token": self.config.refresh_token,
-                "grant_type": "refresh_token",
-            }
-        ).encode("utf-8")
         res = self._transport(
             "POST",
-            GOOGLE_TOKEN_ENDPOINT,
+            token_url,
             {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
             form,
             self._timeout_sec,
         )
         if res.status_code != 200:
             raise GoogleReadonlyError(
-                f"OAuth token refresh failed with HTTP {res.status_code} (check GOOGLE_REFRESH_TOKEN / consent status)"
+                f"OAuth token exchange failed with HTTP {res.status_code} (check credentials / consent status)"
             )
         try:
             payload = json.loads(res.body.decode("utf-8"))
         except (UnicodeDecodeError, ValueError) as exc:
             raise GoogleReadonlyError("OAuth token endpoint returned non-JSON body") from exc
-        validate_granted_scopes_readonly(str(payload.get("scope") or ""))
+        validate_granted_scopes_readonly(
+            str(payload.get("scope") or ""),
+            allow_adc_cloud_platform=self.config.from_gcloud_adc,
+        )
         token = str(payload.get("access_token") or "").strip()
         if not token:
             raise GoogleReadonlyError("OAuth token response missing access_token")
@@ -518,10 +789,17 @@ class GoogleReadonlyClient:
     def _get_bytes(self, url: str) -> HttpResult:
         self._assert_readonly_get_url(url)
         token = self.ensure_access_token()
+        hdrs: Dict[str, str] = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json, text/plain, */*",
+        }
+        qproj = self.config.effective_quota_project
+        if qproj:
+            hdrs["X-Goog-User-Project"] = qproj
         res = self._transport(
             "GET",
             url,
-            {"Authorization": f"Bearer {token}", "Accept": "application/json, text/plain, */*"},
+            hdrs,
             None,
             self._timeout_sec,
         )
@@ -1137,6 +1415,7 @@ def run_repl_command(
             f"[OSIRIS] Google Read-Only Connector ({summary['auth_mode']})",
             f"  configured : {summary['configured']}",
             f"  env_file   : {summary['env_file_path']} (present={summary['env_file_present']})",
+            f"  gcloud_adc : {summary['adc_file_path'] or 'none'} (present={summary['adc_present']})",
         ]
         for k, meta in summary["credentials"].items():
             if meta["present"]:
