@@ -1,0 +1,238 @@
+{
+  "frozen": {
+    "criterion": "independent review \u2014 a clean-room statevector of the 22 circuits agrees with `predictions.json` to `1e-6`, and the control circuits are confirmed to be identities on the ZZ bonds.",
+    "excluded_reviewers": [
+      "the author and co-author of the G0 commit d8dcfb7da882",
+      "the author of the clean-room numerical check (commit 4fbafef52635)",
+      "any model instance acting for them, in any role or persona, in the same or another execution context"
+    ],
+    "experiment": "OSIRIS-NP02-DTC",
+    "external_references": [
+      {
+        "commit": "27498aae8cca1f9f823d4efef0f0c7cbb93093a2",
+        "path": "docs/LANGUAGE.md",
+        "repository": "quantum-osiris/dnalang-core",
+        "role": "gate semantics of the circuit dialect",
+        "sha256": "ccabdaf966051c87806431bdf1d626998d73c80ef073d8dc52b9e966b5d91e6c"
+      }
+    ],
+    "g0_commit": "d8dcfb7da8825d9d904698cd1501f278ef08dc5f",
+    "gate": "G1",
+    "required_attestations": [
+      "not_g0_or_clean_room_author",
+      "no_code_shared_with_np_pathway_or_clean_room",
+      "derivation_recorded_before_stage2_release",
+      "controls_identity_on_zz_bonds"
+    ],
+    "reviewer_kinds": [
+      "human",
+      "organization",
+      "independent_agent"
+    ],
+    "rung": "NP-02",
+    "stage1_derivation": [
+      {
+        "bytes": 5389,
+        "path": "experiments/np_pathway/review/NP02_DERIVATION_BRIEF.md",
+        "role": "derivation brief (redacted preregistration)",
+        "sha256": "23e9eb9dd0cf1041e4125a67dbbcf99635cbc8f5e2678d8e1799beca8a7101f2"
+      },
+      {
+        "bytes": 3614,
+        "path": "experiments/np_pathway/review/REVIEWER_BRIEF.md",
+        "role": "reviewer instructions",
+        "sha256": "35dda1252fd8eaf9be85f9764d5d042536c51398337485a774894c0416716093"
+      },
+      {
+        "bytes": 1167,
+        "path": "experiments/np_pathway/review/G1_REVIEW_RESPONSE_TEMPLATE.json",
+        "role": "response template",
+        "sha256": "70ceb39351bd10f07ec5488eaebfdfea7b742e50af0cd0cef50533eb12c8c586"
+      },
+      {
+        "bytes": 1398,
+        "path": "experiments/np_pathway/circuits/np02_control_t0.dna",
+        "role": "circuit",
+        "sha256": "5fb9efeefa5edc956889e1bcdb8535786abe237ea0970391234af15df8990cf0"
+      },
+      {
+        "bytes": 1439,
+        "path": "experiments/np_pathway/circuits/np02_control_t1.dna",
+        "role": "circuit",
+        "sha256": "8045ec33c5f577278f72809002c7361ff02d4c8c06ebf341d4bb3f9e1b436972"
+      },
+      {
+        "bytes": 1810,
+        "path": "experiments/np_pathway/circuits/np02_control_t10.dna",
+        "role": "circuit",
+        "sha256": "4f6f5b05af567ae380d76d3a22001a4d71096cd8bef200a219098765f6b77994"
+      },
+      {
+        "bytes": 1480,
+        "path": "experiments/np_pathway/circuits/np02_control_t2.dna",
+        "role": "circuit",
+        "sha256": "ab68c7a5a098aa0e9a01b01d203d453e6b3ba308ac3a6d07f363ac1a29681b96"
+      },
+      {
+        "bytes": 1521,
+        "path": "experiments/np_pathway/circuits/np02_control_t3.dna",
+        "role": "circuit",
+        "sha256": "9ee46bc8931e0afa07235040adafd8a6515c19d94a7c99cd8459a3d257cf8f70"
+      },
+      {
+        "bytes": 1562,
+        "path": "experiments/np_pathway/circuits/np02_control_t4.dna",
+        "role": "circuit",
+        "sha256": "d3e1c72ad2ac4812cac38cb34c5d35071ac57f1d0c4e9f70464ceeab797f962c"
+      },
+      {
+        "bytes": 1603,
+        "path": "experiments/np_pathway/circuits/np02_control_t5.dna",
+        "role": "circuit",
+        "sha256": "f17162599747a7e590b68a83ce0ebdfe1fa120533679b8fa9795e980f02438f5"
+      },
+      {
+        "bytes": 1644,
+        "path": "experiments/np_pathway/circuits/np02_control_t6.dna",
+        "role": "circuit",
+        "sha256": "174e24e24acf5bfc5a9c4f6a1840f0abbe660629b19d2025e90a910e35a20253"
+      },
+      {
+        "bytes": 1685,
+        "path": "experiments/np_pathway/circuits/np02_control_t7.dna",
+        "role": "circuit",
+        "sha256": "69e78a6b34210b7985de5c56a560fc8812045169a721db718bff8389a12e789f"
+      },
+      {
+        "bytes": 1726,
+        "path": "experiments/np_pathway/circuits/np02_control_t8.dna",
+        "role": "circuit",
+        "sha256": "3e8571f5f1784f75c0c4588259865da6ade74f22e9083a18e7bd195951b6be2d"
+      },
+      {
+        "bytes": 1767,
+        "path": "experiments/np_pathway/circuits/np02_control_t9.dna",
+        "role": "circuit",
+        "sha256": "8305928b04ea3eb753a0930b4c840bf3bd46e4cbf5d4d7b2ea9b6411d32cccfc"
+      },
+      {
+        "bytes": 1374,
+        "path": "experiments/np_pathway/circuits/np02_interacting_t0.dna",
+        "role": "circuit",
+        "sha256": "e42395b164185a4dba20817d9e2dfb8407514ec861ebeb07c56d4f13685fdfe6"
+      },
+      {
+        "bytes": 1415,
+        "path": "experiments/np_pathway/circuits/np02_interacting_t1.dna",
+        "role": "circuit",
+        "sha256": "49213df8ab73c5b0346085ec241f057227e0ceffb4293a02351cdfd89bd6d8be"
+      },
+      {
+        "bytes": 1786,
+        "path": "experiments/np_pathway/circuits/np02_interacting_t10.dna",
+        "role": "circuit",
+        "sha256": "2a6709cb8a6da46f3ca3588e53e83e8c25be0be7c2259652938195edb3e87e68"
+      },
+      {
+        "bytes": 1456,
+        "path": "experiments/np_pathway/circuits/np02_interacting_t2.dna",
+        "role": "circuit",
+        "sha256": "bc50a17e1a679f32efadad9100bd7b042a8cbaf1aa19b361bd664ef156904b3a"
+      },
+      {
+        "bytes": 1497,
+        "path": "experiments/np_pathway/circuits/np02_interacting_t3.dna",
+        "role": "circuit",
+        "sha256": "adb56f741eb0a65627795935e1919405cceebb6c00836a663913e19e203617a2"
+      },
+      {
+        "bytes": 1538,
+        "path": "experiments/np_pathway/circuits/np02_interacting_t4.dna",
+        "role": "circuit",
+        "sha256": "3016df8e76f0f45b02230ca2cda69d0529d99a01d7a1cf20cfabaed076d5eae1"
+      },
+      {
+        "bytes": 1579,
+        "path": "experiments/np_pathway/circuits/np02_interacting_t5.dna",
+        "role": "circuit",
+        "sha256": "ba95bb9592888b1e5d04ea7392fcf17a680054f79def18e32ff5d396f9f1276e"
+      },
+      {
+        "bytes": 1620,
+        "path": "experiments/np_pathway/circuits/np02_interacting_t6.dna",
+        "role": "circuit",
+        "sha256": "5151f7aae46af39bb30985bfa40b0258f83a59eac801d60131f03ca6b5d38003"
+      },
+      {
+        "bytes": 1661,
+        "path": "experiments/np_pathway/circuits/np02_interacting_t7.dna",
+        "role": "circuit",
+        "sha256": "4be7e555371798540f752172f675c12b8170da4007fa507e1e3f3306d9903626"
+      },
+      {
+        "bytes": 1702,
+        "path": "experiments/np_pathway/circuits/np02_interacting_t8.dna",
+        "role": "circuit",
+        "sha256": "2a2eae6d66858034762471064a5f4f0e40d5a098b503780b1e1dc9b7435a3185"
+      },
+      {
+        "bytes": 1743,
+        "path": "experiments/np_pathway/circuits/np02_interacting_t9.dna",
+        "role": "circuit",
+        "sha256": "edf9c3f9d08571aee04a9ca9f1aa52d955580010e20f7d12efe891db0bf1d441"
+      }
+    ],
+    "stage2_withheld_until_derivation_recorded": [
+      {
+        "bytes": 5533,
+        "path": "experiments/np_pathway/NP02_PRE_REGISTRATION.md",
+        "role": "preregistration (with expected results)",
+        "sha256": "72d2f3f1d91ceb74cfe8852fc157766a8510121dd170eaecd53d28f28c4a9d8e"
+      },
+      {
+        "bytes": 2897,
+        "path": "experiments/np_pathway/np02_program.dna",
+        "role": "program document (with frozen_prediction statements)",
+        "sha256": "e40ef83eaa6f25e6819a3635f81478318e441cda61f6ad0aa36eec4ffdf1975f"
+      },
+      {
+        "bytes": 9757,
+        "path": "experiments/np_pathway/predictions.json",
+        "role": "frozen predictions",
+        "sha256": "f58903d079d6b402dfeec0b0c7d34296b54d799e72dddb3b6be73e1e5ec2358c"
+      },
+      {
+        "bytes": 17160,
+        "path": "experiments/np_pathway/np_pathway.py",
+        "role": "author's generator",
+        "sha256": "3d7cb04996adb570128299ee243e8e82aa4d70b7e4dd7c829ecc4fa00346bca2"
+      },
+      {
+        "bytes": 13852,
+        "path": "experiments/np_pathway/g1_clean_room.py",
+        "role": "author's numerical check",
+        "sha256": "e9b28db8c45b24ac2c0d057c43b6099b7a202082d5961144450f5385affc9f25"
+      },
+      {
+        "bytes": 2226,
+        "path": "experiments/np_pathway/g1_clean_room.json",
+        "role": "author's numerical check result",
+        "sha256": "5d5ec15266b60595ec3996640f75a692bbafc1e8da1bf00b3ecc731523b82a58"
+      }
+    ],
+    "tolerance_micro": 1
+  },
+  "frozen_sha256": "dd7a237871178ee7a63029034a85a2cca692fa28ad300a42d676bcf3b80d2b30",
+  "g1_state_at_freeze": {
+    "gate": "G1",
+    "numerical_self_check": {
+      "classification": "CLASSICAL_REFERENCE",
+      "independent": false,
+      "record": "experiments/np_pathway/g1_clean_room.json",
+      "result": "PASS"
+    },
+    "reason": "INDEPENDENT_REVIEW_UNAVAILABLE",
+    "state": "BLOCKED"
+  },
+  "schema": "osiris.np_pathway.g1_review_package/1"
+}
