@@ -120,3 +120,16 @@ Historical manifests stay as published. For new simulation manifests:
 
 - **CI runner CPU:** not recorded, so the AVX-512 hypothesis is untested.
 - **Node Alpha (aarch64):** NOT_RUN. It is not reachable from this session.
+
+## Follow-up: S117 WP-05 hardening
+
+An adversarial audit of this comparator found the following gaps:
+
+- input parameters such as `dt` and `g_ym_sq` were compared with tolerance;
+- the self-hash exemption applied at any depth;
+- the written text was never parsed strictly;
+- byte equality skipped the self-hash check.
+
+`docs/research/NUMERIC_CONTRACT.md` records the findings, the fix and the equivalence classes now reported:
+`BYTE_IDENTICAL`, `CANONICALLY_VALID`, `NUMERICALLY_EQUIVALENT`, and `SEMANTICALLY_EQUIVALENT`, which is
+`NOT_ASSESSED`. The tolerances above are unchanged.
