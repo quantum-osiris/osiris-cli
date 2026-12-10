@@ -2784,6 +2784,9 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
     elif cmd == "/retrieval":
         from osiris_cli import retrieval
         print("\n" + retrieval.run_command(line_clean[len(parts[0]):].strip()) + "\n")
+    elif cmd in ("/google", "google"):
+        from osiris_cli import google_readonly
+        print("\n" + google_readonly.run_repl_command(line_clean[len(parts[0]):].strip(), living_home=get_living().home) + "\n")
     elif cmd == "/provenance":
         from osiris_cli import claim_provenance
         print("\n" + claim_provenance.run_command(line_clean[len(parts[0]):].strip()) + "\n")
@@ -3129,6 +3132,9 @@ def main(argv: Optional[List[str]] = None) -> None:
     if argv and argv[0] in ("retrieval", "/retrieval"):
         from osiris_cli import retrieval
         sys.exit(retrieval.main(argv[1:]))
+    if argv and argv[0] in ("google", "/google"):
+        from osiris_cli import google_readonly
+        sys.exit(google_readonly.main(argv[1:]))
     if argv and argv[0] in ("ingest", "/ingest"):
         from osiris_cli import artifact_ingest
         sys.exit(artifact_ingest.run_ingest_cli(argv[1:]))
