@@ -38,6 +38,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
+from osiris_cli import code_workspace, proposal_firewall
+
 DEFAULT_MODEL = os.environ.get("OSIRIS_CODE_MODEL", "qwen2.5-coder:7b")
 PREFERRED_CODE_MODELS = ("qwen2.5-coder:7b", "qwen3.5:9b", "gemma4:e4b", "qwen3:8b", "qwen3.5:4b", "gemma3:4b")
 MAX_STEPS = 8
@@ -338,8 +340,20 @@ class CodeAgent:
         exec_journal: Optional[Any] = None,
         exec_artifacts_dir: Optional[Any] = None,
         include_workspace_map: Optional[bool] = None,
+        workspace: Optional[code_workspace.Workspace] = None,
     ):
-        self.root = os.path.realpath(root or os.getcwd())
+        # The repository this run is confined to (P0-02). Without a root it is derived from the
+        # current directory, which must be inside a git work tree and may not be the home
+        # directory: code_workspace.WorkspaceError otherwise, before any tool can run.
+        self.workspace = workspace or code_workspace.select_workspace(
+            None if root is None else str(root))
+        self.root = self.workspace.root
+        #: SHA-256 of each file as read_file last returned it in this run (source binding for
+        #: a full replacement; see proposal_firewall SOURCE_NOT_READ).
+        self._read_digests: Dict[str, str] = {}
+        #: Firewall verdicts of candidates rejected in this run (none of them was shown).
+        self.firewall_rejections: List[Dict[str, Any]] = []
+        self._bind_console = propose_write is None
         # The task's run context (osiris_cli.task_context.TaskRunContext): which tools this run may
         # use and what it may spend. When given, its BudgetMeter governs the loop instead of
         # max_steps, and the run is opened and closed in task_ledger. The model has no tool that
@@ -579,6 +593,13 @@ class CodeAgent:
         data = prop["content"].encode("utf-8")
         if _sha256_bytes(data) != prop["after_sha256"]:
             raise Denied(f"proposal content SHA-256 mismatch for '{prop['rel_path']}'; refusing apply")
+        screened = prop.get("candidate_sha256")
+        if screened is None or screened != prop["after_sha256"]:
+            raise Denied(f"'{prop['rel_path']}' is not the candidate the proposal firewall screened; "
+                         f"refusing apply")
+        moved = self.workspace.head_moved()
+        if moved:
+            raise Denied(f"{moved}; refusing apply of '{prop['rel_path']}' -- ask for a new proposal")
         try:
             st = os.lstat(target)
             existed_now = True
@@ -927,11 +948,18 @@ class CodeAgent:
         return result
 
     def _confine(self, raw: Optional[str]) -> str:
-        """realpath under the working directory, or Denied (symlinks cannot escape)."""
-        candidate = os.path.realpath(os.path.join(self.root, os.path.expanduser(str(raw or "."))))
-        if not (candidate == self.root or candidate.startswith(self.root.rstrip(os.sep) + os.sep)):
-            raise Denied(f"'{raw}' resolves outside the working directory ({self.root})")
-        return candidate
+        """Real path of a repository-relative path inside the workspace, or Denied.
+
+        Absolute paths, ``~``, ``..``, archive directories and credential paths are refused
+        before resolution; the resolved path (symlinks followed) must stay in the workspace.
+        """
+        try:
+            return code_workspace.confine(self.root, raw)
+        except code_workspace.WorkspaceError as exc:
+            raise Denied(str(exc)) from None
+
+    def _rel_posix(self, abs_path: str) -> str:
+        return os.path.relpath(abs_path, self.root).replace(os.sep, "/")
 
     def _read_file(self, path, start_line=None, end_line=None):
         p = self._confine(path)
@@ -939,8 +967,10 @@ class CodeAgent:
             raise Denied(f"'{path}' is not a file")
         if os.path.getsize(p) > _MAX_READ_BYTES:
             raise Denied(f"'{path}' is over {_MAX_READ_BYTES:,} bytes; use grep_code or a line range")
-        with open(p, encoding="utf-8", errors="replace") as f:
-            lines = f.readlines()
+        with open(p, "rb") as fb:
+            raw_bytes = fb.read()
+        self._read_digests[self._rel_posix(p)] = _sha256_bytes(raw_bytes)
+        lines = raw_bytes.decode("utf-8", errors="replace").splitlines(keepends=True)
         if start_line or end_line:
             lines = lines[int(start_line or 1) - 1:int(end_line or len(lines))]
         text = "".join(lines)
@@ -958,6 +988,13 @@ class CodeAgent:
         for e in entries:
             if ".git" in e.parts or "__pycache__" in e.parts:
                 continue
+            rel_to_root = self._rel_posix(str(e))
+            if code_workspace.excluded_rel(rel_to_root):
+                continue  # archive directories and credential paths are not listed
+            if e.is_symlink():
+                real_e = os.path.realpath(e)
+                if not (real_e == self.root or real_e.startswith(self.root.rstrip(os.sep) + os.sep)):
+                    continue  # a link out of the workspace is not followed or shown
             rows.append(("DIR  " if e.is_dir() else f"{e.stat().st_size:>9,}B ") + str(e.relative_to(base)))
             if len(rows) >= 300:
                 break
@@ -1018,7 +1055,7 @@ class CodeAgent:
             if not (real_f == self.root or real_f.startswith(root_prefix)):
                 return
             rel = os.path.relpath(real_f, self.root).replace(os.sep, "/")
-            if _is_secret_rel(rel):
+            if _is_secret_rel(rel) or code_workspace.excluded_rel(rel):
                 return
             if ext_filter and not rel.endswith(ext_filter):
                 return
@@ -1048,7 +1085,7 @@ class CodeAgent:
                     continue
                 kept_dirs = []
                 for d in sorted(dirnames):
-                    if d in skip_dirs or d.lower() in secret_dir_parts:
+                    if d in skip_dirs or d.lower() in secret_dir_parts or code_workspace.is_archive_name(d):
                         continue
                     full_d = os.path.join(dirpath, d)
                     try:
@@ -1098,6 +1135,27 @@ class CodeAgent:
             pass
         return "\n".join(matches) or "(no matches)", {"path": p, "exec_receipt_id": receipt_id}
 
+    def _screen(self, rel_path: str, before: Optional[bytes], new_text: str, *,
+                read_sha256: Optional[str] = None, source_verified: bool = False):
+        """The proposal firewall verdict, or Denied before the candidate is shown (P0-03)."""
+        verdict = proposal_firewall.assess(rel_path.replace(os.sep, "/"), before, new_text,
+                                           read_sha256=read_sha256, source_verified=source_verified)
+        if not verdict.ok:
+            self.firewall_rejections.append(verdict.record())
+            self._log("CODE_PROPOSAL_REJECTED", verdict.record())
+            raise Denied("proposal rejected before it reached /apply -- " + verdict.summary())
+        return verdict
+
+    def _binding(self, verdict) -> Dict[str, Any]:
+        """What an apply must still match: the workspace, its commit, the screened candidate."""
+        return {"workspace_root": self.root, "base_commit": self.workspace.base_commit,
+                "candidate_sha256": verdict.after_sha256, "firewall": verdict.record()}
+
+    def _bind_console_pending(self, prop: Dict[str, Any]) -> None:
+        """Bind the REPL's pending write to this exact candidate and base commit."""
+        if self._bind_console:
+            _otc_bind_pending(prop)
+
     def _write_file(self, path, content):
         abs_path = self._confine(path)  # refuse early with a reason the model can read
         rel_path = os.path.relpath(abs_path, self.root)
@@ -1115,6 +1173,8 @@ class CodeAgent:
         old_text = old_bytes.decode("utf-8", errors="replace") if existed else ""
         before_sha = _sha256_bytes(old_bytes) if existed else None
         after_sha = _sha256_bytes(new_text.encode("utf-8"))
+        verdict = self._screen(rel_path, old_bytes if existed else None, new_text,
+                               read_sha256=self._read_digests.get(rel_path.replace(os.sep, "/")))
         diff = "".join(difflib.unified_diff(
             old_text.splitlines(keepends=True),
             new_text.splitlines(keepends=True),
@@ -1132,7 +1192,9 @@ class CodeAgent:
             "before_sha256": before_sha,
             "after_sha256": after_sha,
             "diff": diff,
+            **self._binding(verdict),
         }
+        self._bind_console_pending(prop)
         self._pending_proposal = prop
         self._pending_proposals[rel_path] = prop
         return ("PROPOSED: the diff is on the user's screen. It is applied only if they type /apply; "
@@ -1171,6 +1233,8 @@ class CodeAgent:
             old_bytes = fh.read()
         old_text = old_bytes.decode("utf-8")
         new_text = old_text.replace(str(old_string), str(new_string), 1)
+        # The SHA-256 precondition already bound this change to the bytes on disk.
+        verdict = self._screen(rel_path, old_bytes, new_text, source_verified=True)
         diff = "".join(difflib.unified_diff(
             old_text.splitlines(keepends=True),
             new_text.splitlines(keepends=True),
@@ -1188,7 +1252,9 @@ class CodeAgent:
             "before_sha256": patch_res["before_sha256"],
             "after_sha256": patch_res["after_sha256"],
             "diff": diff,
+            **self._binding(verdict),
         }
+        self._bind_console_pending(prop)
         self._pending_proposal = prop
         self._pending_proposals[rel_path] = prop
         return (
@@ -1605,6 +1671,17 @@ def _otc_propose_write(path: str, content: str) -> bool:
     return bool(_otc()._propose_write(path, content, allow_self_modify=False))
 
 
+def _otc_bind_pending(prop: Dict[str, Any]) -> None:
+    """Record, on the REPL's pending write, the candidate digest and base commit /apply must match."""
+    pending = getattr(_otc(), "_pending_write", None)
+    if not isinstance(pending, dict) or pending.get("content") != prop["content"]:
+        return
+    pending["candidate_digest"] = prop["candidate_sha256"]
+    pending["base_commit"] = prop.get("base_commit")
+    pending["workspace_root"] = prop.get("workspace_root")
+    pending["firewall"] = prop.get("firewall")
+
+
 def _otc_has_pending_write() -> bool:
     return bool((_otc()._pending_write or {}).get("path"))
 
@@ -1762,6 +1839,13 @@ def run_code_command(state: Any, rest: str) -> CodeResult:
         return CodeResult("", "ERROR", [], "--accept with --multi")
     _repl_acceptance = None
     log = getattr(state, "log_event", None)
+    # P0-02: the run is confined to the repository /code was started in. Outside a git work
+    # tree, or in the home directory, it abstains before a key prompt or a model call.
+    try:
+        workspace = code_workspace.select_workspace()
+    except code_workspace.WorkspaceError as exc:
+        print(f"\n[/code] not started: {exc}\n")
+        return CodeResult("", "ERROR", [], f"no workspace: {exc}")
     from osiris_cli.pqc_enclave import KeySetupRequired, load_or_onboard
     try:
         repl_enclave = load_or_onboard(confirm=_tty_confirm, out=print)
@@ -1781,8 +1865,9 @@ def run_code_command(state: Any, rest: str) -> CodeResult:
     agent = CodeAgent(model=model, max_writes=max_writes, log=(lambda e, d: log(e, d)) if log else None,
                       receipts_path=REPL_RECEIPTS if accept else None, write_nudges=1 if accept else 0,
                       enclave=repl_enclave, context=context,
-                      task_ledger=task_context.TaskLedger(_repl_task_ledger()))
-    print(f"\n\033[1;36m[/code]\033[0m {agent.model} · working directory {agent.root}")
+                      task_ledger=task_context.TaskLedger(_repl_task_ledger()), workspace=workspace)
+    base = (workspace.base_commit or "no commit")[:12]
+    print(f"\n\033[1;36m[/code]\033[0m {agent.model} · workspace {agent.root} @ {base}")
     print(f"\033[2m  task run {context.summary()}\033[0m")
     result = agent.run(task, run_id=context.run_id)
     granted = sum(1 for d in result.decisions if d["decision"] == "GRANTED")

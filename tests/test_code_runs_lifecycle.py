@@ -216,9 +216,13 @@ def test_critic_blocks_introduced_eval_but_not_preexisting(repo, store):
     assert code_critic.deterministic_findings(pre, accept=None) == []
 
 
-def test_critic_blocks_syntax_error(repo, store):
+def test_syntax_error_is_blocked_before_staging(repo, store):
+    # The proposal firewall rejects the candidate before it is staged, so it never reaches the
+    # critic or an approval prompt (P0-03); the critic's python_syntax check stays behind it.
     s = go(repo, store, call("write_file", path="calc.py", content="def add(a, b)\n  return\n"), approve_writes=True)
-    assert s["state"] == "BLOCKED" and s["critic"]["findings"][0]["check"] == "python_syntax"
+    assert s["state"] == "BLOCKED" and s["critic"] is None
+    assert [f["code"] for f in s["firewall"]["rejections"][0]["findings"]] == ["SYNTAX_ERROR"]
+    assert (repo / "calc.py").read_text() == BUGGY
 
 
 def test_model_critic_reject_blocks(repo, store):
