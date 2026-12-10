@@ -12,6 +12,15 @@ like 51.843 stays inside its sentence. Code fences are scanned too (fail closed)
 
 Not covered: the spec's "unverified ... 4-backend totals" has no defined pattern.
 
+Research claims (S118): `scan_research_claims` adds item-aware screens for the research lifecycle's
+CLAIMS_FIREWALL gate, on top of the retracted constants: quantum advantage, novelty, certainty
+("proves", "robust", "conclusive"), equivalence asserted from a nonsignificant difference (unless the
+sentence names an equivalence test), hardware language for a simulator item, and every number that
+does not appear in the frozen analysis. A rule is waived only when a negation precedes the match in
+its sentence ("we do not claim quantum advantage"). This is a deterministic screen, not a semantic
+judge; the archived claims still need the operator's sign-off. `scan_text` and the commit-message
+hook are unchanged.
+
 CLI:  python -m osiris_cli.claims_gate [--commit-msg] FILE...
       exit 0 = clean, 1 = blocked, 2 = usage/read error
 """
@@ -20,7 +29,8 @@ from __future__ import annotations
 import re
 import sys
 from dataclasses import dataclass
-from typing import List, Sequence, Tuple
+from decimal import Decimal, InvalidOperation
+from typing import List, Optional, Sequence, Set, Tuple
 
 RETRACTED_CONSTANTS: Tuple[Tuple[str, re.Pattern], ...] = (
     ("THETA_LOCK", re.compile(r"(?<![\d.])51\.843(?!\d)")),
@@ -58,6 +68,67 @@ def scan_text(text: str) -> List[ClaimHit]:
             for cid, rx in RETRACTED_CONSTANTS:
                 if rx.search(sentence) and not _is_retraction(sentence):
                     hits.append(ClaimHit(cid, line_no, sentence.strip()[:160]))
+    return hits
+
+
+RESEARCH_RULES: Tuple[Tuple[str, re.Pattern, str], ...] = (
+    ("QUANTUM_ADVANTAGE", re.compile(r"\bquantum[\s-]+(?:advantage|supremacy|speed[\s-]?ups?)\b", re.I), "any"),
+    ("NOVELTY", re.compile(r"\b(?:first[\s-]+ever|for\s+the\s+first\s+time|world'?s\s+first|unprecedented|"
+                           r"breakthrough|novel)\b", re.I), "any"),
+    ("CERTAINTY", re.compile(r"\b(?:prove[sn]?|proof\s+(?:of|that)|conclusive(?:ly)?|definitive(?:ly)?|"
+                             r"robust(?:ly|ness)?)\b", re.I), "any"),
+    ("EQUIVALENCE_FROM_NONSIGNIFICANCE", re.compile(r"\b(?:equivalen(?:t|ce)|no\s+difference|did\s+not\s+differ|"
+                                                    r"indistinguishable)\b", re.I), "any"),
+    ("HARDWARE_CLAIM_FOR_SIMULATOR", re.compile(
+        r"\b(?:on|using|via)\s+(?:an?\s+|the\s+)?(?:real\s+|physical\s+)?(?:quantum\s+)?(?:hardware|QPU|"
+        r"quantum\s+(?:computer|processor|device))\b|\bibm_[a-z0-9]+\b|\bHARDWARE_ATTESTED\b|"
+        r"\bphysical\s+(?:execution|device|qubits?)\b", re.I), "simulator"),
+)
+_NEGATION_BEFORE = re.compile(r"\b(?:no|not|never|without|cannot|nor|neither)\b(?!\s+only\b)(?:\W+\w+){0,5}\W*$",
+                              re.I)
+_EQUIVALENCE_TEST = re.compile(r"\b(?:TOST|equivalence\s+(?:test|margin|bound)s?)\b", re.I)
+_NUMBER = re.compile(r"(?<![\w.\-])(\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?!\w|\.\d)")
+
+
+def _norm_number(token: str) -> Optional[Decimal]:
+    try:
+        return Decimal(token).normalize()
+    except InvalidOperation:
+        return None
+
+
+def _numbers(text: str) -> Set[Decimal]:
+    return {d for d in (_norm_number(t) for t in _NUMBER.findall(text)) if d is not None}
+
+
+def scan_research_claims(text: str, *, execution_target: str,
+                         analysis_text: Optional[str] = None) -> List[ClaimHit]:
+    """Retracted constants plus the research screens above. With `analysis_text`, every number in an
+    affirmative sentence must appear in it (single-digit integers excepted: enumerations, not results)."""
+    hits = scan_text(text)
+    measured = _numbers(analysis_text) if analysis_text is not None else None
+    for line_no, line in enumerate(text.splitlines(), 1):
+        for sentence in _SENTENCE_SPLIT.split(line):
+            if not sentence.strip():
+                continue
+            for rule_id, rx, applies in RESEARCH_RULES:
+                if applies not in ("any", execution_target):
+                    continue
+                for m in rx.finditer(sentence):
+                    if _NEGATION_BEFORE.search(sentence[:m.start()]):
+                        continue
+                    if rule_id == "EQUIVALENCE_FROM_NONSIGNIFICANCE" and _EQUIVALENCE_TEST.search(sentence):
+                        continue
+                    hits.append(ClaimHit(rule_id, line_no, sentence.strip()[:160]))
+                    break
+            if measured is None or _is_retraction(sentence):
+                continue
+            for token in _NUMBER.findall(sentence):
+                d = _norm_number(token)
+                if d is None or (d == d.to_integral_value() and 0 <= d <= 9):
+                    continue
+                if d not in measured:
+                    hits.append(ClaimHit(f"NUMBER_NOT_IN_ANALYSIS:{token}", line_no, sentence.strip()[:160]))
     return hits
 
 
