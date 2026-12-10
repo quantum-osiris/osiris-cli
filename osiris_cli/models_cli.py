@@ -390,8 +390,13 @@ def probe_substrate(task: str = "") -> Dict[str, Any]:
             "substrate": "Termux ARM64 / Samsung Galaxy Fold",
             "edge_host": edge_host or None,
             "trust_store_present": alpha_paired,
-            "capabilities": ["edge_llm_inference", "ed25519_capsule_signing", "semantic_voice_input"],
-            "status": "CONFIGURED" if (alpha_paired or edge_host) else "STANDBY_OFFLINE_CAPABLE",
+            "capabilities_declared": ["edge_llm_inference", "ed25519_capsule_signing", "semantic_voice_input"],
+            "configured": bool(alpha_paired or edge_host),
+            # P0-08: configuration and an earlier pairing are not availability. Nothing here probes the
+            # transport or checks an attested execution, so Node Alpha is reported UNAVAILABLE
+            # (`osiris bridge status` / `osiris bridge verify` check it).
+            "status": "UNAVAILABLE",
+            "status_reason": "transport and authenticated execution not verified by this command",
         },
         "failover_policy": "LOCAL_WORKSTATION_FIRST_FAIL_CLOSED_ON_AMBIGUITY",
         "offline_capable": True,
