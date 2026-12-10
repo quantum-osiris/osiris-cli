@@ -12,7 +12,6 @@
 from __future__ import annotations
 
 
-
 def test_unreachable_proot_paths_are_dropped_and_reachable_ones_kept(tmp_path, monkeypatch):
     import osiris_termux_console as otc
 
@@ -181,3 +180,74 @@ def test_static_gate_rejects_private_process_and_socket_modules():
 
     for mod in ("_posixsubprocess", "_socket", "_ctypes"):
         assert "disallowed import" in (otc._static_ast_check(f"import {mod}\n") or ""), mod
+
+
+def test_diagnose_proot_sandbox_classifies_audithook_as_defense_in_depth_and_blocks_untrusted(
+    tmp_path, monkeypatch
+):
+    import osiris_termux_console as otc
+
+    fake_status = tmp_path / "proc_status_clean"
+    fake_status.write_text("Name:\tpython3\nTracerPid:\t0\n", encoding="utf-8")
+
+    # 1. Without proot off Termux: MUST report DEFENSE_IN_DEPTH_ONLY (never SANDBOX_READY)
+    monkeypatch.delenv("PROOT_BIN", raising=False)
+    monkeypatch.delenv("OSIRIS_REQUIRE_OS_SANDBOX", raising=False)
+    monkeypatch.setattr(otc, "PROOT_BIN", "")
+    monkeypatch.setattr(otc, "_find_raw_proot_binary", lambda: "")
+    monkeypatch.setattr(otc, "_detect_proot", lambda status_path="/proc/self/status": "")
+    monkeypatch.setattr(
+        otc.os.path,
+        "exists",
+        lambda p, _orig=otc.os.path.exists: False if str(p).startswith("/data/data/com.termux") else _orig(p),
+    )
+
+    diag = otc.diagnose_proot_sandbox(status_path=str(fake_status))
+    assert diag["status"] == "DEFENSE_IN_DEPTH_ONLY"
+    assert diag["status"] != "SANDBOX_READY"
+    assert diag["containment_mode"] == "CPYTHON_AUDIT_HOOK"
+    assert diag["os_isolation"] is False
+    assert diag["untrusted_execution_allowed"] is False
+    assert diag["security_class"] == "DEFENSE_IN_DEPTH"
+
+    # Untrusted execution MUST fail closed before spawning any subprocess
+    spawned = []
+    monkeypatch.setattr(
+        otc,
+        "_run_limited",
+        lambda *a, **kw: spawned.append(a) or (0, "SANDBOX_PROBE_OK", False),
+    )
+    probe_reason = otc._sandbox_probe(timeout=5, untrusted=True)
+    assert probe_reason is not None and "OS containment required" in probe_reason
+    assert spawned == []
+
+    module_code = "def add(a, b):\n    return a + b\n"
+    test_code = "from mod import add\ndef test_proposal():\n    assert add(1, 2) == 3\n"
+    ok, out = otc._run_sandboxed_test_inner(
+        "mod.py", module_code, test_code, timeout=5, untrusted=True
+    )
+    assert ok is False
+    assert "OS containment required for untrusted execution" in out
+    assert spawned == []
+
+    # OSIRIS_REQUIRE_OS_SANDBOX=1 enforces OS containment even when untrusted=False
+    monkeypatch.setenv("OSIRIS_REQUIRE_OS_SANDBOX", "1")
+    ok_env, out_env = otc._run_sandboxed_test_inner("mod.py", module_code, test_code, timeout=5)
+    assert ok_env is False
+    assert "OS containment required" in out_env
+    assert spawned == []
+    monkeypatch.delenv("OSIRIS_REQUIRE_OS_SANDBOX", raising=False)
+
+    # 2. With a real executable proot binary and writable PROOT_TMP_DIR: SANDBOX_READY + OS_CONTAINMENT
+    fake_proot = tmp_path / "proot"
+    fake_proot.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_proot.chmod(0o755)
+    monkeypatch.setenv("PROOT_TMP_DIR", str(tmp_path))
+    monkeypatch.setattr(otc, "_find_raw_proot_binary", lambda: str(fake_proot))
+
+    diag_ready = otc.diagnose_proot_sandbox(status_path=str(fake_status))
+    assert diag_ready["status"] == "SANDBOX_READY"
+    assert diag_ready["containment_mode"] == "PROOT_OS_SANDBOX"
+    assert diag_ready["os_isolation"] is True
+    assert diag_ready["untrusted_execution_allowed"] is True
+    assert diag_ready["security_class"] == "OS_CONTAINMENT"

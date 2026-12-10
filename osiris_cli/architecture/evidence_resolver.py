@@ -36,7 +36,15 @@ from dataclasses import dataclass, fields
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
-from ._shared import NODE_SPEC_KEYS, STATUS_CODES, is_hex64, missing_node_keys, node_spec, sha256_canonical, sha256_file
+from ._shared import (
+    NODE_SPEC_KEYS,
+    STATUS_CODES,
+    is_hex64,
+    missing_node_keys,
+    node_spec,
+    sha256_canonical,
+    sha256_file,
+)
 
 CONTROL_WORDING = ("Deterministic Artifact Binding: RFC 8785 canonical JSON (JCS) serialized to "
                    "UTF-8 bytes and hashed with SHA-256")

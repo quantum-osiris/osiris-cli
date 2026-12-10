@@ -35,7 +35,7 @@ import sys
 import uuid
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from osiris_cli import code_critic, session_approval, task_context
+from osiris_cli import code_critic, code_workspace, session_approval, task_context
 from osiris_cli.code_agent import CodeAgent, append_receipt, atomic_write, edit_claims, file_sha256, verify_applied
 from osiris_cli.code_runs import DEFAULT_DIR, TERMINAL, RunError, RunStore, source_snapshot
 from osiris_cli.pqc_enclave import (
@@ -160,6 +160,17 @@ def _existing_apply_receipt_hash(
     return None
 
 
+def _base_commit_moved(root: str, base_commit: Optional[str]) -> Optional[str]:
+    """Why the workspace is no longer at the commit a proposal was made against, or None."""
+    if not base_commit:
+        return None
+    ident = code_workspace.git_identity(root)
+    now = (ident or {}).get("base_commit")
+    if now == base_commit:
+        return None
+    return f"repository HEAD moved from {base_commit[:12]} to {(now or 'nothing')[:12]} since the proposal"
+
+
 def proposals_grant_spec(
     root: str,
     proposals: Sequence[Dict[str, Any]],
@@ -259,6 +270,10 @@ def apply_idempotent(
     # (no traversal, no symlinks, no directory collisions) BEFORE consuming the grant.
     resolved_targets: List[Tuple[Dict[str, Any], str, bytes]] = []
     for p in run["proposals"]:
+        moved = _base_commit_moved(root, p.get("base_commit"))
+        if moved:
+            # The proposal was reasoned against another commit (P0-02 base commit binding).
+            raise StaleTarget(f"{p.get('rel_path')}: {moved}")
         content = p.get("content")
         if not isinstance(content, str):
             raise GrantVerificationError(f"proposal for {p.get('rel_path')!r} missing string content")
@@ -539,6 +554,7 @@ def summarize(run: Dict[str, Any]) -> Dict[str, Any]:
         "unbacked_claims": run.get("unbacked_claims", []),
         "tool_calls": run.get("tool_calls", []),
         "critic": run.get("critic"),
+        "firewall": run.get("firewall"),
         "applied": run.get("applied", []),
         "write_approval": run.get("write_approval"),
         "grant_id": grant.get("grant_id"),
@@ -707,8 +723,17 @@ def run_task(
                     "diff",
                 )
             }
+            | {k: p.get(k) for k in ("base_commit", "candidate_sha256", "firewall")}
             for p in agent._pending_proposals.values()
         ]
+        if not run["proposals"] and agent.firewall_rejections:
+            # Every candidate was rejected before it could be staged (P0-03); none reached the
+            # critic or an approval prompt.
+            run["firewall"] = {"verdict": "REJECT", "rejections": agent.firewall_rejections}
+            codes = sorted({f["code"] for r in agent.firewall_rejections for f in r["findings"]})
+            store.transition(run, "BLOCKED", f"proposal firewall rejected {len(agent.firewall_rejections)} "
+                             f"candidate(s): {', '.join(codes)}; nothing written")
+            return summarize(run)
         if run["proposals"]:
             for_critic = [
                 dict(
@@ -798,7 +823,9 @@ def exit_code(summary: Dict[str, Any]) -> int:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m osiris_cli.code_task", description=__doc__.split("\n\n")[0])
     ap.add_argument("task", nargs="?", help="what to do (quote it)")
-    ap.add_argument("--root", default=os.getcwd(), help="working directory the tools are confined to")
+    ap.add_argument("--root", default=None,
+                    help="repository the tools are confined to (default: the current directory, "
+                         "which must be inside a git work tree and not the home directory)")
     ap.add_argument(
         "--accept",
         help="acceptance command the runner executes after applying, e.g. "
@@ -862,6 +889,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         else:
             if not a.task:
                 ap.error("a task is required (or --list/--status/--resume/--cancel)")
+            try:
+                a.root = code_workspace.select_workspace(a.root, require_git=True).root
+            except code_workspace.WorkspaceError as exc:
+                _err(f"[code_task] not started: {exc}")
+                return 2
             session = None
             if a.session_edit or a.session_command:
                 try:

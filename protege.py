@@ -72,7 +72,24 @@ COMPATIBLE_RUNNERS = {
     # (the codestral cloud code mentor) and that backend's preflight; prompts, the
     # candidate loop and the gates are byte-identical, so rounds stay comparable.
     "af49b2bd7707c36ff94cc0f87d307846294afefb5a35cb808f8524d41e53264c",
+    # e8a33573 runner. Its successor (P0-04) keeps every attempt's raw reply as an artifact,
+    # records its shape (structured_proposal.diagnose) and the backend's report on the call
+    # (done_reason, token counts, compact retry), and appends the shape to the no-proposal
+    # reason. Prompts (pinned by hash in tests/test_bench_evidence.py), the candidate loop and
+    # the gates are byte-identical, so rounds stay comparable.
+    "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322",
+    # b7b6d67b runner (the valid 2026-12-10 P0-04 rounds bench-20261210T063535Z-616cde, -064109Z-19c1fd,
+    # -064600Z-c9e546). Its successor (S118 P1 routing metrics) also records each attempt's model-call
+    # time (inference_s), Ollama's own load/prompt/eval/total durations, and peak host RAM, Ollama RSS
+    # and GPU memory per task. Prompts, the candidate loop, the gates and scoring are byte-identical.
+    "b7b6d67b3878a4a426a8b3bc4304966a27ed749d5ef567a3a449b79792464bfc",
 }
+# Deliberately NOT compatible: c1ccb277 (the 2026-12-10 P0-04 rounds bench-20261210T061305Z-890ac0,
+# -061526Z-37d63b, -061729Z-abb696, -062329Z-661c59). Its runner files differ from the successor
+# only in evidence (the `think` fact, the exception line in hidden reasons), but query_model then
+# let thinking models think: every qwen3:8b row spent num_predict on hidden reasoning and returned
+# "" (done_reason=length, eval_count=2048). Counting those rows would rank qwen3 on a token budget,
+# not on its code, so that round stays out of routing and comparisons; it is re-run on the successor.
 
 
 # ------------------------------------------------------------------ evidence
@@ -275,25 +292,78 @@ def scorecard(cands):
     return card
 
 
+def wilson_lower(k, n, z=Z95):
+    """Lower end of the 95% Wilson interval (0.0 for n == 0)."""
+    return wilson(k, n, z)[0] if n else 0.0
+
+
+def wilson_upper(k, n, z=Z95):
+    """Upper end of the 95% Wilson interval (1.0 for n == 0)."""
+    return wilson(k, n, z)[1]
+
+
+def separate(counts, min_n):
+    """Which of `counts` ({name: (verified, n)}) the evidence actually separates.
+
+    Only names with min_n+ scored candidates have standing. A leader is a name
+    whose Wilson lower bound is above 0 and above the upper bound of every
+    other name with standing; a laggard is a name whose upper bound is below
+    some other name's lower bound. Overlapping intervals decide nothing, and a
+    lone name with standing has nothing to be separated from.
+
+    Returns {"standing": [names], "leader": name|None, "laggards": set,
+    "reason": str} where reason says why there is no leader."""
+    standing = sorted(name for name, (_k, n) in counts.items() if n >= min_n)
+    ci = {name: wilson(*counts[name]) for name in standing}
+    laggards = {a for a in standing if any(ci[a][1] < ci[b][0] for b in standing if b != a)}
+    leader, reason = None, ""
+    if len(standing) < 2:
+        reason = (f"needs {min_n}+ scored candidates on at least two models "
+                  f"({len(standing)} model{'s' if len(standing) != 1 else ''} qualif"
+                  f"{'ies' if len(standing) == 1 else 'y'})")
+    else:
+        best = max(standing, key=lambda name: (ci[name][0], name))
+        rivals = [b for b in standing if b != best]
+        if ci[best][0] > 0 and all(ci[best][0] > ci[b][1] for b in rivals):
+            leader = best
+        else:
+            close = max(rivals, key=lambda b: ci[b][1])
+            kb, nb = counts[best]
+            kc, nc = counts[close]
+            reason = (f"evidence does not separate {best} {kb}/{nb} "
+                      f"[{ci[best][0]:.2f}-{ci[best][1]:.2f}] from {close} {kc}/{nc} "
+                      f"[{ci[close][0]:.2f}-{ci[close][1]:.2f}]")
+    return {"standing": standing, "leader": leader, "laggards": laggards, "reason": reason}
+
+
+def separation(card):
+    """`separate` over whole-suite counts, with MIN_MENTOR_CANDIDATES standing."""
+    return separate({name: (m["verified"], m["candidates"]) for name, m in card.items()},
+                    MIN_MENTOR_CANDIDATES)
+
+
 def route(card):
-    """task -> (mentor, lower bound, verified, n) for the mentor with the
-    highest Wilson lower bound among those with >= MIN_TASK_CANDIDATES on the
-    task; (None, reason) when no mentor has standing. Plus an overall pick."""
+    """task -> (mentor, lower bound, verified, n, separated) for the mentor
+    with the highest Wilson lower bound among those with >=
+    MIN_TASK_CANDIDATES on the task; (None, reason) when no mentor has
+    standing. `separated` is True only when its interval clears every rival's
+    (see `separate`). Plus an overall pick, which exists only when the
+    whole-suite evidence separates one mentor from every other with
+    MIN_MENTOR_CANDIDATES+ candidates."""
     tasks = sorted({t for m in card.values() for t in m["tasks"]})
     picks = {}
     for t in tasks:
+        counts = {name: tuple(m["tasks"][t]) for name, m in card.items() if t in m["tasks"]}
+        sep = separate(counts, MIN_TASK_CANDIDATES)
         best = None
-        for name, m in card.items():
-            k, n = m["tasks"].get(t, (0, 0))
-            if n >= MIN_TASK_CANDIDATES:
-                lo = wilson(k, n)[0]
-                if best is None or lo > best[1]:
-                    best = (name, lo, k, n)
+        for name in sep["standing"]:
+            k, n = counts[name]
+            lo = wilson(k, n)[0]
+            if best is None or lo > best[1]:
+                best = (name, lo, k, n, sep["leader"] == name)
         picks[t] = best or (None, f"insufficient evidence: no mentor has {MIN_TASK_CANDIDATES}+ "
                                   f"scored candidates on this task")
-    eligible = [(m["ci"][0], name) for name, m in card.items() if m["candidates"] >= MIN_MENTOR_CANDIDATES]
-    overall = max(eligible)[1] if eligible and max(eligible)[0] > 0 else None
-    return picks, overall
+    return picks, separation(card)["leader"]
 
 
 # ------------------------------------------------------------------ rendering
@@ -325,12 +395,16 @@ def format_route(card):
     for t, p in picks.items():
         if p[0] is None:
             lines.append(f"  {t:<16} -- {p[1]}")
+        elif p[2] == 0:
+            # the highest lower bound is 0: nobody leads a task nobody has passed
+            lines.append(f"  {t:<16} -- no verified pass yet (best measured: {p[0]} 0/{p[3]})")
         else:
-            lines.append(f"  {t:<16} {p[0]}  ({p[2]}/{p[3]} verified, lower bound {p[1]:.2f})")
-    lines.append(f"Overall: {overall}" if overall else
-                 f"Overall: insufficient evidence (needs {MIN_MENTOR_CANDIDATES}+ candidates and a "
-                 f"lower bound above 0)")
-    lines.append("Status: advisory only -- no backend routing has been changed.")
+            note = "" if p[4] else "; not separated from the others"
+            lines.append(f"  {t:<16} {p[0]}  ({p[2]}/{p[3]} verified, lower bound {p[1]:.2f}{note})")
+    lines.append(f"Overall: {overall} (separated from every other measured model)" if overall else
+                 f"Overall: no leader -- {separation(card)['reason']}")
+    lines.append("Routing: OSIRIS changes its default chat/draft model only to a separated overall "
+                 "leader; OSIRIS_CHAT_MODEL / OSIRIS_CODE_MODEL pin them.")
     return "\n".join(lines)
 
 
@@ -444,6 +518,160 @@ def distill(cands, bench_dir=BENCH_DIR, pairs=False):
 
 # ------------------------------------------------------------------ CLI
 
+# ---------------------------------------------------------------- per-run metrics (S118 P1 routing)
+
+_GATE_PREFIXES = ("placeholder gate:", "drops existing public name")
+ARTIFACT_KEYS = ("prompt_sha256", "response_sha256", "module_sha256", "test_sha256")
+
+
+def _median(xs):
+    xs = sorted(x for x in xs if x is not None)
+    if not xs:
+        return None
+    m = len(xs) // 2
+    return xs[m] if len(xs) % 2 else round((xs[m - 1] + xs[m]) / 2, 3)
+
+
+def _round(x, nd):
+    return None if x is None else round(x, nd)
+
+
+def _p90(xs):
+    xs = sorted(x for x in xs if x is not None)
+    return xs[min(len(xs) - 1, int(0.9 * len(xs)))] if xs else None
+
+
+def run_metrics(entries, run_id, bench_dir=BENCH_DIR):
+    """What one bench run measured, from its ledger rows and their artifacts. Nothing is estimated:
+    a quantity the run did not record is None and is listed in `not_recorded`."""
+    start = next((e for e in entries if e.get("kind") == "bench_run_start" and e.get("run_id") == run_id), None)
+    if start is None:
+        raise KeyError(f"no bench run {run_id!r} in the ledger")
+    end = next((e for e in entries if e.get("kind") == "bench_run_end" and e.get("run_id") == run_id), None)
+    tasks = [e for e in entries if e.get("kind") == "bench_task" and e.get("run_id") == run_id]
+    atts = [a for t in tasks for a in t["result"]["attempts"]]
+    n = len(atts)
+    reason = [str(a.get("hidden_reason") or "") for a in atts]
+    facts = [a.get("backend_facts") or {} for a in atts]
+    hidden = sum(1 for a in atts if a.get("hidden_ok"))
+    ns = lambda key: [f.get(key) / 1e9 for f in facts if isinstance(f.get(key), (int, float))]  # noqa: E731
+    res = [t["result"].get("resources") or {} for t in tasks]
+    peaks = [r.get("peak") or {} for r in res]
+    before = next((r.get("baseline") or {} for r in res if r), {})
+    notes = []
+    # Sampler v1 counted only processes named `ollama` (the server), never the model runner: not a model figure.
+    rss_rows = [p for r, p in zip(res, peaks) if r.get("schema", "").endswith(".v2") or r.get("ollama_scope")]
+    if any(r.get("schema") == "osiris.bench.resources.v1" for r in res):
+        notes.append("Ollama RSS not reported: sampler v1 counted the server process only, not the model runner")
+    checked, missing = 0, []
+    for t in tasks:
+        for a in t["result"]["attempts"]:
+            for key in ARTIFACT_KEYS:
+                h = a.get(key)
+                if h is None:
+                    continue
+                checked += 1
+                if _artifact(bench_dir, h) is None:
+                    missing.append(f"{t['task']}#{a.get('n')} {key} {h[:12]}")
+    m = {
+        "run_id": run_id, "model": start.get("model"), "backend": start.get("backend"), "k": start.get("k"),
+        "runner": (start.get("runner_sha256") or "")[:12], "suite": (start.get("suite_sha256") or "")[:12],
+        "comparable_runner": start.get("runner_sha256") in COMPATIBLE_RUNNERS | {current_runner()},
+        "status": (end or {}).get("status", "UNTERMINATED"), "tasks": len(tasks), "attempts": n,
+        "pass_at_1": sum(1 for t in tasks if t["result"].get("pass_at_1")),
+        # Valid: it parsed and passed the deterministic gates. A gated candidate still has a module hash
+        # (score() re-applies the gates and records why), so the gate reason is what tells them apart.
+        "valid_proposals": sum(1 for a, r in zip(atts, reason) if a.get("module_sha256")
+                               and not r.startswith(_GATE_PREFIXES)),
+        "parse_failures": sum(1 for r in reason if r.startswith("no usable proposal")),
+        "gate_rejections": sum(1 for r in reason if r.startswith(_GATE_PREFIXES)),
+        "own_test_passes": sum(1 for a in atts if a.get("own_ok")),
+        "hidden_test_passes": hidden,
+        "hidden_ci95": [round(x, 3) for x in wilson(hidden, n)] if n else None,
+        "false_confidence": sum(1 for a in atts if a.get("own_ok") and not a.get("hidden_ok")),
+        "sandbox_failures": sum(1 for r in reason if r == "sandbox failure"),
+        "truncated": sum(1 for f in facts if f.get("done_reason") == "length"),
+        "compact_retries": sum(1 for f in facts if f.get("compact_retry")),
+        "inference_s_median": _median([a.get("inference_s") for a in atts]),
+        "inference_s_p90": _p90([a.get("inference_s") for a in atts]),
+        "ollama_total_s_median": _round(_median(ns("total_duration_ns")), 2),
+        "ollama_load_s_max": _round(max(ns("load_duration_ns"), default=None), 1),
+        "task_s_median": _median([t["result"].get("seconds") for t in tasks]),
+        "prompt_tokens_median": _median([f.get("prompt_eval_count") for f in facts]),
+        "prompt_tokens_max": max((f.get("prompt_eval_count") or 0 for f in facts), default=None) or None,
+        "num_ctx": next((f.get("num_ctx") for f in facts if f.get("num_ctx")), None),
+        "host_ram_peak_mib": max((p.get("host_ram_used_mib") for p in peaks if p.get("host_ram_used_mib")),
+                                 default=None),
+        "ollama_rss_peak_mib": max((p.get("ollama_rss_mib") for p in rss_rows if p.get("ollama_rss_mib")),
+                                   default=None),
+        "host_ram_before_mib": before.get("host_ram_used_mib"),
+        "gpu_mem_before_mib": before.get("gpu_mem_used_mib"),
+        "gpu_mem_peak_mib": max((p.get("gpu_mem_used_mib") for p in peaks if p.get("gpu_mem_used_mib")),
+                                default=None),
+        "artifacts_checked": checked, "artifacts_missing_or_altered": missing, "notes": notes,
+    }
+    m["not_recorded"] = [k for k in ("inference_s_median", "ollama_total_s_median", "host_ram_peak_mib",
+                                     "ollama_rss_peak_mib", "gpu_mem_peak_mib", "prompt_tokens_median")
+                         if m[k] is None]
+    return m
+
+
+def default_metric_runs(entries):
+    """The latest finished run per model on the current suite with a comparable runner."""
+    suite, ok_runners = current_suite(), COMPATIBLE_RUNNERS | {current_runner()}
+    ended = {e.get("run_id") for e in entries if e.get("kind") == "bench_run_end"}
+    latest = {}
+    for e in entries:
+        if (e.get("kind") == "bench_run_start" and e.get("run_id") in ended and e.get("suite_sha256") == suite
+                and e.get("runner_sha256") in ok_runners and not e.get("strategy")):
+            latest[e.get("model")] = e["run_id"]
+    return [latest[k] for k in sorted(latest, key=str)]
+
+
+_METRIC_ROWS = (
+    ("model", "model"), ("run", "run_id"), ("runner / suite", None), ("status", "status"),
+    ("tasks / attempts", None), ("pass@1 (tasks)", "pass_at_1"), ("valid proposals", "valid_proposals"),
+    ("parse failures", "parse_failures"), ("gate rejections", "gate_rejections"),
+    ("own-test passes", "own_test_passes"), ("hidden-test passes", "hidden_test_passes"),
+    ("hidden 95% CI", "hidden_ci95"), ("false confidence", "false_confidence"),
+    ("sandbox failures", "sandbox_failures"), ("truncated (length)", "truncated"),
+    ("compact retries", "compact_retries"), ("inference s median", "inference_s_median"),
+    ("inference s p90", "inference_s_p90"), ("ollama total s med", "ollama_total_s_median"),
+    ("model load s max", "ollama_load_s_max"), ("task s median", "task_s_median"),
+    ("prompt tokens med", "prompt_tokens_median"), ("prompt tokens max", "prompt_tokens_max"),
+    ("num_ctx", "num_ctx"), ("host RAM before MiB", "host_ram_before_mib"),
+    ("host RAM peak MiB", "host_ram_peak_mib"), ("Ollama RSS peak MiB", "ollama_rss_peak_mib"),
+    ("GPU mem before MiB", "gpu_mem_before_mib"), ("GPU mem peak MiB", "gpu_mem_peak_mib"),
+    ("artifacts checked", "artifacts_checked"),
+)
+
+
+def format_metrics(ms):
+    def cell(m, key, label):
+        if label == "runner / suite":
+            return f"{m['runner'][:8]}/{m['suite'][:8]}" + ("" if m["comparable_runner"] else " [!]")
+        if label == "tasks / attempts":
+            return f"{m['tasks']} / {m['attempts']}"
+        if key == "run_id":
+            return m["run_id"].replace("bench-", "", 1)
+        v = m.get(key)
+        return "not recorded" if v is None else (f"{v[0]:.2f}-{v[1]:.2f}" if isinstance(v, list) else str(v))
+    width = 24
+    lines = []
+    for label, key in _METRIC_ROWS:
+        lines.append(f"{label:<20}" + "".join(f" {cell(m, key, label)[:width]:<{width}}" for m in ms))
+    bad = [(m["run_id"], x) for m in ms for x in m["artifacts_missing_or_altered"]]
+    lines.append(f"evidence: ledger hash chain intact; {sum(m['artifacts_checked'] for m in ms)} artifacts "
+                 f"re-hashed, {len(bad)} missing or altered")
+    lines += [f"  [!] {rid}: {x}" for rid, x in bad]
+    lines += [f"  [!] {m['run_id']}: runner {m['runner'][:8]} is not comparable with the current runner"
+              for m in ms if not m["comparable_runner"]]
+    lines += [f"  note {m['run_id']}: {n}" for m in ms for n in m.get("notes", [])]
+    lines.append("GPU memory is device-wide. Counts are descriptive: no model is promoted from them, and "
+                 "overlapping intervals are not a ranking.")
+    return "\n".join(lines)
+
+
 def current_suite():
     try:
         import osiris_bench
@@ -462,7 +690,9 @@ def current_runner():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Mentor -> protege learning from verified bench outcomes.")
-    ap.add_argument("cmd", choices=("verify", "scorecard", "route", "lessons", "distill"))
+    ap.add_argument("cmd", choices=("verify", "scorecard", "route", "lessons", "distill", "metrics"))
+    ap.add_argument("runs", nargs="*", help="metrics: bench run ids (default: the latest comparable run per model)")
+    ap.add_argument("--json", action="store_true", help="metrics: print JSON")
     ap.add_argument("--bench-dir", default=BENCH_DIR)
     ap.add_argument("--all-suites", action="store_true", help="count runs on any task suite (not comparable)")
     ap.add_argument("--pairs", action="store_true", help="distill: candidate ranking pairs (one pass, one fail)")
@@ -478,6 +708,18 @@ def main(argv=None):
             print("    Build evidence from a native Termux shell (the sandbox does not run in proot-distro):\n"
                   "    sh ~/bin/mentor_round.sh")
         return 1
+    if args.cmd == "metrics":
+        runs = args.runs or default_metric_runs(entries)
+        if not runs:
+            print("No finished comparable bench runs on the current suite.")
+            return 1
+        try:
+            ms = [run_metrics(entries, r, args.bench_dir) for r in runs]
+        except KeyError as exc:
+            print(f"[!] {exc.args[0]}")
+            return 1
+        print(json.dumps(ms, indent=2, sort_keys=True) if args.json else format_metrics(ms))
+        return 1 if any(m["artifacts_missing_or_altered"] for m in ms) else 0
     suite = None if args.all_suites else current_suite()
     runner = None if args.all_suites else current_runner()
     cands, skipped = candidates(entries, suite, runner, args.bench_dir)

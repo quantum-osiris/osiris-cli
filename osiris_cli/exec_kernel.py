@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -46,6 +47,7 @@ except ImportError:  # pragma: no cover - non-POSIX
     fcntl = None  # type: ignore[assignment]
 
 __all__ = [
+    "CONTAINMENT_LEVELS",
     "CommandRequest",
     "Classification",
     "CommandResult",
@@ -53,12 +55,19 @@ __all__ = [
     "ExecutionGrant",
     "classify",
     "mint_grant",
+    "probe_containment_capability",
     "reset_session_approvals",
     "run",
     "verify_grant",
 ]
 
 CANON_VERSION = "exec-canon-1"
+CONTAINMENT_LEVELS = (
+    "OS_PROOT_ISOLATED",
+    "AUDIT_HOOK_DEFENSE_IN_DEPTH",
+    "UNAVAILABLE",
+)
+_UNSAFE_PROOT_SHIM_NAMES = frozenset({"proot_shim", "osiris_proot_shim"})
 _GENESIS = "0" * 64
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
 
@@ -84,6 +93,82 @@ class CommandResult:
     combined_bytes: int = 0
     combined_tail: str = ""
     artifact_truncated: bool = False
+    containment_level: str = "AUDIT_HOOK_DEFENSE_IN_DEPTH"
+
+
+def _read_proc_tracer_pid(status_path: str = "/proc/self/status") -> int:
+    try:
+        for line in Path(status_path).read_text(encoding="utf-8").splitlines():
+            if line.startswith("TracerPid:"):
+                return int(line.split(":", 1)[1].strip())
+    except (OSError, ValueError):
+        return 0
+    return 0
+
+
+def probe_containment_capability(status_path: str = "/proc/self/status") -> Dict[str, Any]:
+    """Classify host execution containment without conflating policy/audit hooks with OS isolation."""
+    tracer_pid = _read_proc_tracer_pid(status_path)
+    if tracer_pid != 0:
+        return {
+            "level": "UNAVAILABLE",
+            "os_isolation": False,
+            "proot_bin": "",
+            "reason": f"nested ptrace detected (TracerPid={tracer_pid})",
+            "untrusted_allowed": False,
+        }
+
+    env_proot = os.environ.get("PROOT_BIN", "").strip()
+    candidate = env_proot or (shutil.which("proot") or "")
+    if candidate:
+        base_name = os.path.basename(candidate).lower()
+        if base_name in _UNSAFE_PROOT_SHIM_NAMES or "proot_shim" in base_name:
+            return {
+                "level": "UNAVAILABLE",
+                "os_isolation": False,
+                "proot_bin": "",
+                "reason": f"unsafe PRoot shim rejected ({base_name})",
+                "untrusted_allowed": False,
+            }
+        if not (os.path.isfile(candidate) and os.access(candidate, os.X_OK)):
+            candidate = ""
+
+    is_termux = os.path.exists("/data/data/com.termux/files")
+    tmp_dir = os.environ.get("PROOT_TMP_DIR") or (
+        "/data/data/com.termux/files/usr/tmp" if is_termux else "/tmp"
+    )
+    tmp_ok = os.path.isdir(tmp_dir) and os.access(tmp_dir, os.W_OK | os.X_OK)
+    if candidate:
+        if not tmp_ok:
+            return {
+                "level": "UNAVAILABLE",
+                "os_isolation": False,
+                "proot_bin": candidate,
+                "reason": f"PROOT_TMP_DIR {tmp_dir!r} is not writable",
+                "untrusted_allowed": False,
+            }
+        return {
+            "level": "OS_PROOT_ISOLATED",
+            "os_isolation": True,
+            "proot_bin": candidate,
+            "reason": "verified proot OS path virtualization available",
+            "untrusted_allowed": True,
+        }
+    if is_termux:
+        return {
+            "level": "UNAVAILABLE",
+            "os_isolation": False,
+            "proot_bin": "",
+            "reason": "proot binary missing on Termux substrate",
+            "untrusted_allowed": False,
+        }
+    return {
+        "level": "AUDIT_HOOK_DEFENSE_IN_DEPTH",
+        "os_isolation": False,
+        "proot_bin": "",
+        "reason": "policy & environment confinement only; OS-level proot isolation unavailable",
+        "untrusted_allowed": False,
+    }
 
 
 @dataclass(frozen=True)
@@ -257,25 +342,60 @@ def _program_key(argv: Sequence[str]) -> str:
     return base
 
 
-def _grant_digest(argv: Sequence[str], cwd: str, env_keys: Sequence[str], sha: str) -> str:
-    return _sha256_hex(canon({"argv": list(argv), "cwd": cwd, "env_keys": sorted(env_keys),
-                              "policy_sha256": sha}).encode("utf-8"))
+def _grant_digest(
+    argv: Sequence[str],
+    cwd: str,
+    env_keys: Sequence[str],
+    sha: str,
+    *,
+    require_os_containment: bool = False,
+) -> str:
+    payload: Dict[str, Any] = {
+        "argv": list(argv),
+        "cwd": cwd,
+        "env_keys": sorted(env_keys),
+        "policy_sha256": sha,
+    }
+    if require_os_containment:
+        payload["require_os_containment"] = True
+    return _sha256_hex(canon(payload).encode("utf-8"))
 
 
-def mint_grant(argv: Sequence[str], cwd: str, env_keys: Sequence[str], sha: str) -> ExecutionGrant:
+def mint_grant(
+    argv: Sequence[str],
+    cwd: str,
+    env_keys: Sequence[str],
+    sha: str,
+    *,
+    require_os_containment: bool = False,
+) -> ExecutionGrant:
     ttl_s = float(load_policy()[0]["grant_ttl_s"])
     now_ms = int(time.time() * 1000)
-    return ExecutionGrant(grant_id="grant-" + uuid.uuid4().hex[:12],
-                          digest=_grant_digest(argv, cwd, env_keys, sha),
-                          expires_ms=now_ms + int(ttl_s * 1000))
+    return ExecutionGrant(
+        grant_id="grant-" + uuid.uuid4().hex[:12],
+        digest=_grant_digest(
+            argv, cwd, env_keys, sha, require_os_containment=require_os_containment
+        ),
+        expires_ms=now_ms + int(ttl_s * 1000),
+    )
 
 
-def verify_grant(grant: ExecutionGrant, argv: Sequence[str], cwd: str,
-                 env_keys: Sequence[str], sha: str) -> bool:
+def verify_grant(
+    grant: ExecutionGrant,
+    argv: Sequence[str],
+    cwd: str,
+    env_keys: Sequence[str],
+    sha: str,
+    *,
+    require_os_containment: bool = False,
+) -> bool:
     """True only if the grant is unexpired and its digest matches exactly this command."""
     if int(time.time() * 1000) > grant.expires_ms:
         return False
-    return hmac.compare_digest(grant.digest, _grant_digest(argv, cwd, env_keys, sha))
+    return hmac.compare_digest(
+        grant.digest,
+        _grant_digest(argv, cwd, env_keys, sha, require_os_containment=require_os_containment),
+    )
 
 
 # --------------------------------------------------------------------------- output capture
@@ -487,6 +607,8 @@ class _Attempt:
         self.env_keys: List[str] = []
         self.grant_id: Optional[str] = None
         self.cwd = str(req.cwd)
+        self.containment_level = "AUDIT_HOOK_DEFENSE_IN_DEPTH"
+        self.os_isolation = False
 
     def set_classification(self, cls: Classification) -> None:
         self.tier = cls.tier
@@ -521,6 +643,8 @@ class _Attempt:
             "timed_out": timed_out,
             "duration_ms": duration_ms,
             "artifact_sha256": artifact_sha256,
+            "containment_level": self.containment_level,
+            "os_isolation": self.os_isolation,
         }
         self.journal.append(body)
         return CommandResult(
@@ -542,6 +666,7 @@ class _Attempt:
             combined_bytes=combined_bytes,
             combined_tail=combined_tail,
             artifact_truncated=artifact_truncated,
+            containment_level=self.containment_level,
         )
 
 
@@ -568,6 +693,9 @@ def run(req: CommandRequest,
     ``stream(kind, text)`` gets live chunks unless the output is credential-bearing.
     """
     att = _Attempt(req, journal)
+    cap = probe_containment_capability()
+    att.containment_level = str(cap["level"])
+    att.os_isolation = bool(cap["os_isolation"])
     try:
         cls = classify(req)
     except PolicyError as exc:
@@ -575,6 +703,13 @@ def run(req: CommandRequest,
         return att.finish("ERROR")
     att.set_classification(cls)
     if cls.decision == "DENY":
+        return att.finish("DENY")
+
+    need_os_containment = bool(req.require_os_containment) or os.environ.get(
+        "OSIRIS_EXEC_REQUIRE_OS_CONTAINMENT", ""
+    ).strip().lower() in ("1", "true", "yes")
+    if need_os_containment and not (cap["os_isolation"] and cap["untrusted_allowed"]):
+        att.reasons.append(f"OS_CONTAINMENT_UNAVAILABLE: {cap['level']} ({cap['reason']})")
         return att.finish("DENY")
 
     approved = False
@@ -602,7 +737,13 @@ def run(req: CommandRequest,
     cwd = os.path.realpath(req.cwd)
     att.cwd = cwd
     argv = tuple(cls.normalized_argv)
-    grant = mint_grant(argv, cwd, env_keys, cls.policy_sha256)
+    grant = mint_grant(
+        argv,
+        cwd,
+        env_keys,
+        cls.policy_sha256,
+        require_os_containment=need_os_containment,
+    )
     att.grant_id = grant.grant_id
 
     sensitive = is_sensitive_argv(argv)
@@ -618,7 +759,14 @@ def run(req: CommandRequest,
             att.reasons.append(f"artifact setup failed: {exc}")
             return att.finish("ERROR")
 
-    if not verify_grant(grant, argv, cwd, env_keys, cls.policy_sha256):
+    if not verify_grant(
+        grant,
+        argv,
+        cwd,
+        env_keys,
+        cls.policy_sha256,
+        require_os_containment=need_os_containment,
+    ):
         if writer is not None:
             writer.close()
         att.reasons.append("grant does not match the command about to run")

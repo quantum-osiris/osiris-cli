@@ -365,7 +365,9 @@ def test_manifest_bt2t002_deterministic_schema_and_reproducibility(
     if importlib.util.find_spec("qiskit") is not None and importlib.util.find_spec("pytket") is not None:
         regenerated = verify_bt2t002.build_manifest_bt2t002(u_generic_override=u_generic_1024)
         regen_text = json.dumps(regenerated, indent=2, sort_keys=True) + "\n"
-        assert regen_text == saved_text
+        from tests._numeric_manifest import assert_regeneration_reproduces
+
+        assert_regeneration_reproduces(saved_text, saved, regenerated, regen_text)
 
 
 def test_sys024_claims_firewall_cleanliness() -> None:

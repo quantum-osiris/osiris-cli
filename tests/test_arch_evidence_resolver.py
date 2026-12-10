@@ -658,4 +658,3 @@ def test_layer_nodes_resolve_without_receipts_are_never_verified():
     counts = er.status_counts(out)
     assert counts["V"] == 0 and counts["P"] == 0 and counts["B"] == 0 and counts["U"] == 0
     assert counts["I"] == len(nodes)
-

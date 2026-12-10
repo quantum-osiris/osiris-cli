@@ -344,3 +344,56 @@ def test_bare_python_alias_spawns_the_real_interpreter(tmp_path, monkeypatch):
     assert res.stdout_view.startswith("Python "), res.stdout_view
     arrival = json.loads(journal.path.read_text().splitlines()[0])["body"]
     assert arrival["argv"][0].endswith("python3"), arrival["argv"]  # the receipt is honest
+
+
+def test_exec_kernel_enforces_os_containment_requirement_and_rejects_unsafe_proot_shims(
+    tmp_path, monkeypatch
+):
+    """WP2: require_os_containment fails closed without verified proot and rejects proot_shim wrappers."""
+    fake_status = tmp_path / "proc_status"
+    fake_status.write_text("Name:\tpython3\nTracerPid:\t0\n", encoding="utf-8")
+
+    # 1. Reject unsafe proot_shim binary name
+    shim = tmp_path / "osiris_proot_shim"
+    shim.write_text("#!/bin/sh\nexec \"$@\"\n", encoding="utf-8")
+    shim.chmod(0o755)
+    monkeypatch.setenv("PROOT_BIN", str(shim))
+    cap_shim = exec_kernel.probe_containment_capability(status_path=str(fake_status))
+    assert cap_shim["level"] == "UNAVAILABLE"
+    assert cap_shim["os_isolation"] is False
+    assert "unsafe PRoot shim" in cap_shim["reason"]
+
+    # 2. Reject nested ptrace
+    traced = tmp_path / "traced_status"
+    traced.write_text("Name:\tpython3\nTracerPid:\t777\n", encoding="utf-8")
+    cap_traced = exec_kernel.probe_containment_capability(status_path=str(traced))
+    assert cap_traced["level"] == "UNAVAILABLE"
+    assert "TracerPid=777" in cap_traced["reason"]
+
+    # 3. Without proot, require_os_containment=True denies an otherwise-allowed command before spawning
+    monkeypatch.delenv("PROOT_BIN", raising=False)
+    monkeypatch.setattr(exec_kernel.shutil, "which", lambda name, _orig=exec_kernel.shutil.which: None if name == "proot" else _orig(name))
+    script = _write_script(tmp_path / "ok_script.py", "print('should-not-run')\n")
+    journal = ExecJournal(tmp_path / "containment.jsonl")
+    res = run(
+        CommandRequest(
+            argv=(sys.executable, str(script)),
+            cwd=str(tmp_path),
+            origin="human",
+            root=str(tmp_path),
+            require_os_containment=True,
+        ),
+        _ask_yes,
+        journal,
+        artifacts_dir=tmp_path / "runs",
+    )
+    assert res.decision == "DENY"
+    assert any("OS_CONTAINMENT_UNAVAILABLE" in r for r in res.reasons)
+    assert res.stdout_view == ""
+    ok_j, count_j, err_j = journal.verify()
+    assert ok_j is True and count_j == 1 and err_j == ""
+
+    # Grant bound with require_os_containment=False does NOT verify for require_os_containment=True
+    g = mint_grant(("python3", "-V"), str(tmp_path), ["PATH"], "a" * 64, require_os_containment=False)
+    assert verify_grant(g, ("python3", "-V"), str(tmp_path), ["PATH"], "a" * 64, require_os_containment=False) is True
+    assert verify_grant(g, ("python3", "-V"), str(tmp_path), ["PATH"], "a" * 64, require_os_containment=True) is False

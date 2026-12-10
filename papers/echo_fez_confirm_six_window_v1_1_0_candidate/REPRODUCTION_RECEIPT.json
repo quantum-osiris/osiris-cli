@@ -1,0 +1,146 @@
+{
+  "classification": "REPRODUCED in an isolated interpreter environment (RECONSTRUCTED dependency versions)",
+  "command": "python3 -I reproduce_from_record.py --record <record> --workdir <empty> --python <venv>/bin/python",
+  "environment_construction": [
+    "/usr/bin/python3.14 -m venv --without-pip <scratch>/venv-echo-repro (system CPython 3.14.4, no site packages)",
+    "pip 26.3 run from another interpreter with --python <venv>: install numpy==2.5.5 scipy==1.18.1 qiskit==2.6.2",
+    "osiris_cli and dnalang are not importable in that environment"
+  ],
+  "exit_code": 0,
+  "finished_utc": "2026-12-09T05:29:00Z",
+  "installed_packages": [
+    "dill==0.4.1",
+    "numpy==2.5.5",
+    "qiskit==2.6.2",
+    "rustworkx==0.18.1",
+    "scipy==1.18.1",
+    "stevedore==5.10.0",
+    "typing_extensions==4.16.0"
+  ],
+  "record": {
+    "files": 47,
+    "sha256sums_sha256": "cd574f45358aa97f01d15ebbb308be7919685095ef95048af751bd456f92a9a8",
+    "source": "flat copy of the CANDIDATE_MANIFEST.json upload plan plus CANDIDATE_MANIFEST.json and SHA256SUMS.txt; sha256sum -c passed"
+  },
+  "result": {
+    "compute": {
+      "args": [],
+      "environment": {
+        "dill": "0.4.1",
+        "implementation": "CPython",
+        "machine": "x86_64",
+        "numpy": "2.5.5",
+        "python": "3.14.4",
+        "qiskit": "2.6.2",
+        "rustworkx": "0.18.1",
+        "scipy": "1.18.1",
+        "stevedore": "5.10.0",
+        "system": "Linux",
+        "typing_extensions": "4.16.0"
+      },
+      "exit_code": 0,
+      "files_opened": [
+        "experiments/echo_fez_confirmatory/PRE_REGISTRATION.md",
+        "experiments/echo_fez_confirmatory/confirmatory_results.json",
+        "experiments/echo_fez_confirmatory/run_echo_confirmatory.py",
+        "experiments/echo_fez_confirmatory/windows/W1/calibration_snapshot.json",
+        "experiments/echo_fez_confirmatory/windows/W1/raw_counts.json.gz",
+        "experiments/echo_fez_confirmatory/windows/W1/window_record.json",
+        "experiments/echo_fez_confirmatory/windows/W2/calibration_snapshot.json",
+        "experiments/echo_fez_confirmatory/windows/W2/raw_counts.json.gz",
+        "experiments/echo_fez_confirmatory/windows/W2/window_record.json",
+        "experiments/echo_fez_confirmatory/windows/W3/calibration_snapshot.json",
+        "experiments/echo_fez_confirmatory/windows/W3/raw_counts.json.gz",
+        "experiments/echo_fez_confirmatory/windows/W3/window_record.json",
+        "experiments/echo_fez_confirmatory/windows/W4/calibration_snapshot.json",
+        "experiments/echo_fez_confirmatory/windows/W4/raw_counts.json.gz",
+        "experiments/echo_fez_confirmatory/windows/W4/window_record.json",
+        "experiments/echo_fez_confirmatory/windows/W5/calibration_snapshot.json",
+        "experiments/echo_fez_confirmatory/windows/W5/raw_counts.json.gz",
+        "experiments/echo_fez_confirmatory/windows/W5/window_record.json",
+        "experiments/echo_fez_confirmatory/windows/W6/calibration_snapshot.json",
+        "experiments/echo_fez_confirmatory/windows/W6/raw_counts.json.gz",
+        "experiments/echo_fez_confirmatory/windows/W6/window_record.json",
+        "experiments/echo_fez_staged/PRE_REGISTRATION.md",
+        "experiments/echo_fez_staged/echo_fez_staged_circuits.qpy",
+        "experiments/echo_fez_staged/echo_fez_staging_manifest.json",
+        "experiments/echo_fez_staged/physical_echo_fez_results.json",
+        "experiments/echo_fez_staged/stage_and_harvest_echo_fez.py",
+        "papers/echo_fez_confirm_six_window/compute_echo_confirm_numbers.py"
+      ],
+      "files_opened_outside_record_and_interpreter": [],
+      "numbers_byte_identical": true,
+      "refused": [],
+      "script": "papers/echo_fez_confirm_six_window/compute_echo_confirm_numbers.py"
+    },
+    "environment": {
+      "dill": "0.4.1",
+      "implementation": "CPython",
+      "machine": "x86_64",
+      "numpy": "2.5.5",
+      "python": "3.14.4",
+      "qiskit": "2.6.2",
+      "rustworkx": "0.18.1",
+      "scipy": "1.18.1",
+      "stevedore": "5.10.0",
+      "system": "Linux",
+      "typing_extensions": "4.16.0"
+    },
+    "files_in_record": 47,
+    "inventory_problems": [],
+    "isolation": {
+      "files_opened_outside_record_and_interpreter": [],
+      "refused": [],
+      "stubbed_modules": []
+    },
+    "lock": {
+      "differences": {},
+      "matches_lock": true
+    },
+    "paper": {
+      "args": [
+        "--paper-only",
+        "--out-dir",
+        "/tmp/claude-1000/-home-osiris/7ae52c99-9780-417a-95a8-fb22a7aa6b7b/scratchpad/rw3/record_root/_paper_out"
+      ],
+      "byte_identical": {
+        "echo_fez_confirm_six_window.pdf": true,
+        "echo_fez_confirm_six_window.tex": true,
+        "fig1_echo_confirm_rank_correlations.pdf": true,
+        "fig1_echo_confirm_rank_correlations.svg": true,
+        "fig2_echo_confirm_per_placement.pdf": true,
+        "fig2_echo_confirm_per_placement.svg": true
+      },
+      "environment": {
+        "dill": "0.4.1",
+        "implementation": "CPython",
+        "machine": "x86_64",
+        "numpy": "2.5.5",
+        "python": "3.14.4",
+        "qiskit": "2.6.2",
+        "rustworkx": "0.18.1",
+        "scipy": "1.18.1",
+        "stevedore": "5.10.0",
+        "system": "Linux",
+        "typing_extensions": "4.16.0"
+      },
+      "exit_code": 0,
+      "files_opened": [
+        "experiments/echo_fez_confirmatory/PRE_REGISTRATION.md",
+        "experiments/echo_fez_confirmatory/confirmatory_results.json",
+        "experiments/echo_fez_staged/echo_fez_staging_manifest.json",
+        "papers/_pdf_preprint_renderer.py",
+        "papers/echo_fez_confirm_six_window/echo_confirm_numbers.json",
+        "papers/echo_fez_confirm_six_window/generate_echo_confirm_paper.py",
+        "papers/echo_fez_confirm_six_window_v1_1_0_candidate/generate_v1_1_0_candidate.py"
+      ],
+      "files_opened_outside_record_and_interpreter": [],
+      "refused": [],
+      "script": "papers/echo_fez_confirm_six_window_v1_1_0_candidate/generate_v1_1_0_candidate.py"
+    },
+    "schema": "osiris.echo_fez_confirm.reproduction/1",
+    "verdict": "REPRODUCED"
+  },
+  "schema": "osiris.echo_fez_confirm.reproduction_receipt/1",
+  "started_utc": "2026-12-09T05:28:59Z"
+}

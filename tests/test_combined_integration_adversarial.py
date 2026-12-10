@@ -318,7 +318,7 @@ def test_reconciled_console_wp2_paths_sprint_orphans_guard_and_bench_pins(
     # bump, still comparable via protege.COMPATIBLE_RUNNERS) & suite_sha256 matches PR #55 rotated
     # WP3 suite on origin/main
     import osiris_bench
-    assert osiris_bench.runner_sha256() == "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322"
+    assert osiris_bench.runner_sha256() == "d6d6e56c46910fd6384ff461b1258cccbe813de1df858b4ffa488ae85c9f78ca"
     h = osiris_bench.suite_sha256()
     # Registered suite versions, never directly comparable: v1 09037df63614... (restored on
     # main by PR #58) and v2 125a27de6d2fe733... (benchmark-suite-v2-candidate).
@@ -345,6 +345,8 @@ def test_combined_candidate_modules_pass_py39_ast_lf_and_sys025_gates() -> None:
         "osiris_cli/architecture/seam_contracts.py",
         "osiris_cli/architecture/substrate_topology.py",
         "osiris_cli/architecture/renderer.py",
+        "osiris_cli/artifact_ingest.py",
+        "osiris_cli/research_ops.py",
         "osiris_cli/code_agent.py",
         "osiris_cli/code_task.py",
         "osiris_cli/exec_kernel.py",

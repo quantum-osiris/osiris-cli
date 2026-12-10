@@ -10,8 +10,10 @@
    - Injects `<workspace_map>` into `CodeAgent.run()` when `include_workspace_map=True` / live Ollama.
 2. `osiris_cli/evidence_router.py`, `providers/router.py`, `code_agent.py`, `osiris_termux_console.py`:
    - Recognizes modern local models (`gemma4:e4b`, `qwen3.5:9b`, `qwen3.5:4b`, `gemma3:4b`, `qwen3:8b`).
-   - Combines role priors + `protege` benchmark Wilson pass bonuses + `0/3+` demotion + `calibration`
-     false-confidence penalties + `stats.json` median latency + edge low-RAM guard.
+   - Combines role priors + `protege` benchmark evidence + `calibration` false-confidence penalties +
+     `stats.json` median latency + edge low-RAM guard. Bench evidence moves a model only when the 95%
+     Wilson intervals separate (S118: no promotion from insufficient samples): 2/3 vs 0/3 changes
+     nothing, 11/12 vs 0/12 promotes the leader and demotes the laggard.
    - Enforces cross-family diversity for `critic` role vs `code` proposer (`avoid_model`).
    - Routes `/models`, `/route`, `/codebase`, and `/repo` cleanly through `osiris_repl` & `osiris_termux_console`.
 """
@@ -182,68 +184,28 @@ def test_evidence_router_combines_bench_calibration_latency_and_cross_family_cri
     suite_sha = protege.current_suite()
     runner_sha = protege.current_runner()
 
-    raw_entries = [
-        # gemma3:4b: 0/3 -> demoted!
-        {
-            "kind": "bench_run_start",
-            "run_id": "r_demoted",
-            "backend": "ollama",
-            "model": "gemma3:4b",
-            "suite_sha256": suite_sha,
-            "runner_sha256": runner_sha,
-            "ts": "2026-11-21T10:00:00Z",
-        },
-        {
-            "kind": "bench_task",
-            "run_id": "r_demoted",
-            "task": "backlog",
-            "result": {
-                "attempts": [
-                    {"n": i, "backend": "ollama", "own_ok": True, "hidden_ok": False,
-                     "prompt_sha256": p_sha, "module_sha256": m_sha, "test_sha256": t_sha}
-                    for i in (1, 2, 3)
-                ]
-            },
-            "ts": "2026-11-21T10:01:00Z",
-        },
-        # gemma4:e4b: 2/3 verified passes on backlog, 0 false confidence!
-        {
-            "kind": "bench_run_start",
-            "run_id": "r_winner",
-            "backend": "ollama",
-            "model": "gemma4:e4b",
-            "suite_sha256": suite_sha,
-            "runner_sha256": runner_sha,
-            "ts": "2026-11-21T10:02:00Z",
-        },
-        {
-            "kind": "bench_task",
-            "run_id": "r_winner",
-            "task": "backlog",
-            "result": {
-                "attempts": [
-                    {"n": 1, "backend": "ollama", "own_ok": True, "hidden_ok": True,
-                     "prompt_sha256": p_sha, "module_sha256": m_sha, "test_sha256": t_sha},
-                    {"n": 2, "backend": "ollama", "own_ok": True, "hidden_ok": True,
-                     "prompt_sha256": p_sha, "module_sha256": m_sha, "test_sha256": t_sha},
-                    {"n": 3, "backend": "ollama", "own_ok": False, "hidden_ok": False,
-                     "prompt_sha256": p_sha, "module_sha256": m_sha, "test_sha256": t_sha},
-                ]
-            },
-            "ts": "2026-11-21T10:03:00Z",
-        },
-    ]
-    prev = "0" * 64
-    lines = []
-    for body in raw_entries:
-        h = hashlib.sha256((prev + protege._canon(body)).encode("utf-8")).hexdigest()
-        lines.append(json.dumps({**body, "prev": prev, "hash": h}))
-        prev = h
-    (bench_dir / "results.ledger.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-    ohome = tmp_path / "ohome"
-    cal_path = calibration.default_calibration_path(ohome)
-    calibration.sync_bench_ledger(bench_dir=bench_dir, path=cal_path)
+    def write_ledger(bdir: Path, runs) -> None:
+        """runs: [(run_id, model, [(own_ok, hidden_ok), ...])] on the `backlog` task."""
+        (bdir / "artifacts").mkdir(parents=True, exist_ok=True)
+        for f in art_dir.iterdir():
+            (bdir / "artifacts" / f.name).write_bytes(f.read_bytes())
+        raw = []
+        for run_id, model, outcomes in runs:
+            raw.append({"kind": "bench_run_start", "run_id": run_id, "backend": "ollama", "model": model,
+                        "suite_sha256": suite_sha, "runner_sha256": runner_sha, "ts": "2026-11-21T10:00:00Z"})
+            raw.append({"kind": "bench_task", "run_id": run_id, "task": "backlog",
+                        "result": {"attempts": [
+                            {"n": i, "backend": "ollama", "own_ok": own, "hidden_ok": hidden,
+                             "prompt_sha256": p_sha, "module_sha256": m_sha, "test_sha256": t_sha}
+                            for i, (own, hidden) in enumerate(outcomes, 1)]},
+                        "ts": "2026-11-21T10:01:00Z"})
+        prev = "0" * 64
+        lines = []
+        for body in raw:
+            h = hashlib.sha256((prev + protege._canon(body)).encode("utf-8")).hexdigest()
+            lines.append(json.dumps({**body, "prev": prev, "hash": h}))
+            prev = h
+        (bdir / "results.ledger.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     liv_dir = tmp_path / "living"
     liv_dir.mkdir()
@@ -251,22 +213,45 @@ def test_evidence_router_combines_bench_calibration_latency_and_cross_family_cri
         json.dumps({"first_word": {"qwen3.5:4b": [1.4, 1.6, 1.5], "gemma4:e4b": [18.0, 20.0, 19.0]}}),
         encoding="utf-8",
     )
-
     installed = ["gemma3:4b", "gemma4:e4b", "qwen2.5-coder:7b", "qwen3.5:4b", "qwen3.5:9b"]
 
-    # On a backlog task, verified winner `gemma4:e4b` (2/3 verified + backlog task bonus + 0 overconf) ranks #1,
-    # while `gemma3:4b` (0/3 + 1.00 overconf) is demoted to last place!
-    code_ranked = evidence_router.rank_models(
-        "code",
-        installed=installed,
-        task_text="fix duplicate backlog story idempotency",
-        is_edge_low_ram=False,
-        bench_dir=str(bench_dir),
-        osiris_home=ohome,
-        living_home=liv_dir,
-    )
+    def ranked_for(bdir: Path, ohome: Path):
+        calibration.sync_bench_ledger(bench_dir=bdir, path=calibration.default_calibration_path(ohome))
+        return evidence_router.rank_models(
+            "code", installed=installed, task_text="fix duplicate backlog story idempotency",
+            is_edge_low_ram=False, bench_dir=str(bdir), osiris_home=ohome, living_home=liv_dir,
+        )
+
+    prior_order = [c.model for c in evidence_router.rank_models(
+        "code", installed=installed, task_text="fix duplicate backlog story idempotency",
+        is_edge_low_ram=False, bench_dir=str(tmp_path / "empty"), osiris_home=tmp_path / "o0",
+        living_home=liv_dir)]
+
+    # 2a. Insufficient samples: gemma4:e4b 2/3 vs gemma3:4b 0/3 (own test passed every time). The 95%
+    # intervals overlap, so nothing is promoted or demoted and the role-prior order stands.
+    small = tmp_path / "bench_small"
+    write_ledger(small, [("r_l", "gemma3:4b", [(True, False)] * 3),
+                         ("r_w", "gemma4:e4b", [(True, True), (True, True), (False, False)])])
+    small_ranked = ranked_for(small, tmp_path / "o_small")
+    assert [c.model for c in small_ranked] == prior_order
+    assert not any(c.demoted for c in small_ranked)
+    assert all(c.bench_bonus == 0 and c.calibration_adj == 0 for c in small_ranked)
+    by_model = {c.model: c for c in small_ranked}
+    assert any("not separated" in r for r in by_model["gemma4:e4b"].reasons)
+    assert abs(by_model["gemma4:e4b"].wilson_lb - protege.wilson(2, 3)[0]) < 1e-3  # a real Wilson bound
+
+    # 2b. Separated evidence: 11/12 vs 0/12 on the same task. Now the verified winner leads and the
+    # zero-pass, falsely confident model is demoted to last place.
+    big = tmp_path / "bench_big"
+    write_ledger(big, [("r_l", "gemma3:4b", [(True, False)] * 12),
+                       ("r_w", "gemma4:e4b", [(True, True)] * 11 + [(False, False)])])
+    code_ranked = ranked_for(big, tmp_path / "o_big")
     assert code_ranked[0].model == "gemma4:e4b"
+    assert any("separated" in r and "leader" in r for r in code_ranked[0].reasons)
     assert code_ranked[-1].model == "gemma3:4b" and code_ranked[-1].demoted is True
+    assert code_ranked[-1].calibration_adj < 0  # 12 overconfident claims clear the sample floor
+    bench_dir = big
+    ohome = tmp_path / "o_big"
 
     # Critic must pick a DIFFERENT model family from `gemma4:e4b` (cross-family diversity -> qwen3.5:9b!)
     critic_pick = evidence_router.select_for_role(

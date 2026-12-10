@@ -78,7 +78,8 @@ def test_list_newest_first_without_contents(env):
     check("GET /api/v1/code/runs", out)
     assert [r["run_id"] for r in out["runs"]] == [bad["run_id"], ok["run_id"]]
     first, second = out["runs"]
-    assert first["state"] == "BLOCKED" and first["critic"] == "BLOCK" and first["files_changed"] == []
+    # A test that cannot fail is rejected by the proposal firewall before the critic sees it.
+    assert first["state"] == "BLOCKED" and first["firewall"] == "REJECT" and first["files_changed"] == []
     assert second["state"] == "SUCCEEDED" and second["verification"] == "VERIFIED" and second["exit_code"] == 0
     assert second["files_changed"] == ["calc.py"] and second["root"] == "~/repo"
     blob = json.dumps(out)
