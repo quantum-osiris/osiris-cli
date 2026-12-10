@@ -195,11 +195,13 @@ def test_code_agent_live_preflight_selects_installed_or_fails_closed_when_pinned
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("OSIRIS_HOME", str(tmp_path / "home" / ".osiris"))
     monkeypatch.setattr(protege, "BENCH_DIR", str(tmp_path / "home" / ".osiris" / "bench"))
+    ws = tmp_path / "ws"                      # beside HOME, never containing it (P0-02 refuses that)
+    ws.mkdir()
     receipts = tmp_path / "receipts.jsonl"
 
     # 1. Pinned absent model fails closed without substituting or calling Ollama chat
     pinned = CodeAgent(
-        root=str(tmp_path),
+        root=str(ws),
         model="qwen2.5-coder:7b",
         installed_fn=lambda: {"qwen3:8b": "sha-qwen3", "gemma3:4b": "sha-gemma3"},
         receipts_path=str(receipts),
@@ -214,7 +216,7 @@ def test_code_agent_live_preflight_selects_installed_or_fails_closed_when_pinned
 
     # 2. Unreachable daemon fails closed with UNAVAILABLE
     offline = CodeAgent(
-        root=str(tmp_path),
+        root=str(ws),
         installed_fn=lambda: (_ for _ in ()).throw(OSError("Connection refused")),
         receipts_path=str(receipts),
         out=lambda _: None,
@@ -225,7 +227,7 @@ def test_code_agent_live_preflight_selects_installed_or_fails_closed_when_pinned
 
     # 3. Unpinned CodeAgent resolves installed qwen3:8b + digest
     unpinned = CodeAgent(
-        root=str(tmp_path),
+        root=str(ws),
         installed_fn=lambda: {"gemma3:4b": "sha-gemma3", "qwen3:8b": "sha-qwen3"},
         receipts_path=str(receipts),
         out=lambda _: None,
