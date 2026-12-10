@@ -2155,6 +2155,27 @@ def offer_bare_command(word: str) -> None:
     print("    To talk to OSIRIS instead, write a few more words.\n")
 
 
+def offer_command_sequence(unit) -> None:
+    """A multi-line input whose every line is a declared command (S118 P0-07). Before this, such input
+    went to the model as conversation. Nothing here runs it: each read-only line is offered as its
+    own key, which the operator must type; every other line must be typed in full."""
+    from osiris_cli import input_states
+    offer, rest = input_states.sequence_offer(unit)
+    print(f"\n[!] That was {len(unit.lines)} commands in one input -- none was run, and none was sent to "
+          f"the model.")
+    keys = {}
+    for i, line in enumerate(offer[:9], start=1):
+        keys[str(i)] = line
+        print(f"    [{i}] Run {line}  (read-only)")
+    for line in rest:
+        spec = _command_registry.lookup(line.split()[0])
+        print(f"        {line}  -- {spec.risk if spec else 'unknown'}: type it yourself to run it")
+    if keys and otc is not None:
+        otc._pending_suggestions.clear()
+        otc._pending_suggestions.update(keys)
+    print()
+
+
 def dispatch_capturing(state: OsirisReplState, line: str) -> None:
     """safe_dispatch with keys typed during the command's output captured, not echoed into it
     (2026-10-25: '/architecture' typed while /check printed was scattered into the bench table,
@@ -2234,6 +2255,15 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
     if not line_clean:
         return
 
+    # 0a. Several lines that are all declared commands (S118 P0-07): nothing runs and nothing goes to the
+    # model -- a paste or burst cannot run commands. Read-only lines are offered behind typed keys.
+    from osiris_cli import input_states
+    if "\n" in line_clean:
+        unit = input_states.classify(line_clean)
+        if unit.state == input_states.COMMAND_SEQUENCE:
+            offer_command_sequence(unit)
+            return
+
     # 0. Multi-line bracketed pastes starting with slash commands (e.g. `/apply\n...` from a
     # pasted terminal transcript) are passive content, never automatic slash-command execution.
     if _resolve_input_transport(line) == "bracketed_paste" and "\n" in line_clean:
@@ -2253,6 +2283,11 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         if target_cmd is None and otc._is_menu_letter(line_clean):
             target_cmd = next((c for k, _l, c in otc._home_letters() if k == key), None)
         if target_cmd is not None:
+            allowed, why = input_states.authorizes(_command_registry.lookup(target_cmd.split()[0]),
+                                                   transport="typed", via_menu_key=True)
+            if not allowed:
+                print(f"\n[!] [{key}] not run: {why}.\n")
+                return
             if otc.SELF_MODIFY_OVERRIDE in target_cmd:
                 print(f"[!] [{key}] not run: it contains {otc.SELF_MODIFY_OVERRIDE}, which only "
                       f"counts when you type it yourself.\n")
@@ -2276,6 +2311,11 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         invocation = _command_registry.check_invocation(line_clean)
         if invocation.spec is not None and not invocation.ok:
             print(f"\n[!] {invocation.message} -- not run.\n")
+            return
+        allowed, why = input_states.authorizes(invocation.spec, transport=_resolve_input_transport(line),
+                                               via_menu_key=False)
+        if not allowed:
+            print(f"\n[!] {why} -- not run. Type it yourself to run it.\n")
             return
 
     # /trio: planning and inspection only. `run` is disabled here until an enforceable sandbox exists.
@@ -2901,6 +2941,10 @@ def boot_repl() -> None:
         try:
             if viewport is not None:
                 line = viewport.read_input()
+                if otc is not None and hasattr(otc, "_last_input"):
+                    # The inline reader records its own transport; without this the console's
+                    # last value -- possibly from an earlier prompt -- decided typed vs pasted.
+                    otc._last_input["pasted"] = getattr(viewport, "last_transport", "typed") == "bracketed_paste"
             elif otc is not None:
                 print(prompt, end="", flush=True)
                 line = otc.collect_multiline_input()

@@ -401,7 +401,8 @@ def check_invocation(line: str) -> Invocation:
     if spec is None:
         return Invocation(None, False, f"unknown command {parts[0]!r}")
     if spec.args == "required" and len(parts) == 1:
-        return Invocation(spec, False, f"{spec.name} needs more words, for example: {spec.example}")
+        return Invocation(spec, False, f"Usage: {spec.forms[0][0]} -- {spec.name} needs more words, "
+                                       f"for example: {spec.example}")
     if spec.args == "none" and len(parts) > 1:
         return Invocation(spec, False, f"{spec.name} takes no arguments")
     return Invocation(spec, True)
