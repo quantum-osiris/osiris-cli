@@ -318,7 +318,7 @@ def test_reconciled_console_wp2_paths_sprint_orphans_guard_and_bench_pins(
     # bump, still comparable via protege.COMPATIBLE_RUNNERS) & suite_sha256 matches PR #55 rotated
     # WP3 suite on origin/main
     import osiris_bench
-    assert osiris_bench.runner_sha256() == "b7b6d67b3878a4a426a8b3bc4304966a27ed749d5ef567a3a449b79792464bfc"
+    assert osiris_bench.runner_sha256() == "d6d6e56c46910fd6384ff461b1258cccbe813de1df858b4ffa488ae85c9f78ca"
     h = osiris_bench.suite_sha256()
     # Registered suite versions, never directly comparable: v1 09037df63614... (restored on
     # main by PR #58) and v2 125a27de6d2fe733... (benchmark-suite-v2-candidate).

@@ -5976,7 +5976,8 @@ def query_model(prompt: str, model: str, stream: bool = True, timeout: float = N
         timeout = inference_timeout_s()
     _last_backend.update(name=None, requested_model=model, model=None, substituted=False, is_mock=False, error=None,
                          done_reason=None, eval_count=None, prompt_eval_count=None, num_predict=None,
-                         num_ctx=None, compact_retry=False, think=None)
+                         num_ctx=None, compact_retry=False, think=None, load_duration_ns=None,
+                         prompt_eval_duration_ns=None, eval_duration_ns=None, total_duration_ns=None)
     # First: attempt through OSIRIS BaseModelProvider when live (or when mock is explicitly opted in)
     try:
         from osiris_cli.providers import ProviderRequest, get_active_provider
@@ -6072,7 +6073,11 @@ def query_model(prompt: str, model: str, stream: bool = True, timeout: float = N
                     _last_backend.update(done_reason=body.get("done_reason"), eval_count=body.get("eval_count"),
                                          prompt_eval_count=body.get("prompt_eval_count"),
                                          num_predict=opts.get("num_predict"), num_ctx=opts.get("num_ctx"),
-                                         compact_retry=attempt_idx == 1, think=payload.get("think"))
+                                         compact_retry=attempt_idx == 1, think=payload.get("think"),
+                                         load_duration_ns=body.get("load_duration"),
+                                         prompt_eval_duration_ns=body.get("prompt_eval_duration"),
+                                         eval_duration_ns=body.get("eval_duration"),
+                                         total_duration_ns=body.get("total_duration"))
                     return body.get("response", "")
                 break
         except urllib.error.HTTPError as he:

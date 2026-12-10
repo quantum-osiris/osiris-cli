@@ -206,11 +206,13 @@ def run_task(task, k=1, backend="auto", model=None, synthesize=None, run=None):
         osiris = _load_osiris()
         synthesize = osiris._synthesize
     only = None if backend == "auto" else backend
-    used, prompts, raws, facts = [], [], [], []
+    used, prompts, raws, facts, latencies = [], [], [], [], []
 
     def generate(feedback):
         prompt = prompt_for(task) + (verify_loop.feedback_block(feedback) if feedback else "")
+        t0 = time.monotonic()
         raw = synthesize(prompt, structured=True, only=only, ollama_model=model)
+        latencies.append(round(time.monotonic() - t0, 2))       # the model call alone, not the sandbox
         name = osiris._last_backend["name"] if osiris else "injected"
         used.append(name)
         prompts.append(prompt)
@@ -240,8 +242,8 @@ def run_task(task, k=1, backend="auto", model=None, synthesize=None, run=None):
 
     winner, attempts = verify_loop.first_passing(generate, verify, k, on_attempt)
     rows, texts = [], {}
-    for a, name, prompt, raw, fact in zip(attempts, used, prompts, raws, facts):
-        row = {"n": a["n"], "backend": name, "own_ok": a["ok"]}
+    for a, name, prompt, raw, fact, secs in zip(attempts, used, prompts, raws, facts, latencies):
+        row = {"n": a["n"], "backend": name, "own_ok": a["ok"], "inference_s": secs}
         # Keep what the mentor was asked and what it wrote, by hash: a verdict
         # with no candidate cannot teach anything (protege.py distill).
         row["prompt_sha256"] = _keep(texts, prompt)
@@ -273,7 +275,8 @@ def run_task(task, k=1, backend="auto", model=None, synthesize=None, run=None):
 
 #: What the backend reported about the last call (osiris_termux_console._last_backend).
 BACKEND_FACT_KEYS = ("name", "model", "error", "done_reason", "eval_count", "prompt_eval_count",
-                     "num_predict", "num_ctx", "compact_retry", "think")
+                     "num_predict", "num_ctx", "compact_retry", "think",
+                     "load_duration_ns", "prompt_eval_duration_ns", "eval_duration_ns", "total_duration_ns")
 
 
 def _backend_facts(osiris):
@@ -422,27 +425,38 @@ def mistral_preflight(model, fetch=None):
             f"Listed: {', '.join(listed) or 'none'}. Pick one with --model or OSIRIS_MISTRAL_MODEL.")
 
 
-def run_suite(tasks, k=1, backend="auto", model=None, runner=None, on_task=None):
+def run_suite(tasks, k=1, backend="auto", model=None, runner=None, on_task=None, sample_resources=None):
     """Runs tasks in order. Each finished task is handed to on_task (which
     persists it) BEFORE the next one starts. Ctrl-C while a task runs stops
     the suite: returns (results of the finished tasks, id of the task that
     was cut off, or None). The cut-off task's attempts are discarded, never
     scored. An on_task failure propagates -- nothing is claimed stored.
     result["seconds"]: monotonic time from the task's start to its verdict,
-    before persistence."""
+    before persistence. result["resources"]: peak host RAM, Ollama RSS and GPU memory while the task
+    ran (osiris_cli/resource_sampler.py); sampled for the real runner, not for injected ones unless
+    sample_resources is True."""
+    sample = (runner is None) if sample_resources is None else bool(sample_resources)
     runner = runner or run_task
     results = {}
     for i, t in enumerate(tasks, start=1):
         print(f"[bench] task {i}/{len(tasks)}: {t['id']}")
         emit("task_start", task=t["id"], i=i, n=len(tasks))
         start = time.monotonic()
+        sampler = None
         try:
-            r = runner(t, k, backend, model)
+            if sample:
+                from osiris_cli.resource_sampler import ResourceSampler
+                with ResourceSampler() as sampler:
+                    r = runner(t, k, backend, model)
+            else:
+                r = runner(t, k, backend, model)
         except KeyboardInterrupt:
             print(f"\n[bench] interrupted during {t['id']} -- its attempts are discarded; "
                   f"{len(results)} finished task(s) are already recorded")
             return results, t["id"]
         r["seconds"] = round(time.monotonic() - start, 1)
+        if sampler is not None:
+            r["resources"] = sampler.report()
         if on_task:
             on_task(t["id"], r)
         results[t["id"]] = r
