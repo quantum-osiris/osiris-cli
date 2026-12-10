@@ -121,22 +121,32 @@ def parse_grant(data: bytes) -> Tuple[Optional[Dict[str, Any]], str]:
     return grant, "well formed"
 
 
+def _good_pattern(namespace: str, principal: str) -> "re.Pattern[str]":
+    return re.compile(r'^Good "%s" signature for %s with \S+ key (SHA256:[A-Za-z0-9+/]+)$'
+                      % (re.escape(namespace), re.escape(principal)), re.M)
+
+
 def verify_signature(data: bytes, signature_path: str,
-                     allowed_signers: str = ALLOWED_SIGNERS) -> Tuple[bool, str]:
-    """(True, key fingerprint) if ssh-keygen accepts the signature, else (False, why)."""
+                     allowed_signers: str = ALLOWED_SIGNERS, *, principal: str = PRINCIPAL,
+                     namespace: str = NAMESPACE) -> Tuple[bool, str]:
+    """(True, key fingerprint) if ssh-keygen accepts the signature, else (False, why).
+
+    ``principal`` and ``namespace`` default to the SYS-021 grant's; the research lifecycle uses the same check
+    for signed reviews, audits and checkpoints, each in its own namespace."""
     exe = shutil.which("ssh-keygen")
     if exe is None:
         return False, "ssh-keygen not found, so the signature cannot be checked"
     if not os.path.isfile(allowed_signers):
         return False, f"no trust root at {allowed_signers}"
-    cmd = [exe, "-Y", "verify", "-f", allowed_signers, "-I", PRINCIPAL, "-n", NAMESPACE,
+    cmd = [exe, "-Y", "verify", "-f", allowed_signers, "-I", principal, "-n", namespace,
            "-s", signature_path]
     try:
         r = subprocess.run(cmd, input=data, capture_output=True, timeout=30)
     except (OSError, subprocess.SubprocessError) as e:
         return False, f"ssh-keygen did not run ({e})"
     out = r.stdout.decode("utf-8", "replace")
-    good = _GOOD.search(out)
+    good = (_GOOD if (namespace, principal) == (NAMESPACE, PRINCIPAL)
+            else _good_pattern(namespace, principal)).search(out)
     if r.returncode != 0 or good is None:
         detail = (r.stderr.decode("utf-8", "replace").strip() or out.strip()).splitlines()
         return False, "signature refused: " + (detail[-1] if detail else f"ssh-keygen exit {r.returncode}")

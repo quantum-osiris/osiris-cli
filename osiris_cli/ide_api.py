@@ -337,6 +337,7 @@ class Backend:
                 "task_excerpt": (run.get("task") or "")[:200],
                 "model": (run.get("model") or {}).get("resolved"),
                 "critic": (run.get("critic") or {}).get("verdict"),
+                "firewall": (run.get("firewall") or {}).get("verdict"),
                 "verification": v.get("decision"), "exit_code": v.get("exit_code"),
                 "files_changed": [a["path"] for a in run.get("applied", []) if a.get("decision") == "GRANTED"],
                 "last_reason": hist[-1].get("reason", "")[:300] if hist else "",

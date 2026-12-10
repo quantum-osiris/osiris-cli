@@ -1650,6 +1650,28 @@ def _runs_orphans():
     print()
 
 
+def _check_probes(args):
+    """'/check <probe>... [path]' (S118 P0-01): the read-only probes named in the command registry, through
+    the deterministic probes.run_check_command, so this router accepts the forms /help advertises. A word
+    that is not a probe name is a workspace path, read through SafePathGuard."""
+    from osiris_cli import command_registry
+    from osiris_cli.probes import run_check_command
+    probe_names = command_registry.BY_NAME["/check"].subcommands
+    chosen = [a for a in args if a.lower() in probe_names]
+    paths = [a for a in args if a.lower() not in probe_names]
+    receipts = []
+    for name in chosen or ["all"]:
+        receipts += run_check_command(name.lower(), target=None)
+    for path in paths[:1]:
+        if path.lower() != "all":
+            receipts += run_check_command(path)   # a non-probe word is read as a confined workspace path
+    for r in receipts:
+        flag = " BLOCKED" if r.blocked else ""
+        print(f"\n$ {r.probe} {r.target}  (exit {r.exit_code}{flag}, sha256 {r.output_sha256[:12]})")
+        print(r.summary.rstrip())
+    print()
+
+
 def _check():
     """'/check': runs CHECK_COMMANDS, prints their output, then one summary
     line, also sent as a notification. No model call; nothing proposed."""
@@ -4936,6 +4958,26 @@ def _apply_pending_write():
     if not _qverdict.allowed:
         print(f"\n[!] /apply refused (quarantine gate): {_qverdict.reason}\n")
         return
+    # /code proposals carry the digest of the candidate the proposal firewall screened and the
+    # commit they were made against (P0-02/P0-03). Nothing else may be written in their place.
+    _screened = _pending_write.get("candidate_digest")
+    if _pending_write.get("firewall") is not None and (
+            not isinstance(content, str)
+            or hashlib.sha256(content.encode("utf-8")).hexdigest() != _screened):
+        print("\n[!] /apply refused: the pending content is not the candidate the proposal "
+              "firewall screened. Nothing written.\n")
+        _discard_pending_write()
+        return
+    if _pending_write.get("base_commit"):
+        from osiris_cli import code_workspace as _cws
+        _ident = _cws.git_identity(_pending_write.get("workspace_root") or os.getcwd())
+        _head = (_ident or {}).get("base_commit")
+        if _head != _pending_write["base_commit"]:
+            print(f"\n[!] /apply refused: repository HEAD moved from "
+                  f"{_pending_write['base_commit'][:12]} to {(_head or 'nothing')[:12]} since this "
+                  f"proposal was made. Nothing written; ask /code again.\n")
+            _discard_pending_write()
+            return
     if "base_sha256" in _pending_write and _sha256_of(path) != _pending_write["base_sha256"]:
         # The target changed (edited, created or deleted) after the diff was
         # shown: applying now would overwrite changes nobody reviewed.
@@ -6680,6 +6722,9 @@ def run_command(user_input: str) -> bool:
         return True
     if user_input.strip().lower() == "/check":
         _check()
+        return True
+    if user_input.strip().lower().split()[:1] == ["/check"]:
+        _check_probes(user_input.strip().split()[1:])
         return True
     if user_input.strip().lower() in ("/home", "/home stories"):
         _home(user_input.strip())
