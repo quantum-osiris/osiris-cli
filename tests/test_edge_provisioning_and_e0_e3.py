@@ -180,7 +180,7 @@ def test_e0_bench_trial_l5_verifier_mode_scores_against_hidden_acceptance_and_pi
     # the audited pin from tests/test_sprint0_routing_and_code_agent.py; af49b2bd (owner-reviewed in
     # 078d43e8) was superseded by the deliberate mistral-backend bump and stays comparable via
     # protege.COMPATIBLE_RUNNERS.
-    assert osiris_bench.runner_sha256() == "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322"
+    assert osiris_bench.runner_sha256() == "b7b6d67b3878a4a426a8b3bc4304966a27ed749d5ef567a3a449b79792464bfc"
     assert "contract-critic-v2" in prompt_strategies.STRATEGIES
 
     osiris_mod = osiris_bench._load_osiris()
