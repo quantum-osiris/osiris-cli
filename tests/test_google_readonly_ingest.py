@@ -402,3 +402,102 @@ def test_notebooks_and_gmail_readonly_ingest_and_mcp_stdio(tmp_path: Path, monke
     assert raw_cl_resp.startswith(b"Content-Length:")
     body_part = raw_cl_resp.split(b"\r\n\r\n", 1)[1]
     assert json.loads(body_part.decode("utf-8")) == {"jsonrpc": "2.0", "id": 99, "result": {}}
+
+
+def test_gcloud_adc_authorized_user_and_service_account_flows(tmp_path: Path) -> None:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    # 1. gcloud ADC authorized_user with quota_project_id -> sends X-Goog-User-Project
+    adc_user_file = tmp_path / "adc_user.json"
+    adc_user_file.write_text(
+        json.dumps(
+            {
+                "type": "authorized_user",
+                "client_id": "764086051850-test.apps.googleusercontent.com",
+                "client_secret": "d-secret",
+                "refresh_token": "1//adc_refresh_token_test_value_123456",
+                "quota_project_id": "osiris-quota-proj",
+            }
+        ),
+        encoding="utf-8",
+    )
+    cfg_adc = google_readonly.load_google_auth_config(
+        osiris_home=tmp_path,
+        environ={},
+        adc_path=adc_user_file,
+    )
+    assert cfg_adc.configured is True
+    assert cfg_adc.from_gcloud_adc is True
+    assert cfg_adc.effective_quota_project == "osiris-quota-proj"
+    assert cfg_adc.safe_fingerprint_summary()["auth_mode"] == "gcloud_adc_refresh_token"
+
+    seen_headers = []
+
+    def adc_transport(method, url, headers, body, timeout_sec):
+        seen_headers.append((method, url, dict(headers)))
+        if method == "POST":
+            return google_readonly.HttpResult(
+                status_code=200,
+                body=json.dumps(
+                    {
+                        "access_token": "ya29.adc_token_12345678901234567890",
+                        "expires_in": 3600,
+                        "scope": "https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/drive.readonly",
+                    }
+                ).encode("utf-8"),
+            )
+        return google_readonly.HttpResult(status_code=200, body=b'{"files":[]}')
+
+    client_adc = google_readonly.GoogleReadonlyClient(cfg_adc, transport=adc_transport)
+    assert client_adc.list_drive_files() == []
+    get_hdrs = [h for m, _, h in seen_headers if m == "GET"][0]
+    assert get_hdrs["X-Goog-User-Project"] == "osiris-quota-proj"
+
+    # 2. gcloud service_account JSON -> signs RS256 JWT assertion with read-only scopes
+    priv_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem_str = priv_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    ).decode("utf-8")
+
+    sa_file = tmp_path / "google_service_account.json"
+    sa_file.write_text(
+        json.dumps(
+            {
+                "type": "service_account",
+                "project_id": "osiris-sa-proj",
+                "client_email": "osiris-reader@osiris-sa-proj.iam.gserviceaccount.com",
+                "private_key": pem_str,
+                "token_uri": google_readonly.GOOGLE_TOKEN_ENDPOINT,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    cfg_sa = google_readonly.load_google_auth_config(osiris_home=tmp_path, environ={})
+    assert cfg_sa.has_service_account_flow is True
+    assert cfg_sa.safe_fingerprint_summary()["auth_mode"] == "gcloud_service_account"
+    assert pem_str not in json.dumps(cfg_sa.safe_fingerprint_summary())
+
+    sa_posts = []
+
+    def sa_transport(method, url, headers, body, timeout_sec):
+        if method == "POST":
+            sa_posts.append(body.decode("utf-8") if body else "")
+            return google_readonly.HttpResult(
+                status_code=200,
+                body=json.dumps(
+                    {
+                        "access_token": "ya29.sa_token_12345678901234567890",
+                        "expires_in": 3600,
+                    }
+                ).encode("utf-8"),
+            )
+        return google_readonly.HttpResult(status_code=200, body=b'{"files":[]}')
+
+    client_sa = google_readonly.GoogleReadonlyClient(cfg_sa, transport=sa_transport)
+    assert client_sa.list_drive_files() == []
+    assert len(sa_posts) == 1
+    assert "jwt-bearer" in sa_posts[0]
