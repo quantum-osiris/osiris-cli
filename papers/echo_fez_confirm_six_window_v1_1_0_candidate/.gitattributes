@@ -1,0 +1,2 @@
+# PDF xref entries end in "space LF" by specification; treat PDFs as binary so git never rewrites or diffs them.
+*.pdf binary

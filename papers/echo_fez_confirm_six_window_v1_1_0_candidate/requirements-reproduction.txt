@@ -1,0 +1,22 @@
+# ECHO-FEZ-CONFIRM v1.1.0: packages for reproduce_from_record.py (RECONSTRUCTED environment; see
+# REPRODUCTION_ENVIRONMENT.json for what was recorded at acquisition and what was reconstructed).
+#
+# Interpreter: CPython 3.14.4. The hashes are those of the wheels pip selected for Linux x86_64 and CPython 3.14
+# (numpy and scipy: cp314 manylinux_2_27/2_28; qiskit and rustworkx: abi3). Install them with
+#     python -m pip install --require-hashes -r requirements-reproduction.txt
+# On another platform pip selects other wheels and the hashes cannot match: install the same versions without
+# --require-hashes and treat that environment as a further reconstruction.
+numpy==2.5.5 \
+    --hash=sha256:c48960d420e90cf305cb1fde0d4e6082cc90512cda87a9acf0b6e04e91cf4abe
+scipy==1.18.1 \
+    --hash=sha256:ac0333bdf38309aa3dcbe7e3fa7ea29e7a2c37c6ea306a757b700ded8e4596ad
+qiskit==2.6.2 \
+    --hash=sha256:e8578003e39facf72289fafae1542e38646e5cae7c93665f004046efa5797669
+rustworkx==0.18.1 \
+    --hash=sha256:1ebd2441a51c68a784df8c62dc2e6f1a9f58c0eb1c2e21fd59776e08f55c0c0b
+dill==0.4.1 \
+    --hash=sha256:1e1ce33e978ae97fcfcff5638477032b801c46c7c65cf717f95fbc2248f79a9d
+stevedore==5.10.0 \
+    --hash=sha256:47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927
+typing_extensions==4.16.0 \
+    --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8

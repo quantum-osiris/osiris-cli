@@ -1,0 +1,119 @@
+{
+  "schema": "osiris.public_export.manifest.v1",
+  "ruleset": "osiris.public_export.v1",
+  "redaction_value": "<redacted:secret-derived>",
+  "entries": [
+    {
+      "source": "experiments/echo_fez_confirmatory/windows/W1/window_record.json",
+      "source_sha256": "b1c161cdf6986a1efc82d90bd2e419456f3472c226e14a120a27621a436a5e47",
+      "output": "W1_window_record.public.json",
+      "output_sha256": "1521acef0885881cda1f9667c8735b17b1f68ee10b3131eb6fe486c58f020d08",
+      "ruleset": "osiris.public_export.v1",
+      "transformations": [
+        {
+          "path": "/credential_provenance/key_file_sha256_prefix16",
+          "action": "replace",
+          "original_type": "str"
+        }
+      ]
+    },
+    {
+      "source": "experiments/echo_fez_confirmatory/windows/W2/window_record.json",
+      "source_sha256": "377a5858c49cf2e8f7239bc9216177b00b04cd6be6ec93a8478eb4aa4857c1a2",
+      "output": "W2_window_record.public.json",
+      "output_sha256": "3ee3e11a52b8372afe71192e6d43d19a9fe89cf1878d6cfff8eeb48e84c105fd",
+      "ruleset": "osiris.public_export.v1",
+      "transformations": [
+        {
+          "path": "/credential_provenance/key_file_sha256_prefix16",
+          "action": "replace",
+          "original_type": "str"
+        }
+      ]
+    },
+    {
+      "source": "experiments/echo_fez_confirmatory/windows/W3/window_record.json",
+      "source_sha256": "ef19d5c92964884b91a43951ffef8e04ac5a80f2cebe3a13275d0c6685381840",
+      "output": "W3_window_record.public.json",
+      "output_sha256": "e80b30c529a0443d7626c2d5c4ea89cafced3a9c958f7b3daa1b8a048d900ac8",
+      "ruleset": "osiris.public_export.v1",
+      "transformations": [
+        {
+          "path": "/credential_provenance/key_file_sha256_prefix16",
+          "action": "replace",
+          "original_type": "str"
+        }
+      ]
+    },
+    {
+      "source": "experiments/echo_fez_confirmatory/windows/W4/window_record.json",
+      "source_sha256": "7ade7574b289d27a8a7612d6c8105abe1c5405e06a6db249aac801a66d565b6d",
+      "output": "W4_window_record.public.json",
+      "output_sha256": "6dbcfd77b8523ec930c4714de7f49d566b230394f2008736fc426ba3ed1952f6",
+      "ruleset": "osiris.public_export.v1",
+      "transformations": [
+        {
+          "path": "/credential_provenance/key_file_sha256_prefix16",
+          "action": "replace",
+          "original_type": "str"
+        }
+      ]
+    },
+    {
+      "source": "experiments/echo_fez_confirmatory/windows/W5/window_record.json",
+      "source_sha256": "66ce7fe0edc1d71cfddea54d85cdf5694f2ad8d4b78d195c2d749dd38649bcd8",
+      "output": "W5_window_record.public.json",
+      "output_sha256": "55249fa7b4c6ccd95350471bd8531bf4ded02d8fb9a550fe7ab5c5be846c363e",
+      "ruleset": "osiris.public_export.v1",
+      "transformations": [
+        {
+          "path": "/credential_provenance/key_file_sha256_prefix16",
+          "action": "replace",
+          "original_type": "str"
+        }
+      ]
+    },
+    {
+      "source": "experiments/echo_fez_confirmatory/windows/W6/window_record.json",
+      "source_sha256": "74ab6ca1524db744896da2811fa8ccbbdbf9ce42e7900c9b19ae1611c418253f",
+      "output": "W6_window_record.public.json",
+      "output_sha256": "64dbab173939abc0c27cea2557a686eae67b13cfbc806cc6641c02da4114b4ca",
+      "ruleset": "osiris.public_export.v1",
+      "transformations": [
+        {
+          "path": "/credential_provenance/key_file_sha256_prefix16",
+          "action": "replace",
+          "original_type": "str"
+        }
+      ]
+    },
+    {
+      "source": "experiments/echo_fez_staged/echo_fez_staging_manifest.json",
+      "source_sha256": "c1445a0c32f22fd3859ff5362f5e92fd9d1fb673fcbfbc57306b2daa600a3845",
+      "output": "echo_fez_staging_manifest.public.json",
+      "output_sha256": "b0cf3023377676d6f231da552b8da8c9d4382d3d99497e1dd4b62e671f99048b",
+      "ruleset": "osiris.public_export.v1",
+      "transformations": [
+        {
+          "path": "/credential_provenance/key_file_sha256_prefix16",
+          "action": "replace",
+          "original_type": "str"
+        }
+      ]
+    },
+    {
+      "source": "experiments/echo_fez_staged/physical_echo_fez_results.json",
+      "source_sha256": "8c9340dd6e7c158e8b8111ed044e58bdb8ed391fcfa6836038b8c03adcfcf440",
+      "output": "physical_echo_fez_results.public.json",
+      "output_sha256": "f5de3f444c9bf40f8f10e153ae2c79e3775449936925f4068c677e75c5ea55a7",
+      "ruleset": "osiris.public_export.v1",
+      "transformations": [
+        {
+          "path": "/credential_provenance/key_file_sha256_prefix16",
+          "action": "replace",
+          "original_type": "str"
+        }
+      ]
+    }
+  ]
+}
