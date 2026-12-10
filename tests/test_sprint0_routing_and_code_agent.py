@@ -313,9 +313,11 @@ def test_code_agent_end_to_end_patch_approval_stale_guard_injection_and_pytest_r
     assert len(cmd_dec["digest"]) == 64 and len(cmd_dec["stdout_sha256"]) == 64
     assert Receipts.verify(str(receipts)) is True
 
-    # Stale write guard: concurrent modification after proposal refuses apply
+    # Stale write guard: concurrent modification after proposal refuses apply. (The candidate
+    # keeps add(): replacing the module with "x = 1" is now rejected by the proposal firewall
+    # as a destructive replacement before it can be staged at all.)
     stale_turns = iter([
-        {"content": "", "tool_calls": [{"function": {"name": "write_file", "arguments": {"path": "calc.py", "content": "x = 1\n"}}}]},
+        {"content": "", "tool_calls": [{"function": {"name": "write_file", "arguments": {"path": "calc.py", "content": "def add(a, b):\n    return b + a\n"}}}]},
         {"content": "done"},
     ])
     stale_agent = CodeAgent(

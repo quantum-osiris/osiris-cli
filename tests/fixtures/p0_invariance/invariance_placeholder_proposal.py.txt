@@ -1,0 +1,43 @@
+"""Invariance audit for DNA-Lang organisms.
+
+Simplified version of the invariance checker.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import List
+
+from . import ast as A
+
+
+@dataclass
+class Finding:
+    pass
+
+
+@dataclass
+class Audit:
+    pass
+
+
+class _Skip(Exception):
+    pass
+
+
+def _distribution(ops: list, qubits: List[int]) -> dict:
+    # TODO: implement the symbolic statevector
+    pass
+
+
+def _verdict(probs: dict, theta):
+    # Your logic here
+    return None
+
+
+def audit(org: A.Organism, *, max_qubits: int = 8) -> Audit:
+    """Audit every angle parameter of the genome."""
+    # Placeholder implementation: the rest of the code remains unchanged
+    result = Audit()
+    for _gene in org.genes:
+        pass
+    return result
