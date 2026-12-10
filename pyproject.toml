@@ -61,6 +61,12 @@ bluequbit = [
 nexus = [
     "qnexus==0.51.4",
 ]
+# Guppy -> HUGR -> Selene evidence ladder (S117 WP-08). Pinned to the versions the ladder was verified with;
+# local simulators only, nothing is submitted. guppylang needs Python >= 3.10.
+guppy = [
+    "guppylang==0.21.6",
+    "selene-sim==0.2.18",
+]
 tui = [
     "textual>=0.40.0",
 ]
