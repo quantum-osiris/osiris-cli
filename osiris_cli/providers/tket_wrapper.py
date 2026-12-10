@@ -13,6 +13,12 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 
+from .dnalang_tket import (
+    CanonicalDnaLangError,
+    CanonicalToolchainUnavailable,
+    canonical_circuit,
+    canonical_to_qasm2,
+)
 from .local_qccd import VIRTUAL_Z_GATES, parse_guppy_ast
 
 QuantinuumTarget = Literal[
@@ -380,8 +386,69 @@ def _lower_guppy_to_qasm2(source: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+_LEGACY_ANGLE_TOKEN = re.compile(r"\s*(?:(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|pi|[-+*/()])")
+
+
+def _legacy_angle(text: str) -> str:
+    """Accept only arithmetic over numbers and `pi` with balanced parentheses; return it unchanged."""
+    pos, depth, tokens = 0, 0, 0
+    t = text.strip()
+    while pos < len(t):
+        m = _LEGACY_ANGLE_TOKEN.match(t, pos)
+        if not m or m.end() == pos:
+            raise ValueError(f"Invalid angle expression in legacy DNA-Lang: {text!r}")
+        tok = m.group(0).strip()
+        depth += (tok == "(") - (tok == ")")
+        if depth < 0:
+            raise ValueError(f"Unbalanced parentheses in angle: {text!r}")
+        pos, tokens = m.end(), tokens + 1
+    if not tokens or depth:
+        raise ValueError(f"Invalid angle expression in legacy DNA-Lang: {text!r}")
+    return t
+
+
+def _lower_dnalang(source: str) -> str:
+    """DNA-Lang to Quantinuum QASM 2.0. Canonical DNA-Lang goes through dnalang-core (parse, semantic check,
+    IR), which is authoritative: a source it parses but rejects semantically is an error, never a fallback.
+    Only a source dnalang-core cannot parse may be the legacy minimal call dialect (`HELIX(0)`, `IF(c[0]==1) X(1)`),
+    which is kept until its consumers migrate (it alone carries reset and feed-forward)."""
+    try:
+        _, circ, _ = canonical_circuit(source)
+    except CanonicalToolchainUnavailable:
+        return _lower_dnalang_minimal(source)
+    except CanonicalDnaLangError as canon_err:
+        if not str(canon_err).startswith("parse:"):
+            raise
+        try:
+            return _lower_dnalang_minimal(source)
+        except ValueError as legacy_err:
+            raise ValueError(f"Not canonical DNA-Lang ({canon_err}) and not the legacy minimal dialect "
+                             f"({legacy_err})") from legacy_err
+    return canonical_to_qasm2(circ)
+
+
+def source_dialect(source: str) -> str:
+    """Name the front end that `lower_qasm3_to_quantinuum_qasm2` uses for `source`."""
+    if "@guppy" in source or "guppylang" in source:
+        return "guppy"
+    if "OPENQASM" in _strip_comments(source).upper():
+        return "openqasm"
+    try:
+        canonical_circuit(source)
+        return "dnalang-canonical"
+    except CanonicalToolchainUnavailable:
+        return "dnalang-legacy-minimal"
+    except CanonicalDnaLangError as e:
+        return "dnalang-legacy-minimal" if str(e).startswith("parse:") else "dnalang-canonical"
+
+
 def _lower_dnalang_minimal(source: str) -> str:
-    """Minimal lowering from DNA-Lang circuit statements into Quantinuum QASM 2.0."""
+    """LEGACY minimal call dialect (`HELIX(0)`, `BOND(0, 1)`, `IF(c[0] == 1) X(1)`) into Quantinuum QASM 2.0.
+
+    It is not canonical DNA-Lang. It fails closed: every statement must be recognized. Before S117 WP-02, a line
+    that was not a call was dropped silently, which dropped canonical statements, malformed `IF` lines (with their
+    conditional gate) and arbitrary text. Conditions are limited to one classical bit compared with an integer,
+    and angles to arithmetic over numbers and `pi`."""
     cleaned = _strip_comments(source)
     body_lines: List[str] = []
     max_q = -1
@@ -433,18 +500,17 @@ def _lower_dnalang_minimal(source: str) -> str:
             cond_raw = m_if.group(1).strip()
             line = m_if.group(2).strip()
             m_cond = re.match(r"^c(?:\[(\d+)\]|(\d+))\s*==\s*(\d+)$", cond_raw, re.IGNORECASE)
-            if m_cond:
-                cidx = int(m_cond.group(1) or m_cond.group(2))
-                if cidx > max_c:
-                    max_c = cidx
-                cond_prefix = f"if(c[{cidx}]=={m_cond.group(3)}) "
-            else:
-                compact_cond = re.sub(r"\s+", "", cond_raw)
-                cond_prefix = f"if({compact_cond}) "
+            if not m_cond:
+                raise ValueError(f"Unsupported IF condition {cond_raw!r}: the legacy dialect allows only c[i] == v")
+            cidx = int(m_cond.group(1) or m_cond.group(2))
+            if cidx > max_c:
+                max_c = cidx
+            cond_prefix = f"if(c[{cidx}]=={m_cond.group(3)}) "
 
-        m_call = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)$", line)
+        m_call = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*\((.*)\)$", line)
         if not m_call:
-            continue
+            raise ValueError(f"Unrecognized DNA-Lang statement {line!r}: the legacy minimal dialect accepts only "
+                             "NAME(args) calls (canonical DNA-Lang is compiled by dnalang-core)")
         op = m_call.group(1).upper()
         args = [a.strip() for a in m_call.group(2).split(",") if a.strip()]
 
@@ -455,10 +521,10 @@ def _lower_dnalang_minimal(source: str) -> str:
         elif op in ("X", "Y", "Z", "S", "T") and len(args) == 1:
             body_lines.append(f"{cond_prefix}{op.lower()} {_qref(args[0])};")
         elif op in ("RX", "RY", "RZ") and len(args) == 2:
-            body_lines.append(f"{cond_prefix}{op.lower()}({args[0]}) {_qref(args[1])};")
+            body_lines.append(f"{cond_prefix}{op.lower()}({_legacy_angle(args[0])}) {_qref(args[1])};")
         elif op == "RZZ" and len(args) == 3:
             body_lines.append(
-                f"{cond_prefix}rzz({args[0]}) {_qref(args[1])}, {_qref(args[2])};"
+                f"{cond_prefix}rzz({_legacy_angle(args[0])}) {_qref(args[1])}, {_qref(args[2])};"
             )
         elif op == "RESET" and len(args) == 1:
             body_lines.append(f"{cond_prefix}reset {_qref(args[0])};")
@@ -501,7 +567,7 @@ def lower_qasm3_to_quantinuum_qasm2(source: str) -> str:
         raise ValueError("Quantum circuit source contains only comments/whitespace")
 
     if "OPENQASM" not in stripped.upper():
-        return _lower_dnalang_minimal(source)
+        return _lower_dnalang(source)
 
     statements = _split_top_level_statements(stripped)
     out: List[str] = ["OPENQASM 2.0;"]
@@ -952,6 +1018,11 @@ def compile_for_quantinuum(
         )
 
     diagnostics: List[str] = []
+    dialect = source_dialect(source)
+    if dialect == "dnalang-canonical":
+        diagnostics.append("DNA-Lang lowered by the canonical compiler (dnalang-core parse, check, IR)")
+    elif dialect == "dnalang-legacy-minimal":
+        diagnostics.append("LEGACY minimal DNA-Lang call dialect (not dnalang-core); kept until its consumers migrate")
     pytket_out = _try_pytket_compile(lowered_qasm2, opts)
     if pytket_out is not None:
         compiled_qasm2, pass_diags = pytket_out
