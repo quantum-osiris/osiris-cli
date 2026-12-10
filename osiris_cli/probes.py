@@ -18,7 +18,7 @@ import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional
 
 HOME = os.path.expanduser("~")
 REPOS = ("osiris-cli", "organism_sim", "dnalang-core", "bridge")
@@ -1062,6 +1062,56 @@ def probe_git(workspace_root: Path | str | None = None) -> ProbeReceipt:
     return _make_receipt("git", "HEAD", 0, "\n".join(summary_lines))
 
 
+def exchange_counter_drift(living_home: Path | str) -> Optional[Dict[str, Any]]:
+    """Read-only comparison of the exchange ledger's row count with stats.json's counter.
+
+    ``stats.json['exchanges']`` is a lazily-saved per-process number while
+    ``exchanges.jsonl`` is the append-only record, so a live console can leave them apart.
+    Returns None when neither file exists, else the counts and their delta. Never writes.
+    """
+    home = Path(living_home).expanduser()
+    log_path = home / "exchanges.jsonl"
+    stats_path = home / "stats.json"
+    if not log_path.exists() and not stats_path.exists():
+        return None
+    rows = 0
+    if log_path.is_file():
+        try:
+            with open(log_path, "rb") as f:
+                rows = sum(1 for line in f if line.strip())
+        except OSError:
+            rows = 0
+    counter: Optional[int] = None
+    if stats_path.is_file():
+        try:
+            raw = json.loads(stats_path.read_text(encoding="utf-8", errors="replace"))
+            counter = int(raw.get("exchanges", 0))
+        except (OSError, ValueError, TypeError):
+            counter = None
+    delta = None if counter is None else rows - counter
+    return {"ledger_rows": rows, "stats_exchanges": counter, "delta": delta, "matched": delta == 0}
+
+
+def _exchange_counter_lines(living_home: Path | str) -> list[str]:
+    """The read-only drift lines for a probe: OK, the exact delta, or why it cannot compare."""
+    drift = exchange_counter_drift(living_home)
+    if drift is None:
+        return []
+    if drift["stats_exchanges"] is None:
+        return [f"Exchange Counter: unavailable (stats.json missing or unreadable; ledger has "
+                f"{drift['ledger_rows']} rows)"]
+    if drift["matched"]:
+        return [f"Exchange Counter: OK ({drift['ledger_rows']} ledger rows = stats.json)"]
+    sign = "+" if drift["delta"] > 0 else ""
+    home = str(Path(living_home).expanduser())
+    return [
+        f"Exchange Counter: DRIFT ({drift['ledger_rows']} ledger rows vs {drift['stats_exchanges']} "
+        f"in stats.json, delta {sign}{drift['delta']}) -- informational; the chain above is unaffected",
+        "  Offline fix (exit the console first): python -c \"from osiris_cli.living import Osiris; "
+        f"print(Osiris(home={home!r}).reconcile_exchange_counter(apply=True))\"",
+    ]
+
+
 def probe_ledger(osiris_home: Path | str | None = None) -> ProbeReceipt:
     """Verify canonical OSIRIS JSONL ledgers in O(1) tail time and check orphan runs."""
     home = resolve_osiris_home(osiris_home)
@@ -1079,6 +1129,8 @@ def probe_ledger(osiris_home: Path | str | None = None) -> ProbeReceipt:
             all_ok = False
         state = "INTACT" if report.intact else "BROKEN"
         lines.append(f"{label}_ledger: {state} ({report.detail})")
+
+    lines.extend(_exchange_counter_lines(home / "living"))
 
     orphan_count, orphan_names = _count_orphan_runs(home)
     if orphan_count > 0:
@@ -1473,6 +1525,7 @@ class Probes:
                 "Note:         no exchange log here yet; a console that has talked before is "
                 "reading another data home"
             )
+        out_lines.extend(_exchange_counter_lines(self.living_home))
         return {
             "name": "ledger",
             "cmd": f"verify {resolved_path} hash chain",
