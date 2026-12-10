@@ -3281,6 +3281,15 @@ def _ask_brief_field(field, ask, rules=None):
         print(f"   ▲ {problem}\n     e.g. {rules.EXAMPLES[field]}  (0 cancels)")
 
 
+def _note_operation(subject, state, detail=""):
+    """Tell the conversation what code observed (osiris_cli.operation_states); never fatal."""
+    try:
+        from osiris_cli import operation_states
+        operation_states.note(subject, state, detail)
+    except Exception:  # noqa: BLE001 - a record of the session must not break the console
+        pass
+
+
 def _experiment(text: str = ""):
     """'/experiment [question]': a guided, simulator-first experiment brief
     (experiments.py). Six short answers; 0 cancels. Saved as a draft plan --
@@ -3357,6 +3366,7 @@ def _experiment(text: str = ""):
                                                                   "One per line, empty line when done."))
     except KeyboardInterrupt:
         print("[*] Brief cancelled -- nothing saved.\n")
+        _note_operation("experiment brief", "CANCELED", "brief cancelled, nothing saved")
         return
     b = experiments.new_brief(question, hypothesis, system, variables, metric, controls)
     probs = experiments.problems(b)
@@ -3370,8 +3380,10 @@ def _experiment(text: str = ""):
     print(ui.panel("EXPERIMENT BRIEF", inner.facts(rows).split("\n"), tone="model"))
     if _ask(" [1] Save brief  [0] Discard: ") != "1":
         print("[*] Discarded -- nothing saved.\n")
+        _note_operation("experiment brief", "CANCELED", "discarded, nothing saved")
         return
     b = experiments.save(b)
+    _note_operation("experiment brief", "PROPOSED", f"draft brief #{b['id']} saved; nothing was run")
     session_state.set_focus(b["question"], "research", f"experiment brief #{b['id']}")
     print(f"\n[*] Saved experiment brief #{b['id']}{' (incomplete)' if probs else ''}. Nothing was run.")
     _pending_suggestions.clear()
