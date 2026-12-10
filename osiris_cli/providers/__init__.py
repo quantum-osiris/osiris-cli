@@ -137,6 +137,13 @@ from .tket_wrapper import (
     TketCompilationResult,
     compile_for_quantinuum,
 )
+from .dnalang_tket import (
+    CanonicalDnaLangError,
+    CanonicalTketResult,
+    CanonicalToolchainUnavailable,
+    UnsupportedForTket,
+    compile_canonical,
+)
 from .bluequbit_adapter import (
     BlueQubitConfig,
     BlueQubitDisposition,
@@ -149,6 +156,11 @@ from .bluequbit_adapter import (
 )
 
 __all__.extend([
+    "CanonicalDnaLangError",
+    "CanonicalTketResult",
+    "CanonicalToolchainUnavailable",
+    "UnsupportedForTket",
+    "compile_canonical",
     "BlueQubitConfig",
     "BlueQubitDisposition",
     "BlueQubitGovernanceError",

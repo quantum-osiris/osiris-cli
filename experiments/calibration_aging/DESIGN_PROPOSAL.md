@@ -1,5 +1,10 @@
 # Calibration aging and echo ranking: design proposal (PROPOSED, gate G0 draft)
 
+> **Superseded on 2026-12-09 by `PROTOCOL_CANDIDATE.md` (S117 WP-07).** The candidate recalculates this design
+> from measured acquisition cost and development-data variance (`design_calc.py`). It replaces this file's §3–§5.
+> **Correction:** §1 says the frozen snapshot was 6–9 days old in W1–W6. Measured from its capture time, it was
+> 6.04–14.36 days old (`design_calc.json`). This file is otherwise left as written.
+
 - **Status:** PROPOSED. This is a design, not a preregistration. It becomes one only when its endpoints, analysis
   code and placement sets are frozen and committed, and pushed to GitHub before any window is staged (see §8).
 - **Hardware:** none requested. Every physical QPU job needs operator approval (gate G3).
