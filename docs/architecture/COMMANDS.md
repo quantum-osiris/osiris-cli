@@ -68,6 +68,7 @@ Generated from `osiris_cli/command_registry.py` by `python -m osiris_cli.command
 | `/ingest`, `ingest` | `/ingest <path>`<br>`/ingest verify <sha256>` | console | LOCAL_STATE | none |
 | `/digest`, `digest` | `/digest <filepath>` | console | LOCAL_STATE | none |
 | `/retrieval` | `/retrieval [subcommand]` | repl | LOCAL_STATE | none |
+| `/google`, `google` | `/google [subcommand]` | repl | NETWORK | none |
 | `/gap` | `/gap [outcome]` | console | LOCAL_STATE | none |
 | `/gaps` | `/gaps` | console | READ_ONLY | none |
 | `/ignite`, `ignite` | `/ignite` | repl | LOCAL_STATE | none |
@@ -126,4 +127,4 @@ Generated from `osiris_cli/command_registry.py` by `python -m osiris_cli.command
 | `/publish`, `publish` | `/publish [file]` | repl | EXTERNAL_WRITE | none |
 | `/q`, `/exit`, `/quit`, `exit`, `quit` | `/exit`<br>`/quit` | session | SESSION | none |
 
-120 commands. By risk: READ_ONLY 51, SESSION 9, LOCAL_MODEL 10, LOCAL_STATE 25, PROPOSE 3, SUBPROCESS 13, NETWORK 6, WORKSPACE_WRITE 1, SOFTWARE_UPDATE 1, EXTERNAL_WRITE 1.
+121 commands. By risk: READ_ONLY 51, SESSION 9, LOCAL_MODEL 10, LOCAL_STATE 25, PROPOSE 3, SUBPROCESS 13, NETWORK 7, WORKSPACE_WRITE 1, SOFTWARE_UPDATE 1, EXTERNAL_WRITE 1.

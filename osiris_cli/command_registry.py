@@ -238,6 +238,12 @@ SPECS: Tuple[CommandSpec, ...] = (
         "verify, query, unload. Ranks evidence capsules only, never truth verdicts"),
        subcommands=("status", "load-scifact", "build-index", "run", "evaluate", "capsule", "verify", "query", "unload"),
        repl_branch=True),
+    _c("/google", "repl", RES, "NETWORK", "none",
+       ("/google [subcommand]", "Read-only Google Drive, Notebooks and Gmail knowledge connector: status, "
+        "drive, ingest-drive, notebooks, gmail, ingest-gmail, mcp. Secret-screened, learnable=False"),
+       subcommands=("status", "drive", "ingest-drive", "notebooks", "gmail", "ingest-gmail", "mcp"),
+       aliases=("google",),
+       repl_branch=True),
     # ── Plan and build ───────────────────────────────────────────────────────────────────────────
     _c("/gap", "console", BUILD, "LOCAL_STATE", "none", ("/gap [outcome]", "Guided capability-gap draft (inert until activated)")),
     _c("/gaps", "console", BUILD, "READ_ONLY", "none", ("/gaps", "Review gap drafts; activation is explicit")),
