@@ -13,7 +13,10 @@ from .edge_ipc_client import (
     check_bridge_health,
     check_ledger_readiness,
     enroll_edge_key,
+    node_alpha_line,
+    node_alpha_status,
     send_osiris_intent,
+    verify_execution,
 )
 
 
@@ -51,21 +54,38 @@ class OSIRISCommandRouter:
                 print("[-] Error: Missing bridge subcommand.")
                 print("    Usage: osiris bridge status")
                 print("    Usage: osiris bridge readyz")
+                print("    Usage: osiris bridge verify")
                 print("    Usage: osiris bridge enroll [node_id]")
                 print('    Usage: osiris bridge intent "Your task here"')
                 return 1
 
             subcommand = self.args[1].lower()
             if subcommand == "status":
-                print("[*] Polling local Android LiteRT-LM bridge health...")
+                # Exit 0 means the bridge's transport answered. /healthz is unauthenticated, so this is
+                # never a statement that Node Alpha is available: the Node Alpha line says that.
+                print("[*] Polling the Android bridge's /healthz (unauthenticated)...")
                 result = check_bridge_health(base_url=self.base_url)
                 if result["status"] == "ONLINE":
-                    print("[+] Bridge Status: ONLINE (Hardware Accelerated)")
+                    print("[+] Bridge transport: REACHABLE (a service answered /healthz; not authenticated)")
                     print(f"    Details: {json.dumps(result['details'], indent=2)}")
-                    return 0
-                print("[-] Bridge Status: OFFLINE or Unresponsive")
-                print(f"    Reason: {result.get('error', 'unknown')}")
-                return 1
+                else:
+                    print("[-] Bridge transport: UNREACHABLE")
+                    print(f"    Reason: {result.get('error', 'unknown')}")
+                print(f"    {node_alpha_line(node_alpha_status(base_url=self.base_url, key_dir=self.key_dir))}")
+                return 0 if result["status"] == "ONLINE" else 1
+
+            if subcommand == "verify":
+                # Authenticated execution: the bridge's deterministic Bell self-test, attested by the
+                # Alpha key pinned on this machine. The phone appends one self-test ledger row.
+                print("[*] Running the bridge's Bell self-test and checking its attestation...")
+                res = verify_execution(base_url=self.base_url, key_dir=self.key_dir)
+                if res.get("verified"):
+                    print(f"[+] Execution attested by the pinned Node Alpha key "
+                          f"(receipt {str(res.get('receipt_sha256'))[:16]}, class {res.get('execution_class')})")
+                else:
+                    print(f"[-] Not verified: {res.get('reason')}")
+                print(f"    {node_alpha_line(node_alpha_status(base_url=self.base_url, key_dir=self.key_dir))}")
+                return 0 if res.get("verified") else 1
 
             if subcommand == "readyz":
                 print("[*] Verifying SHA-256 hash-chained evidence ledger integrity on Android bridge...")
