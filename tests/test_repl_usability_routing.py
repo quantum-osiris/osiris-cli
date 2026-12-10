@@ -22,6 +22,7 @@ import hashlib
 import json
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -86,6 +87,10 @@ def isolated_home(tmp_path, monkeypatch):
     monkeypatch.setenv("OSIRIS_HOME", str(home / ".osiris"))
     monkeypatch.delenv("OSIRIS_CHAT_MODEL", raising=False)
     monkeypatch.delenv("OSIRIS_CODE_MODEL", raising=False)
+    # A workstation, whatever runs the test: a CI runner with little free RAM would otherwise get
+    # the edge low-RAM guard (-0.35 for 7B+) and different role defaults.
+    monkeypatch.setattr(probes_mod, "probe_substrate",
+                        lambda *a, **k: SimpleNamespace(is_termux=False, free_ram_mb=16384))
     saved = (otc.CHAT_MODEL, otc.CODE_MODEL, dict(otc.MODEL_ROUTING))
     yield home
     otc.CHAT_MODEL, otc.CODE_MODEL = saved[0], saved[1]

@@ -690,8 +690,14 @@ def test_r4_protege_mentor_routing_keeps_the_coder_default_on_small_samples(tmp_
             installed=["gemma3:4b", "qwen2.5-coder:7b"],
             bench_dir=str(tmp_path),
         )
-        assert otc.CODE_MODEL == "qwen2.5-coder:7b"
-        assert otc.CHAT_MODEL == "qwen2.5-coder:7b"
+        # The bench evidence changed nothing: both roles are what the router picks with no bench
+        # ledger at all (role priors, substrate guard and local stats are this machine's either way).
+        from osiris_cli import evidence_router
+        no_bench = str(tmp_path / "no-bench")
+        for role, model in (("architect", otc.CHAT_MODEL), ("code", otc.CODE_MODEL)):
+            base = evidence_router.select_for_role(role, installed=["gemma3:4b", "qwen2.5-coder:7b"],
+                                                   bench_dir=no_bench)
+            assert model == base.model, role
         assert otc.SYNTHESIS_MAX_TOKENS >= 4096
     finally:
         otc.CHAT_MODEL, otc.CODE_MODEL = saved_chat, saved_code
