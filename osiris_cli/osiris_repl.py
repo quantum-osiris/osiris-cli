@@ -2852,6 +2852,9 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         from osiris_cli.quantinuum_cli import handle_repl_quantinuum
         tail_q = line_clean[len(parts[0]):].strip()
         print(handle_repl_quantinuum(tail_q))
+    elif cmd in ("/tasks", "/resume", "/reconcile", "/agents", "/doctor", "/compile", "/nexus") or (
+            cmd == "/research" and len(parts) > 1 and parts[1].lower() in ("show", "verify")):
+        print("\n" + run_capability_command(cmd, line_clean[len(parts[0]):].strip()) + "\n")
     elif cmd in ("/help", "help", "?"):
         display_help()
     elif otc is not None and otc.run_command(line_clean):
@@ -2865,6 +2868,33 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
     else:
         # Multi-line text that happens to start with "/" (a pasted log) is conversation.
         handle_livlm_prompt(state, line_clean)
+
+
+def _speaking_gate_reading():
+    living = get_living()
+    g = living.gate()
+    return g["open"], living.gate_note(g)
+
+
+def run_capability_command(cmd: str, rest: str) -> str:
+    """S118 P1: /tasks, /resume, /reconcile, /agents, /doctor, /compile, /nexus and /research show|verify,
+    each an adapter over an existing module (osiris_cli/repl_capabilities.py)."""
+    from osiris_cli import repl_capabilities as caps
+    if cmd == "/tasks":
+        return caps.tasks(rest)
+    if cmd == "/resume":
+        return caps.resume(rest)
+    if cmd == "/reconcile":
+        return caps.reconcile(rest)
+    if cmd == "/agents":
+        return caps.agents(rest)
+    if cmd == "/doctor":
+        return caps.doctor(rest, workspace=os.getcwd(), gate=_speaking_gate_reading)
+    if cmd == "/compile":
+        return caps.compile_command(rest, root=os.getcwd())
+    if cmd == "/nexus":
+        return caps.nexus(rest)
+    return caps.research(rest)
 
 
 def capsule_command_argv(line: str) -> Optional[List[str]]:
