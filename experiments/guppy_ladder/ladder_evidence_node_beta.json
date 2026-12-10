@@ -1,0 +1,740 @@
+{
+  "all_rungs_reference_matched": true,
+  "alpha_per_binomial_test": 0.0001,
+  "base_seed": 20261209,
+  "execution_tier": "LOCAL_SIMULATOR (selene-sim); no Quantinuum submission",
+  "rungs": [
+    {
+      "constructs": [
+        "allocate",
+        "x",
+        "measure",
+        "result"
+      ],
+      "highest_stage_passed": "REFERENCE_MATCHED",
+      "n_qubits": 1,
+      "reference": "X|0> = |1>: m = 1 on every shot",
+      "rung": "single_qubit",
+      "stages": {
+        "COMPILED": {
+          "api": "GuppyFunctionDefinition.compile -> hugr.package.Package",
+          "byte_identical_on_recompile": true,
+          "hugr_envelope_bytes": 5643,
+          "hugr_envelope_sha256": "fa44c05c47ee5a639c201a441dba55edd38e7d1a6568ad3dbff0d36e1ab6f209",
+          "status": "PASS"
+        },
+        "IR_VALIDATED": {
+          "status": "PASS",
+          "validators": {
+            "hugr.cli.validate": "PASS",
+            "selene_hugr_qis_compiler.check_hugr": "PASS"
+          }
+        },
+        "REFERENCE_MATCHED": {
+          "checks": {
+            "selene_sim.Quest": [
+              {
+                "check": "m == 1",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              }
+            ],
+            "selene_sim.Stim": [
+              {
+                "check": "m == 1",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              }
+            ]
+          },
+          "status": "PASS"
+        },
+        "SIMULATOR_EXECUTED": {
+          "api": "selene_sim.build(...).run_shots(simulator, n_qubits, n_shots, random_seed)",
+          "build_seconds": 0.393,
+          "simulators": {
+            "selene_sim.Quest": {
+              "counts": {
+                "m=1": 2000
+              },
+              "n_shots": 2000,
+              "random_seed": 20261209,
+              "shots_sha256": "c9610e7d0f5d087c7ff44e474bfdc6bc1763aa0258c70b73cddc58931f96e35b",
+              "status": "PASS"
+            },
+            "selene_sim.Stim": {
+              "counts": {
+                "m=1": 2000
+              },
+              "n_shots": 2000,
+              "random_seed": 20261209,
+              "shots_sha256": "c9610e7d0f5d087c7ff44e474bfdc6bc1763aa0258c70b73cddc58931f96e35b",
+              "status": "PASS"
+            }
+          },
+          "status": "PASS"
+        },
+        "SOURCE_GENERATED": {
+          "classification": "STATIC (ast.parse only; not compilation)",
+          "file": "guppy_single_qubit.py",
+          "source_sha256": "9e658d0d4346f40b8f06371ade017b1a8f7dce18a30cf7f0d045fae6e74891f4",
+          "status": "PASS"
+        }
+      }
+    },
+    {
+      "constructs": [
+        "h",
+        "cx"
+      ],
+      "highest_stage_passed": "REFERENCE_MATCHED",
+      "n_qubits": 2,
+      "reference": "(|00> + |11>)/sqrt2: a = b on every shot, P(a = 1) = 1/2",
+      "rung": "bell",
+      "stages": {
+        "COMPILED": {
+          "api": "GuppyFunctionDefinition.compile -> hugr.package.Package",
+          "byte_identical_on_recompile": true,
+          "hugr_envelope_bytes": 5915,
+          "hugr_envelope_sha256": "0ae571d01ac742ae9eb2da941276e01f4c0b80ca2e0c56628621331113e01321",
+          "status": "PASS"
+        },
+        "IR_VALIDATED": {
+          "status": "PASS",
+          "validators": {
+            "hugr.cli.validate": "PASS",
+            "selene_hugr_qis_compiler.check_hugr": "PASS"
+          }
+        },
+        "REFERENCE_MATCHED": {
+          "checks": {
+            "selene_sim.Quest": [
+              {
+                "check": "a == b",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              },
+              {
+                "alpha": 0.0001,
+                "check": "P(a=1) = 1/2",
+                "k": 992,
+                "key": "a",
+                "kind": "EXACT_BINOMIAL_TWO_SIDED",
+                "n": 2000,
+                "p_hat": 0.496,
+                "p_reference": 0.5,
+                "p_value": 0.737325039871437,
+                "pass": true
+              }
+            ],
+            "selene_sim.Stim": [
+              {
+                "check": "a == b",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              },
+              {
+                "alpha": 0.0001,
+                "check": "P(a=1) = 1/2",
+                "k": 1000,
+                "key": "a",
+                "kind": "EXACT_BINOMIAL_TWO_SIDED",
+                "n": 2000,
+                "p_hat": 0.5,
+                "p_reference": 0.5,
+                "p_value": 0.9999999999992933,
+                "pass": true
+              }
+            ]
+          },
+          "status": "PASS"
+        },
+        "SIMULATOR_EXECUTED": {
+          "api": "selene_sim.build(...).run_shots(simulator, n_qubits, n_shots, random_seed)",
+          "build_seconds": 0.247,
+          "simulators": {
+            "selene_sim.Quest": {
+              "counts": {
+                "a=0,b=0": 1008,
+                "a=1,b=1": 992
+              },
+              "n_shots": 2000,
+              "random_seed": 20261210,
+              "shots_sha256": "b4290a62b1ffe47fd5ddc6a1e777cf763b64a083113a2285fd8bf7b3ccaa6958",
+              "status": "PASS"
+            },
+            "selene_sim.Stim": {
+              "counts": {
+                "a=0,b=0": 1000,
+                "a=1,b=1": 1000
+              },
+              "n_shots": 2000,
+              "random_seed": 20261210,
+              "shots_sha256": "e789b06ee8581b102b988cbe432c451df87e8a25c00e8189b821ceeb902a66cc",
+              "status": "PASS"
+            }
+          },
+          "status": "PASS"
+        },
+        "SOURCE_GENERATED": {
+          "classification": "STATIC (ast.parse only; not compilation)",
+          "file": "guppy_bell.py",
+          "source_sha256": "3d18dc25c37c3d2146c2ed78f1a11952ea1ec482743550df7597dc84641d040a",
+          "status": "PASS"
+        }
+      }
+    },
+    {
+      "constructs": [
+        "3-qubit entanglement"
+      ],
+      "highest_stage_passed": "REFERENCE_MATCHED",
+      "n_qubits": 3,
+      "reference": "(|000> + |111>)/sqrt2: q0 = q1 = q2 on every shot, P(q0 = 1) = 1/2",
+      "rung": "ghz3",
+      "stages": {
+        "COMPILED": {
+          "api": "GuppyFunctionDefinition.compile -> hugr.package.Package",
+          "byte_identical_on_recompile": true,
+          "hugr_envelope_bytes": 6084,
+          "hugr_envelope_sha256": "72089ada120c483b9d6b4f18bd9721f25ae43510b7ffad2da3fe04d6e07082fd",
+          "status": "PASS"
+        },
+        "IR_VALIDATED": {
+          "status": "PASS",
+          "validators": {
+            "hugr.cli.validate": "PASS",
+            "selene_hugr_qis_compiler.check_hugr": "PASS"
+          }
+        },
+        "REFERENCE_MATCHED": {
+          "checks": {
+            "selene_sim.Quest": [
+              {
+                "check": "q0 == q1 == q2",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              },
+              {
+                "alpha": 0.0001,
+                "check": "P(q0=1) = 1/2",
+                "k": 991,
+                "key": "q0",
+                "kind": "EXACT_BINOMIAL_TWO_SIDED",
+                "n": 2000,
+                "p_hat": 0.4955,
+                "p_reference": 0.5,
+                "p_value": 0.7038578288243462,
+                "pass": true
+              }
+            ],
+            "selene_sim.Stim": [
+              {
+                "check": "q0 == q1 == q2",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              },
+              {
+                "alpha": 0.0001,
+                "check": "P(q0=1) = 1/2",
+                "k": 999,
+                "key": "q0",
+                "kind": "EXACT_BINOMIAL_TWO_SIDED",
+                "n": 2000,
+                "p_hat": 0.4995,
+                "p_reference": 0.5,
+                "p_value": 0.9821609888534389,
+                "pass": true
+              }
+            ]
+          },
+          "status": "PASS"
+        },
+        "SIMULATOR_EXECUTED": {
+          "api": "selene_sim.build(...).run_shots(simulator, n_qubits, n_shots, random_seed)",
+          "build_seconds": 0.183,
+          "simulators": {
+            "selene_sim.Quest": {
+              "counts": {
+                "q0=0,q1=0,q2=0": 1009,
+                "q0=1,q1=1,q2=1": 991
+              },
+              "n_shots": 2000,
+              "random_seed": 20261211,
+              "shots_sha256": "f085e98e91d7e5f58331845ebee9c04b8188daa000f75a7d3e7adda34121b2a6",
+              "status": "PASS"
+            },
+            "selene_sim.Stim": {
+              "counts": {
+                "q0=0,q1=0,q2=0": 1001,
+                "q0=1,q1=1,q2=1": 999
+              },
+              "n_shots": 2000,
+              "random_seed": 20261211,
+              "shots_sha256": "241519ad2f3bf2f30ca8f98beaeaac2171eda0d00a811d5607cbf54fb14309c0",
+              "status": "PASS"
+            }
+          },
+          "status": "PASS"
+        },
+        "SOURCE_GENERATED": {
+          "classification": "STATIC (ast.parse only; not compilation)",
+          "file": "guppy_ghz3.py",
+          "source_sha256": "9b75af13becc8f6b7f73e3383478e5792f64bde0d1902becb66f6ffa51b5dac3",
+          "status": "PASS"
+        }
+      }
+    },
+    {
+      "constructs": [
+        "ry(angle)",
+        "angle literal"
+      ],
+      "highest_stage_passed": "REFERENCE_MATCHED",
+      "n_qubits": 1,
+      "reference": "Ry(pi * 0.6666666666666666)|0>: P(m = 1) = sin^2(theta/2) = 0.7499999999999999",
+      "rung": "parameterized_rotation",
+      "stages": {
+        "COMPILED": {
+          "api": "GuppyFunctionDefinition.compile -> hugr.package.Package",
+          "byte_identical_on_recompile": true,
+          "hugr_envelope_bytes": 6012,
+          "hugr_envelope_sha256": "d5aa3d86ff61d12709fe4f03cf06e8c984ca49e35b70cca38a2d73cc8495f7bf",
+          "status": "PASS"
+        },
+        "IR_VALIDATED": {
+          "status": "PASS",
+          "validators": {
+            "hugr.cli.validate": "PASS",
+            "selene_hugr_qis_compiler.check_hugr": "PASS"
+          }
+        },
+        "REFERENCE_MATCHED": {
+          "checks": {
+            "selene_sim.Quest": [
+              {
+                "alpha": 0.0001,
+                "check": "P(m=1) = sin^2(theta/2)",
+                "k": 1493,
+                "key": "m",
+                "kind": "EXACT_BINOMIAL_TWO_SIDED",
+                "n": 2000,
+                "p_hat": 0.7465,
+                "p_reference": 0.7499999999999999,
+                "p_value": 0.717760771363888,
+                "pass": true
+              }
+            ]
+          },
+          "status": "PASS"
+        },
+        "SIMULATOR_EXECUTED": {
+          "api": "selene_sim.build(...).run_shots(simulator, n_qubits, n_shots, random_seed)",
+          "build_seconds": 0.15,
+          "simulators": {
+            "selene_sim.Quest": {
+              "counts": {
+                "m=0": 507,
+                "m=1": 1493
+              },
+              "n_shots": 2000,
+              "random_seed": 20261212,
+              "shots_sha256": "0580668297c5fde62cc933518f0341147e7ba3154ec64c2c4b62046f2585ea08",
+              "status": "PASS"
+            },
+            "selene_sim.Stim": {
+              "error": "SelenePanicError: RXY(q0=0, theta=2.0943951023931953, phi=1.5707963267948966) is not representable in stabiliser form. Theta must be an (approximate) multiple of pi/2 for Clifford operations.",
+              "status": "UNSUPPORTED_BY_SIMULATOR"
+            }
+          },
+          "status": "PASS"
+        },
+        "SOURCE_GENERATED": {
+          "classification": "STATIC (ast.parse only; not compilation)",
+          "file": "guppy_parameterized_rotation.py",
+          "source_sha256": "58aeafc2075c1e2f3fbc58443bef590121ef3a8e2d17316246b0bf9130ea44c0",
+          "status": "PASS"
+        }
+      }
+    },
+    {
+      "constructs": [
+        "project_z (mid-circuit, qubit kept)"
+      ],
+      "highest_stage_passed": "REFERENCE_MATCHED",
+      "n_qubits": 1,
+      "reference": "H|0>, non-destructive Z measurement, then a second Z measurement: m1 = m2 on every shot (collapse), P(m1 = 1) = 1/2",
+      "rung": "mid_circuit_measurement",
+      "stages": {
+        "COMPILED": {
+          "api": "GuppyFunctionDefinition.compile -> hugr.package.Package",
+          "byte_identical_on_recompile": true,
+          "hugr_envelope_bytes": 5879,
+          "hugr_envelope_sha256": "87d897616dbef47cc73b767f9d06ea0b27d92a328a86234eaefbad3c2888cb84",
+          "status": "PASS"
+        },
+        "IR_VALIDATED": {
+          "status": "PASS",
+          "validators": {
+            "hugr.cli.validate": "PASS",
+            "selene_hugr_qis_compiler.check_hugr": "PASS"
+          }
+        },
+        "REFERENCE_MATCHED": {
+          "checks": {
+            "selene_sim.Quest": [
+              {
+                "check": "m1 == m2",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              },
+              {
+                "alpha": 0.0001,
+                "check": "P(m1=1) = 1/2",
+                "k": 992,
+                "key": "m1",
+                "kind": "EXACT_BINOMIAL_TWO_SIDED",
+                "n": 2000,
+                "p_hat": 0.496,
+                "p_reference": 0.5,
+                "p_value": 0.737325039871437,
+                "pass": true
+              }
+            ],
+            "selene_sim.Stim": [
+              {
+                "check": "m1 == m2",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              },
+              {
+                "alpha": 0.0001,
+                "check": "P(m1=1) = 1/2",
+                "k": 998,
+                "key": "m1",
+                "kind": "EXACT_BINOMIAL_TWO_SIDED",
+                "n": 2000,
+                "p_hat": 0.499,
+                "p_reference": 0.5,
+                "p_value": 0.9465186089416723,
+                "pass": true
+              }
+            ]
+          },
+          "status": "PASS"
+        },
+        "SIMULATOR_EXECUTED": {
+          "api": "selene_sim.build(...).run_shots(simulator, n_qubits, n_shots, random_seed)",
+          "build_seconds": 0.154,
+          "simulators": {
+            "selene_sim.Quest": {
+              "counts": {
+                "m1=0,m2=0": 1008,
+                "m1=1,m2=1": 992
+              },
+              "n_shots": 2000,
+              "random_seed": 20261213,
+              "shots_sha256": "081cf241a2a19725f108ffc4c080f279462019578f6f6444c23c4865bc43d3a0",
+              "status": "PASS"
+            },
+            "selene_sim.Stim": {
+              "counts": {
+                "m1=0,m2=0": 1002,
+                "m1=1,m2=1": 998
+              },
+              "n_shots": 2000,
+              "random_seed": 20261213,
+              "shots_sha256": "81e2ddcd193a409f71ab2345792328174586f8623409ced0a0abeeef66ff5931",
+              "status": "PASS"
+            }
+          },
+          "status": "PASS"
+        },
+        "SOURCE_GENERATED": {
+          "classification": "STATIC (ast.parse only; not compilation)",
+          "file": "guppy_mid_circuit_measurement.py",
+          "source_sha256": "94ee055f2e705805037e7d9bbfbed8cc6e366ffc4d93f6ddef62869bd1199f14",
+          "status": "PASS"
+        }
+      }
+    },
+    {
+      "constructs": [
+        "if on measured bool",
+        "conditional x",
+        "conditional z"
+      ],
+      "highest_stage_passed": "REFERENCE_MATCHED",
+      "n_qubits": 3,
+      "reference": "Teleport Ry(pi * 0.6666666666666666)|0> with conditional X and Z corrections: in each of the four (m_src, m_a) branches P(out = 1) = 0.7499999999999999; without the X correction the m_a = 1 branches would give 0.2500000000000001",
+      "rung": "classical_feed_forward",
+      "stages": {
+        "COMPILED": {
+          "api": "GuppyFunctionDefinition.compile -> hugr.package.Package",
+          "byte_identical_on_recompile": true,
+          "hugr_envelope_bytes": 7239,
+          "hugr_envelope_sha256": "e020bc0617b30bcc4cb38be2af7fb6818d2f9a48ad90dd4b5b57d2e1b50559f2",
+          "status": "PASS"
+        },
+        "IR_VALIDATED": {
+          "status": "PASS",
+          "validators": {
+            "hugr.cli.validate": "PASS",
+            "selene_hugr_qis_compiler.check_hugr": "PASS"
+          }
+        },
+        "REFERENCE_MATCHED": {
+          "checks": {
+            "selene_sim.Quest": [
+              {
+                "alpha": 0.0001,
+                "check": "P(out=1 | m_src=0, m_a=0) = sin^2(theta/2)",
+                "k": 385,
+                "key": "out",
+                "kind": "EXACT_BINOMIAL_TWO_SIDED",
+                "n": 509,
+                "p_hat": 0.756385068762279,
+                "p_reference": 0.7499999999999999,
+                "p_value": 0.7590564276909985,
+                "pass": true
+              },
+              {
+                "alpha": 0.0001,
+                "check": "P(out=1 | m_src=0, m_a=1) = sin^2(theta/2)",
+                "k": 361,
+                "key": "out",
+                "kind": "EXACT_BINOMIAL_TWO_SIDED",
+                "n": 499,
+                "p_hat": 0.7234468937875751,
+                "p_reference": 0.7499999999999999,
+                "p_value": 0.17882302912875517,
+                "pass": true
+              },
+              {
+                "alpha": 0.0001,
+                "check": "P(out=1 | m_src=1, m_a=0) = sin^2(theta/2)",
+                "k": 372,
+                "key": "out",
+                "kind": "EXACT_BINOMIAL_TWO_SIDED",
+                "n": 493,
+                "p_hat": 0.7545638945233266,
+                "p_reference": 0.7499999999999999,
+                "p_value": 0.8354189039320529,
+                "pass": true
+              },
+              {
+                "alpha": 0.0001,
+                "check": "P(out=1 | m_src=1, m_a=1) = sin^2(theta/2)",
+                "k": 386,
+                "key": "out",
+                "kind": "EXACT_BINOMIAL_TWO_SIDED",
+                "n": 499,
+                "p_hat": 0.7735470941883767,
+                "p_reference": 0.7499999999999999,
+                "p_value": 0.23468237160043742,
+                "pass": true
+              }
+            ]
+          },
+          "status": "PASS"
+        },
+        "SIMULATOR_EXECUTED": {
+          "api": "selene_sim.build(...).run_shots(simulator, n_qubits, n_shots, random_seed)",
+          "build_seconds": 0.446,
+          "simulators": {
+            "selene_sim.Quest": {
+              "counts": {
+                "m_a=0,m_src=0,out=0": 124,
+                "m_a=0,m_src=0,out=1": 385,
+                "m_a=0,m_src=1,out=0": 121,
+                "m_a=0,m_src=1,out=1": 372,
+                "m_a=1,m_src=0,out=0": 138,
+                "m_a=1,m_src=0,out=1": 361,
+                "m_a=1,m_src=1,out=0": 113,
+                "m_a=1,m_src=1,out=1": 386
+              },
+              "n_shots": 2000,
+              "random_seed": 20261214,
+              "shots_sha256": "bdf9f68ca1e62c7246ef42c7ed6c62ebe698dd7d0a03946fc28dd560ed0e8bb0",
+              "status": "PASS"
+            },
+            "selene_sim.Stim": {
+              "error": "SelenePanicError: RXY(q0=0, theta=2.0943951023931953, phi=1.5707963267948966) is not representable in stabiliser form. Theta must be an (approximate) multiple of pi/2 for Clifford operations.",
+              "status": "UNSUPPORTED_BY_SIMULATOR"
+            }
+          },
+          "status": "PASS"
+        },
+        "SOURCE_GENERATED": {
+          "classification": "STATIC (ast.parse only; not compilation)",
+          "file": "guppy_classical_feed_forward.py",
+          "source_sha256": "582b848d233e45ebb3fb5385da98e11a66110b596a3d8fb4d8319029c19f4011",
+          "status": "PASS"
+        }
+      }
+    },
+    {
+      "constructs": [
+        "ancilla syndrome extraction",
+        "decoder as feed-forward"
+      ],
+      "highest_stage_passed": "REFERENCE_MATCHED",
+      "n_qubits": 5,
+      "reference": "3-qubit bit-flip code on |000> with an injected X on d1: syndrome (Z0Z1, Z1Z2) = (1, 1) on every shot, and the decoded correction returns the data to 000 on every shot",
+      "rung": "stabilizer_syndrome_extraction",
+      "stages": {
+        "COMPILED": {
+          "api": "GuppyFunctionDefinition.compile -> hugr.package.Package",
+          "byte_identical_on_recompile": true,
+          "hugr_envelope_bytes": 7655,
+          "hugr_envelope_sha256": "b6290138bdd837b5adea72edc007b9cde5c0e76587a337078e526f3a9ffbae3f",
+          "status": "PASS"
+        },
+        "IR_VALIDATED": {
+          "status": "PASS",
+          "validators": {
+            "hugr.cli.validate": "PASS",
+            "selene_hugr_qis_compiler.check_hugr": "PASS"
+          }
+        },
+        "REFERENCE_MATCHED": {
+          "checks": {
+            "selene_sim.Quest": [
+              {
+                "check": "syndrome == (1, 1)",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              },
+              {
+                "check": "data == 000 after correction",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              }
+            ],
+            "selene_sim.Stim": [
+              {
+                "check": "syndrome == (1, 1)",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              },
+              {
+                "check": "data == 000 after correction",
+                "kind": "EXACT_EVERY_SHOT",
+                "n": 2000,
+                "pass": true,
+                "violations": 0
+              }
+            ]
+          },
+          "status": "PASS"
+        },
+        "SIMULATOR_EXECUTED": {
+          "api": "selene_sim.build(...).run_shots(simulator, n_qubits, n_shots, random_seed)",
+          "build_seconds": 0.488,
+          "simulators": {
+            "selene_sim.Quest": {
+              "counts": {
+                "d0=0,d1=0,d2=0,s0=1,s1=1": 2000
+              },
+              "n_shots": 2000,
+              "random_seed": 20261215,
+              "shots_sha256": "85b4dc1746d377351d717f579f1c98235eae6d4d82dd03e07d99598715f13102",
+              "status": "PASS"
+            },
+            "selene_sim.Stim": {
+              "counts": {
+                "d0=0,d1=0,d2=0,s0=1,s1=1": 2000
+              },
+              "n_shots": 2000,
+              "random_seed": 20261215,
+              "shots_sha256": "85b4dc1746d377351d717f579f1c98235eae6d4d82dd03e07d99598715f13102",
+              "status": "PASS"
+            }
+          },
+          "status": "PASS"
+        },
+        "SOURCE_GENERATED": {
+          "classification": "STATIC (ast.parse only; not compilation)",
+          "file": "guppy_stabilizer_syndrome_extraction.py",
+          "source_sha256": "25bb6fb39484214d148441a89ec064681bcad0ae056bed554a305da1ab3f5f7e",
+          "status": "PASS"
+        }
+      }
+    }
+  ],
+  "schema": "osiris.guppy_ladder/1",
+  "shots_per_rung": 2000,
+  "started_utc": "2026-12-10T00:43:03Z",
+  "static_paths_not_counted_as_compilation_or_selene": [
+    {
+      "classification": "STATIC_AST_PARSE",
+      "note": "Python ast walk of @guppy source; the Guppy compiler is never invoked",
+      "path": "osiris_cli.providers.local_qccd.parse_guppy_ast"
+    },
+    {
+      "classification": "STATIC_AST_PARSE",
+      "note": "lowers the parse_guppy_ast result to OpenQASM 2; not Guppy compilation",
+      "path": "osiris_cli.providers.tket_wrapper._lower_guppy_to_qasm2"
+    },
+    {
+      "classification": "LOCAL_SUBSTITUTE",
+      "note": "OSIRIS trajectory noise model; not selene-sim",
+      "path": "osiris_cli.quantinuum_gate.verify_quantinuum_circuit(emulate='qccd')"
+    }
+  ],
+  "toolchain": {
+    "guppylang": "0.21.6",
+    "guppylang-internals": "0.25.0",
+    "hugr": "0.14.4",
+    "machine": "x86_64",
+    "python": "3.14.4",
+    "selene-core": "0.2.11",
+    "selene-hugr-qis-compiler": "0.2.11",
+    "selene-sim": "0.2.18",
+    "selene_sim.__version__ (module attribute)": "0.2.10"
+  },
+  "unsupported_constructs": [
+    {
+      "construct": "timed delay / dynamical-decoupling idle",
+      "evidence": "none of ['delay', 'wait', 'idle', 'sleep'] on ['guppylang.std.quantum', 'guppylang.std.qsystem', 'guppylang.std.qsystem.functional'] (attribute lookup on the installed modules)",
+      "status": "NO_GUPPY_CONSTRUCT"
+    },
+    {
+      "construct": "non-Clifford rotation on selene_sim.Stim",
+      "evidence": "recorded per rung under SIMULATOR_EXECUTED: Stim panics with 'not representable in stabiliser form' and is not used for those rungs' reference checks",
+      "status": "UNSUPPORTED_BY_SIMULATOR"
+    },
+    {
+      "construct": "canonical DNA-Lang -> Guppy lowering",
+      "evidence": "no such lowering exists in osiris-cli or dnalang-core; DNA-Lang reaches Quantinuum through osiris_cli.providers.dnalang_tket (TKET), not Guppy",
+      "status": "NOT_IMPLEMENTED"
+    },
+    {
+      "construct": "physical Quantinuum execution",
+      "evidence": "S117 forbids Quantinuum submissions; this ladder never calls qnexus",
+      "status": "NOT_AUTHORIZED"
+    }
+  ]
+}

@@ -4970,6 +4970,26 @@ def _apply_pending_write():
     if not _qverdict.allowed:
         print(f"\n[!] /apply refused (quarantine gate): {_qverdict.reason}\n")
         return
+    # /code proposals carry the digest of the candidate the proposal firewall screened and the
+    # commit they were made against (P0-02/P0-03). Nothing else may be written in their place.
+    _screened = _pending_write.get("candidate_digest")
+    if _pending_write.get("firewall") is not None and (
+            not isinstance(content, str)
+            or hashlib.sha256(content.encode("utf-8")).hexdigest() != _screened):
+        print("\n[!] /apply refused: the pending content is not the candidate the proposal "
+              "firewall screened. Nothing written.\n")
+        _discard_pending_write()
+        return
+    if _pending_write.get("base_commit"):
+        from osiris_cli import code_workspace as _cws
+        _ident = _cws.git_identity(_pending_write.get("workspace_root") or os.getcwd())
+        _head = (_ident or {}).get("base_commit")
+        if _head != _pending_write["base_commit"]:
+            print(f"\n[!] /apply refused: repository HEAD moved from "
+                  f"{_pending_write['base_commit'][:12]} to {(_head or 'nothing')[:12]} since this "
+                  f"proposal was made. Nothing written; ask /code again.\n")
+            _discard_pending_write()
+            return
     if "base_sha256" in _pending_write and _sha256_of(path) != _pending_write["base_sha256"]:
         # The target changed (edited, created or deleted) after the diff was
         # shown: applying now would overwrite changes nobody reviewed.
