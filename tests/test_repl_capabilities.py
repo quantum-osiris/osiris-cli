@@ -133,6 +133,7 @@ def test_resume_lists_dead_operations_and_reruns_nothing(reg, home, tmp_path):
     card = caps.resume("T-1", osiris_home=str(home))
     assert reg.get("T-1")["work_package"]["operations"][0]["status"] == "INTERRUPTED"
     assert "argv" in card and "Nothing was re-run." in card
+    assert "python -m osiris_cli.work_packages resume T-1 --op suite" in card
     assert not marker.exists()
 
 
@@ -277,8 +278,11 @@ def test_agents_separates_roles_from_owners_and_live_leases(reg, home):
     with mgr.lease("pytest_full", holder="T-1:suite", ttl_seconds=60):
         out = caps.agents(osiris_home=str(home))
     assert "not running workers" in out
-    assert "claude (1):" in out and "T-1 (IN_PROGRESS)" in out
+    assert "Proposed only" in out and "claude (1):" in out and "T-1 (IN_PROGRESS)" in out
     assert "pytest_full: T-1:suite" in out
+    reg.claim("T-1", "claude")
+    out = caps.agents(osiris_home=str(home))
+    assert out.index("Accepted by a live worker") < out.index("T-1 (IN_PROGRESS, pid") < out.index("Proposed only")
 
 
 # ------------------------------------------------------------------ /doctor
