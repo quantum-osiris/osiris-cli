@@ -126,6 +126,19 @@ export QUANTINUUM_NEXUS_TOKEN="..."           # Quantinuum Nexus API token (Tier
 export OSIRIS_MAX_SHOTS=10000                 # Hard per-job shot ceiling
 export OSIRIS_MAX_HQC=50                      # Hard per-job HQC budget ceiling
 export OSIRIS_TIER3_HMAC_SECRET="..."         # Optional HMAC secret (defaults to local Ed25519 keypair)
+export NEON_DATABASE_URL="postgresql://..."   # Optional supplementary Neon Postgres telemetry mirror (db_ledger.py)
+```
+
+### Self-Hosting Telemetry & Agent Branching with Neon (Lakebase Postgres)
+
+For developers self-hosting `osiris-cli`, we recommend [Neon](https://neon.tech) (Lakebase Postgres) as an optional cloud Postgres mirror alongside local flat-file ledgers:
+
+- **Zero-Native-Build Mirroring (`db_ledger.py`):** `db_ledger.py` mirrors provenance-tagged telemetry lines into `osiris_telemetry` when `NEON_DATABASE_URL` is set using pure-Python `pg8000` (avoiding `libpq`/`pg_config` native build failures on ARM64 Termux and WSL2), while local `~/.osiris/telemetry/` flat-file ledgers remain the offline source of truth.
+- **Branch-per-Agent / Experiment Isolation:** Use Neon's copy-on-write branching to isolate Postgres state across agent runs and test sandboxes without writing `.env` secrets into the git working tree:
+
+```bash
+neon checkout agent-sandbox --create --no-env-pull
+neon-env run -- python3 db_ledger.py
 ```
 
 ---
