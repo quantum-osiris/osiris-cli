@@ -536,10 +536,13 @@ def send_osiris_intent(
                 if piece:
                     sys.stdout.write(str(piece))
             sys.stdout.flush()
+        pinned_now = load_pinned_node_identity(key_dir)
         ok_att, why_att = verify_attestation(
-            parsed["attestation"], load_pinned_node_identity(key_dir),
+            parsed["attestation"], pinned_now,
             request_sha256=request_sha256, response_sha256=parsed["response_sha256"],
             request_timestamp=timestamp)
+        if ok_att:
+            _record_attested_execution(pinned_now, "signed intent", timestamp)
         if stream_stdout:
             print(f"\n[+] Signed IPC stream completed. Response origin: {why_att}.")
         return {"ok": True, "chunks": parsed["chunks"], "request_id": payload["osiris_request_id"],
@@ -570,6 +573,126 @@ def send_osiris_intent(
         if stream_stdout:
             print(f"\n[-] IPC Bridge Connection Failed: {exc.reason}. Ensure BridgeCoreService is running.")
         return {"ok": False, "error": str(exc.reason)}
+
+
+# ── Node Alpha availability (P0-08) ───────────────────────────────────────────
+#
+# Node Alpha is AVAILABLE only when, in this process, (1) its bridge answered on the transport
+# and (2) an execution there came back attested by the Alpha key pinned on this machine. Nothing
+# is inferred from configuration, a trust-store file or an earlier session: a pairing that worked
+# last week says nothing about today. /healthz is unauthenticated -- anything listening on the
+# port can say "ONLINE" -- so it shows the transport only, never the node.
+
+NODE_ALPHA_STATUS_SCHEMA = "osiris.node-alpha-status.v1"
+SELFTEST_PATH = "/v1/selftest/bell"
+ATTESTATION_MAX_AGE_S = 300
+_ATTESTED_THIS_SESSION: List[Dict[str, Any]] = []
+
+
+def _record_attested_execution(pinned: Optional[Dict[str, Any]], how: str, request_timestamp: str) -> None:
+    if pinned:
+        _ATTESTED_THIS_SESSION.append({"fingerprint_sha256": pinned.get("fingerprint_sha256"), "how": how,
+                                       "request_timestamp": str(request_timestamp), "seen_at": int(time.time())})
+
+
+def forget_session_attestations() -> None:
+    _ATTESTED_THIS_SESSION.clear()
+
+
+def verify_execution(base_url: Optional[str] = None, timeout: float = 10.0,
+                     key_dir: Optional[pathlib.Path] = None, now: Optional[int] = None) -> Dict[str, Any]:
+    """Run the bridge's deterministic Bell self-test (``GET /v1/selftest/bell``) and check its
+    attestation against the pinned Alpha key. The phone appends one self-test row to its own
+    ledger; nothing else changes. Its attestation is not bound to a nonce of ours, so a replay
+    inside the freshness window is not excluded -- the check is fresh-and-signed, not challenge-response.
+    """
+    pinned = load_pinned_node_identity(key_dir)
+    if pinned is None:
+        return {"verified": False, "reason": "NO_PINNED_NODE_IDENTITY"}
+    try:
+        body = _get_json(f"{resolve_base_url(base_url)}{SELFTEST_PATH}", timeout)
+    except Exception as exc:  # noqa: BLE001 - any transport failure is "not verified"
+        return {"verified": False, "reason": f"TRANSPORT_FAILED: {exc}"}
+    att = body.get("osiris_attestation") if isinstance(body, dict) else None
+    ts = str((att or {}).get("request_timestamp", ""))
+    ok, why = verify_attestation(
+        att, pinned, request_sha256=hashlib.sha256(f"GET {SELFTEST_PATH}".encode("utf-8")).hexdigest(),
+        response_sha256=str(body.get("receipt_sha256", "")), request_timestamp=ts)
+    if not ok:
+        return {"verified": False, "reason": why}
+    cur = int(time.time()) if now is None else int(now)
+    try:
+        age = abs(cur - int(ts))
+    except ValueError:
+        return {"verified": False, "reason": "ATTESTATION_TIMESTAMP_INVALID"}
+    if age > ATTESTATION_MAX_AGE_S:
+        return {"verified": False, "reason": f"ATTESTATION_STALE: {age}s old (limit {ATTESTATION_MAX_AGE_S}s)"}
+    if body.get("parity_ok") is not True:
+        return {"verified": False, "reason": "SELFTEST_PARITY_FAILED"}
+    _record_attested_execution(pinned, "bell self-test", ts)
+    return {"verified": True, "reason": "ATTESTED", "receipt_sha256": body.get("receipt_sha256"),
+            "execution_class": body.get("execution_class"), "hardware": body.get("hardware")}
+
+
+def node_alpha_status(base_url: Optional[str] = None, timeout: float = 1.8,
+                      key_dir: Optional[pathlib.Path] = None, probe: bool = True) -> Dict[str, Any]:
+    """What is known about Node Alpha right now, with the reasons it is not AVAILABLE."""
+    url = resolve_base_url(base_url)
+    pinned = load_pinned_node_identity(key_dir)
+    out: Dict[str, Any] = {
+        "schema": NODE_ALPHA_STATUS_SCHEMA, "status": "UNAVAILABLE", "url": url,
+        "transport": "NOT_PROBED", "responder_node_id": None, "identity_pinned": pinned is not None,
+        "responder_matches_pin": None, "authenticated_execution": "NOT_VERIFIED",
+        "key_storage_tier_claimed": None, "hardware_backed_key_claimed": None, "reasons": [],
+    }
+    reasons: List[str] = out["reasons"]
+    responder_ok = False
+    if probe:
+        health = check_bridge_health(base_url=url, timeout=timeout)
+        if health.get("status") == "ONLINE":
+            out["transport"] = "REACHABLE"
+            d = health.get("details") if isinstance(health.get("details"), dict) else {}
+            out["responder_node_id"] = d.get("node_id")
+            out["key_storage_tier_claimed"] = d.get("key_storage_tier")
+            out["hardware_backed_key_claimed"] = d.get("hardware_backed_key")
+            node_id = str(d.get("node_id") or "")
+            if d.get("schema") == "osiris.cli-worker.v1" or node_id.startswith("node_beta"):
+                reasons.append(f"the service answering at {url} is Node Beta's own worker ({node_id or 'no node_id'}), "
+                               "not Node Alpha")
+            elif pinned is not None:
+                out["responder_matches_pin"] = d.get("node_fingerprint_sha256") == pinned.get("fingerprint_sha256")
+                responder_ok = bool(out["responder_matches_pin"])
+                if not responder_ok:
+                    reasons.append("the bridge answering says it holds a different key from the pinned Node Alpha key")
+            else:
+                responder_ok = True  # unauthenticated; the attestation check below decides
+        else:
+            out["transport"] = "UNREACHABLE"
+            reasons.append(f"no bridge answered at {url} ({health.get('error') or 'no answer'})")
+    else:
+        reasons.append("transport not probed")
+    if pinned is None:
+        reasons.append("no Node Alpha key is pinned on this machine, so no response can be authenticated")
+    seen = [a for a in _ATTESTED_THIS_SESSION
+            if pinned is not None and a.get("fingerprint_sha256") == pinned.get("fingerprint_sha256")]
+    if seen:
+        out["authenticated_execution"] = "VERIFIED"
+        out["authenticated_by"] = seen[-1]["how"]
+    else:
+        reasons.append("no execution on Node Alpha has come back attested by the pinned key in this session "
+                       "(osiris bridge verify)")
+    if out["transport"] == "REACHABLE" and responder_ok and seen:
+        out["status"] = "AVAILABLE"
+        reasons.clear()
+    return out
+
+
+def node_alpha_line(st: Dict[str, Any]) -> str:
+    """One line for a status screen."""
+    if st["status"] == "AVAILABLE":
+        return (f"Node Alpha: AVAILABLE | transport reachable at {st['url']} | execution attested by the pinned key "
+                f"({st.get('authenticated_by')}) | key storage claimed: {st.get('key_storage_tier_claimed') or 'unknown'}")
+    return f"Node Alpha: UNAVAILABLE | {'; '.join(st['reasons'])}"
 
 
 if __name__ == "__main__":

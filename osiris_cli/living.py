@@ -480,6 +480,10 @@ class GroundingAudit:
     phantom_files: Tuple[str, ...]
     unverified_numbers: Tuple[str, ...]
     contradictions: Tuple[str, ...] = ()
+    #: First-person claims of operational work with no receipt this exchange (P0-05).
+    unbacked_actions: Tuple[str, ...] = ()
+    #: Misstatements of a fact code owns: the SYS-026 gate state, its unit (P0-05).
+    misstatements: Tuple[str, ...] = ()
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -487,6 +491,8 @@ class GroundingAudit:
             "phantom_files": list(self.phantom_files),
             "unverified_numbers": list(self.unverified_numbers),
             "contradictions": list(self.contradictions),
+            "unbacked_actions": list(self.unbacked_actions),
+            "misstatements": list(self.misstatements),
         }
 
     def warning_banner(self) -> str:
@@ -497,6 +503,10 @@ class GroundingAudit:
             parts.append(f"unbacked precision metrics (histogram rule): {', '.join(self.unverified_numbers)}")
         if self.contradictions:
             parts.append(f"contradicts on-record verdict(s): {', '.join(self.contradictions)}")
+        if self.unbacked_actions:
+            parts.append(f"claims work nothing ran: {'; '.join(self.unbacked_actions)}")
+        if self.misstatements:
+            parts.append(f"misstates: {'; '.join(self.misstatements)}")
         if not parts:
             return ""
         return "[GOVERNANCE WARNING] " + "; ".join(parts) + " (distill_eligible=False)\n"
@@ -550,6 +560,10 @@ def audit_mentor_reply(
     retrieved_files: Sequence[str] | Set[str],
     context_corpus_text: str,
     on_record: Sequence[str] = (),
+    *,
+    probe_receipts: Sequence[Dict[str, Any]] = (),
+    gate: Optional[Dict[str, Any]] = None,
+    operation_records: Sequence[Dict[str, Any]] = (),
 ) -> GroundingAudit:
     """Deterministically audit a mentor reply against retrieved files, context artifacts, and scorecard verdicts.
 
@@ -558,7 +572,12 @@ def audit_mentor_reply(
       2. Histogram procedural rule: precision metrics (bits/byte, bpb, nDCG@10, fidelity, p-value, z-score)
          appear verbatim in retrieved artifacts, pre-model claims, or probe receipts.
       3. Scorecard consistency: reply does not flip PASS/FAIL verdicts explicitly stated in `on_record`.
+      4. Tool-grounded operations (operation_states): a first-person claim of operational work
+         ("I inspected GitHub") needs a receipt from a probe that does that this exchange, and an
+         operation on record as CANCELED / NOT_RUN / FAILED may not be treated as existing.
+      5. Facts code owns: the SYS-026 gate state (when `gate` is given) and its unit, bits per byte.
     """
+    from osiris_cli import operation_states
     allowed = {_normalize_cited_file(str(p)) for p in retrieved_files if p}
     corpus = context_corpus_text or ""
 
@@ -579,13 +598,18 @@ def audit_mentor_reply(
         if num_str and num_str not in corpus and full_phrase not in unverified:
             unverified.append(full_phrase)
 
-    contradictions = tuple(_detect_scorecard_contradictions(reply or "", on_record))
-    passed = (not phantom) and (not unverified) and (not contradictions)
+    contradictions = tuple(_detect_scorecard_contradictions(reply or "", on_record)
+                           + operation_states.contradicted_records(reply or "", operation_records))
+    unbacked = tuple(operation_states.unbacked_action_claims(reply or "", probe_receipts))
+    misstated = tuple(operation_states.gate_misstatements(reply or "", gate))
+    passed = not (phantom or unverified or contradictions or unbacked or misstated)
     return GroundingAudit(
         passed=passed,
         phantom_files=phantom,
         unverified_numbers=tuple(unverified),
         contradictions=contradictions,
+        unbacked_actions=unbacked,
+        misstatements=misstated,
     )
 
 
@@ -1912,11 +1936,15 @@ class Osiris:
                 if flagged_claims:
                     self.out(claims_mod.reply_block(flagged_claims))
                 context_corpus = "\n".join(m["content"] for m in messages if m["role"] != "assistant")
+                from osiris_cli import operation_states
                 grounding_audit = audit_mentor_reply(
                     reply,
                     retrieved_files=self._last_retrieved_files,
                     context_corpus_text=context_corpus,
                     on_record=self._on_record,
+                    probe_receipts=self._last_probe_receipts,
+                    gate=gate,
+                    operation_records=operation_states.session_records(),
                 )
                 self._last_grounding_audit = grounding_audit
                 if not grounding_audit.passed:
@@ -1929,7 +1957,8 @@ class Osiris:
             elif flagged_claims:
                 note = "not learned: the reply brings up claims the register marks not legit"
             elif not grounding_audit.passed:
-                note = "not learned: failed grounding audit (phantom citation, unbacked metric, or contradiction)"
+                note = ("not learned: failed grounding audit (phantom citation, unbacked metric, unbacked "
+                        "action, misstatement, or contradiction)")
             elif effective_learnable and self.core is None:
                 note = "recorded; no core is loaded, so nothing is learned"
             elif effective_learnable and idx % HELDOUT_EVERY == 0:
@@ -2129,6 +2158,14 @@ class Osiris:
         if self._on_record:
             context += ("\n\n[On record for this message -- the scorecard's own verdicts, already shown to "
                         "Devin; state them exactly, do not re-describe them]\n" + "\n".join(self._on_record))
+        from osiris_cli import operation_states
+        ops = operation_states.on_record_lines()
+        if ops:
+            context += ("\n\n[Operations this session, as code recorded them (REQUESTED, PROPOSED, EXECUTED, "
+                        "VERIFIED, FAILED, CANCELED, NOT_RUN) -- a CANCELED or NOT_RUN item does not exist]\n"
+                        + "\n".join(ops))
+        context += ("\n[You have no tools in this conversation. Do not say you checked, ran, fetched or "
+                    "inspected anything unless it appears above under \"Checked just now\".]")
         if hits:
             for h in hits:
                 src = str(h.get("source", ""))
