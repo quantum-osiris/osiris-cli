@@ -42,6 +42,11 @@ def conversation(tmp_path, monkeypatch):
 
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setattr(osiris_repl, "_LIVING", None)
+    if otc is not None:
+        # Running read-only commands for real can load the organism model into this module
+        # global; a private copy keeps it from outliving the test (test_nclm_memory_bound
+        # counts every live Tensor in the process).
+        monkeypatch.setattr(otc, "_organism_state", {"model": None, "optimizer": None, "step": 0, "history": []})
     calls: list = []
     monkeypatch.setattr(osiris_repl, "handle_livlm_prompt", lambda _state, text: calls.append(str(text)))
     return calls
