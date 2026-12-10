@@ -17,6 +17,7 @@ _USAGE = """osiris-acp -- Agent Client Protocol server over stdio
 
 Usage:
   osiris-acp                 Run the stdio ACP server (JSON-RPC on stdin/stdout).
+  osiris-acp --agent         Answer prompts with a governed OSIRIS runtime Agent (needs a provider).
   osiris-acp --check         Print a JSON health report and exit.
   osiris-acp --version       Print the version and exit.
   osiris-acp --help          Show this message.
@@ -33,13 +34,14 @@ def _split_csv(value: Optional[str]) -> Optional[List[str]]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
-def _build_default_server() -> ACPServer:
+def _build_default_server(prompt_handler=None) -> ACPServer:
     import os
 
     return build_server(
         tools=read_only_file_tools(),
         platform_toolsets=_split_csv(os.environ.get("OSIRIS_ACP_TOOLSETS")),
         disabled_toolsets=_split_csv(os.environ.get("OSIRIS_ACP_DISABLED")),
+        prompt_handler=prompt_handler,
     )
 
 
@@ -53,7 +55,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"osiris-acp {ACPServer.server_version}")
         return 0
 
-    server = _build_default_server()
+    prompt_handler = None
+    if "--agent" in args:
+        from .agent_bridge import build_agent_prompt_handler
+
+        prompt_handler = build_agent_prompt_handler()
+
+    server = _build_default_server(prompt_handler=prompt_handler)
 
     if "--check" in args:
         report = {
