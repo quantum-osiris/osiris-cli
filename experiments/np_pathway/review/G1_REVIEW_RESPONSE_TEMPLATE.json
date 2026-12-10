@@ -1,0 +1,24 @@
+{
+  "schema": "osiris.np_pathway.g1_review_response/1",
+  "package_frozen_sha256": "<package_frozen_sha256 from STAGE1_MANIFEST.json>",
+  "reviewer": {
+    "kind": "<human | organization | independent_agent>",
+    "identifier": "<name, organization, or agent and its execution context, as the operator can verify it>"
+  },
+  "externally_observable_record": "<signed commit / PR review URL / dated letter holding your derivation>",
+  "method": "<free-fermion, exact diagonalization, statevector, ...; software and versions>",
+  "executable_artifacts": [
+    {"kind": "code", "path": "<file>", "sha256": "<64 hex>"},
+    {"kind": "output", "path": "<file>", "sha256": "<64 hex>"}
+  ],
+  "attestations": {
+    "not_g0_or_clean_room_author": false,
+    "no_code_shared_with_np_pathway_or_clean_room": false,
+    "derivation_recorded_before_stage2_release": false,
+    "controls_identity_on_zz_bonds": false
+  },
+  "ideal_curves": {
+    "<curve name>": ["<value at each time step, as a float in [0, 1]>"]
+  },
+  "notes": "<discrepancies, assumptions; executable_artifacts is required for independent_agent reviewers; NP-01 responses omit controls_identity_on_zz_bonds>"
+}
