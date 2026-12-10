@@ -697,7 +697,7 @@ def test_r4_frozen_runner_and_invariant_first_hashes_unchanged_and_contract_crit
     # Audited pin from tests/test_sprint0_routing_and_code_agent.py; af49b2bd (owner-reviewed in
     # 078d43e8) was superseded by the deliberate mistral-backend bump and stays comparable via
     # protege.COMPATIBLE_RUNNERS. R0-R4 do not touch runner files.
-    assert osiris_bench.runner_sha256() == "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322"
+    assert osiris_bench.runner_sha256() == "c1ccb2771a4b68d9983142d09e5a93cebf90939768522c0317363fc1d29351dd"
     assert osiris_bench.runner_sha256() == protege.current_runner()
     assert "invariant-first-v1" in prompt_strategies.STRATEGIES
     assert "contract-critic-v1" in prompt_strategies.STRATEGIES

@@ -5932,7 +5932,9 @@ def query_model(prompt: str, model: str, stream: bool = True, timeout: float = N
                 fmt: dict = None) -> str:
     if timeout is None:
         timeout = inference_timeout_s()
-    _last_backend.update(name=None, requested_model=model, model=None, substituted=False, is_mock=False, error=None)
+    _last_backend.update(name=None, requested_model=model, model=None, substituted=False, is_mock=False, error=None,
+                         done_reason=None, eval_count=None, prompt_eval_count=None, num_predict=None,
+                         num_ctx=None, compact_retry=False)
     # First: attempt through OSIRIS BaseModelProvider when live (or when mock is explicitly opted in)
     try:
         from osiris_cli.providers import ProviderRequest, get_active_provider
@@ -6017,6 +6019,13 @@ def query_model(prompt: str, model: str, stream: bool = True, timeout: float = N
                     body = json.loads(resp.read().decode("utf-8", errors="ignore"))
                     if body.get("model"):
                         _last_backend["model"] = body["model"]
+                    # What Ollama says about this reply: done_reason "length" means num_predict
+                    # cut it off; compact_retry means the options below were not the first ones.
+                    opts = payload.get("options") or {}
+                    _last_backend.update(done_reason=body.get("done_reason"), eval_count=body.get("eval_count"),
+                                         prompt_eval_count=body.get("prompt_eval_count"),
+                                         num_predict=opts.get("num_predict"), num_ctx=opts.get("num_ctx"),
+                                         compact_retry=attempt_idx == 1)
                     return body.get("response", "")
                 break
         except urllib.error.HTTPError as he:
