@@ -1142,6 +1142,31 @@ def _read_pending(fd: int) -> bytes:
         return b""
 
 
+def pasted_skill_hint(text: str) -> str:
+    """When a paste is a SKILL.md (YAML frontmatter with name and description), the governed way to
+    install it, built by code. A paste never installs anything: OSIRIS does not write skills from
+    conversation (S118 session: a pasted SKILL.md got only "you didn't say what to do with it")."""
+    head = text.lstrip("\ufeff")
+    if not head.startswith("---"):
+        return ""
+    try:
+        from osiris_cli.skill_normalizer import SKILL_NAME_RE, parse_skill_md
+        meta, _body = parse_skill_md(head)
+    except Exception:  # noqa: BLE001 - not parseable frontmatter: not a skill as far as this hint goes
+        return ""
+    if not isinstance(meta, dict) or not meta.get("name") or not meta.get("description"):
+        return ""
+    raw = str(meta["name"]).strip()
+    name = raw if SKILL_NAME_RE.match(raw) else "<skill-name>"
+    extra = sorted(str(k) for k in meta if k not in ("name", "description"))
+    keys = (f" Its frontmatter also has {', '.join(extra[:6])}{' ...' if len(extra) > 6 else ''}, which the "
+            "universal schema does not allow; the normalizer moves them into the body (and refuses "
+            "execution-restricting keys unless you pass --carry-security-metadata).") if extra else ""
+    return (f"\nThis looks like a SKILL.md for '{raw[:64]}'. Pasting does not install it. To install it: save "
+            f"it as <dir>/{name}/SKILL.md, then run `python -m osiris_cli.skill_normalizer "
+            f"<dir>/{name} ./.agents/skills --dry-run` (drop --dry-run to write) and `/skills audit`.{keys}")
+
+
 class TypeAhead:
     """While a reply streams or a command prints, keys typed are captured instead of
     echoed into the output (2026-09-29: questions typed during a slow reply appeared
@@ -1580,7 +1605,8 @@ class Osiris:
                  + "You didn't say what to do with it, so I haven't reviewed, summarised or adopted any of it. "
                    "Run /review for a section-by-section review with an explicit coverage report, or ask about "
                    "a particular section. A plain follow-up such as 'review it' receives only a bounded excerpt "
-                   f"(at most {MESSAGE_BUDGET:,} characters at once), not the complete document.")
+                   f"(at most {MESSAGE_BUDGET:,} characters at once), not the complete document."
+                 + pasted_skill_hint(text))
         self.out(f"\nOSIRIS › {reply}\n  · voice: code, no model · instant · recorded; pasted, not approved "
                  f"for learning; not adopted as policy · core step {self._core_step()}, {self.gate_brief(gate)}\n")
         user = {"role": "user", "content": "[Pasted document]\n" + self.excerpt(text)}

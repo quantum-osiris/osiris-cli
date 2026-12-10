@@ -53,11 +53,28 @@ def classify_failure(returncode: int, stderr: str) -> str:
     return "GH_ERROR"
 
 
-class GitHubBridge:
-    """Governed GitHub CLI interface for OSIRIS."""
+#: owner/name as GitHub allows them: an owner starts with a letter or digit, and a name is never
+#: "." or ".." (so no slug can read as a flag or a path).
+REPO_SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\.\.?$)[A-Za-z0-9_.-]{1,100}$")
 
-    def __init__(self, gh_binary: Optional[str] = None):
+
+class GitHubBridge:
+    """Governed GitHub CLI interface for OSIRIS.
+
+    `cwd` is the directory gh runs in (it infers the repository from that
+    checkout); `repo` ("owner/name") pins the repository for the PR commands
+    instead, as gh's `-R` does."""
+
+    def __init__(self, gh_binary: Optional[str] = None, *, cwd: Optional[str] = None,
+                 repo: Optional[str] = None):
+        if repo is not None and not REPO_SLUG_RE.match(repo):
+            raise ValueError(f"repository must look like owner/name, got {repo!r}")
         self.gh_binary = gh_binary or shutil.which("gh")
+        self.cwd = cwd
+        self.repo = repo
+
+    def _repo_args(self) -> List[str]:
+        return ["-R", self.repo] if self.repo else []
 
     def is_installed(self) -> bool:
         return self.gh_binary is not None
@@ -76,7 +93,7 @@ class GitHubBridge:
         env = dict(os.environ, GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
         try:
             res = subprocess.run([self.gh_binary, *args], input=stdin, capture_output=True, text=True,
-                                 check=False, timeout=timeout, env=env)
+                                 check=False, timeout=timeout, env=env, cwd=self.cwd)
         except subprocess.TimeoutExpired:
             return {"ok": False, "stdout": "", "stderr": f"gh timed out after {timeout}s", "kind": "TIMEOUT"}
         except OSError as e:
@@ -171,7 +188,7 @@ class GitHubBridge:
     def list_prs(self, limit: int = 10) -> Dict[str, Any]:
         """List open pull requests (Read-Only tier)."""
         r = self.run_gh([
-            "pr", "list",
+            "pr", "list", *self._repo_args(),
             "--limit", str(limit),
             "--json", "number,title,state,headRefName,url,updatedAt",
         ])
@@ -186,7 +203,7 @@ class GitHubBridge:
     def view_pr(self, pr_id: Union[int, str]) -> Dict[str, Any]:
         """View PR details avoiding classic projectCards GraphQL issues (Read-Only tier)."""
         r = self.run_gh([
-            "pr", "view", str(pr_id),
+            "pr", "view", str(pr_id), *self._repo_args(),
             "--json", "number,title,state,headRefName,baseRefName,url,body",
         ])
         if not r["ok"]:
@@ -201,7 +218,7 @@ class GitHubBridge:
         """View CI/CD check runs for a PR (Read-Only tier)."""
         if not self.is_installed():
             return {"status": "ERROR", "reason": "gh CLI not installed"}
-        r = self.run_gh(["pr", "checks", str(pr_id)])
+        r = self.run_gh(["pr", "checks", str(pr_id), *self._repo_args()])
         return {
             "status": "SUCCESS" if r["ok"] else "FAILED",
             "output": (r["stdout"] or r["stderr"]).strip(),

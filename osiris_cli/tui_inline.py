@@ -695,6 +695,18 @@ def execute_skills_command(
             for rec in invalid:
                 for iss in rec.issues:
                     lines.append(_truncate_line(f"  - {rec.name} [{iss.code}]: {iss.message}", max_w))
+            fixable = sorted({rec.name for rec in invalid
+                              if any(i.code in ("NON_UNIVERSAL_KEYS", "MALFORMED_YAML_LINE") for i in rec.issues)})
+            if fixable:
+                lines.append("")
+                lines.append(_truncate_line(
+                    f"Fix: {len(fixable)} of these carry upstream frontmatter keys. Write a universal copy "
+                    "(nothing upstream changes, nothing runs):", max_w))
+                lines.append(_truncate_line(
+                    "  python -m osiris_cli.skill_normalizer <skill-dir> ./.agents/skills --dry-run", max_w))
+                lines.append(_truncate_line(
+                    "  (drop --dry-run to write it; a skill with allowed-tools/hooks is refused unless "
+                    "--carry-security-metadata)", max_w))
         else:
             lines.append("")
             lines.append(f"Audit: PASS ({len(all_recs)} valid skill(s), 0 schema issues).")

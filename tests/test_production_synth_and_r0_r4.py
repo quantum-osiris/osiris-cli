@@ -632,7 +632,10 @@ def test_r4_run_synergy_pipeline_never_calls_unapproved_organism_learn_on_reject
     assert learned == [], "Unapplied synthesis candidates must NEVER train Engine 3 before human approval"
 
 
-def test_r4_protege_mentor_routing_prefers_verified_coder_and_demotes_zero_pass_model(tmp_path, monkeypatch):
+def test_r4_protege_mentor_routing_keeps_the_coder_default_on_small_samples(tmp_path, monkeypatch):
+    """0/3 (gemma3:4b) and an integrity-excluded 1/1 (qwen2.5-coder:7b, artifact missing) separate
+    nothing, so no model is promoted or demoted and the coder default holds (S118: no promotion
+    from insufficient samples; before, 0/3 demoted gemma3:4b)."""
     monkeypatch.delenv("OSIRIS_CHAT_MODEL", raising=False)
     monkeypatch.delenv("OSIRIS_CODE_MODEL", raising=False)
 
@@ -682,6 +685,7 @@ def test_r4_protege_mentor_routing_prefers_verified_coder_and_demotes_zero_pass_
 
     saved_chat, saved_code = otc.CHAT_MODEL, otc.CODE_MODEL
     try:
+        assert otc._protege_mentor_ranking(["gemma3:4b", "qwen2.5-coder:7b"], bench_dir=str(tmp_path)) == ([], set())
         otc._resolve_active_models(
             installed=["gemma3:4b", "qwen2.5-coder:7b"],
             bench_dir=str(tmp_path),

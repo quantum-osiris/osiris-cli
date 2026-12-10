@@ -292,25 +292,78 @@ def scorecard(cands):
     return card
 
 
+def wilson_lower(k, n, z=Z95):
+    """Lower end of the 95% Wilson interval (0.0 for n == 0)."""
+    return wilson(k, n, z)[0] if n else 0.0
+
+
+def wilson_upper(k, n, z=Z95):
+    """Upper end of the 95% Wilson interval (1.0 for n == 0)."""
+    return wilson(k, n, z)[1]
+
+
+def separate(counts, min_n):
+    """Which of `counts` ({name: (verified, n)}) the evidence actually separates.
+
+    Only names with min_n+ scored candidates have standing. A leader is a name
+    whose Wilson lower bound is above 0 and above the upper bound of every
+    other name with standing; a laggard is a name whose upper bound is below
+    some other name's lower bound. Overlapping intervals decide nothing, and a
+    lone name with standing has nothing to be separated from.
+
+    Returns {"standing": [names], "leader": name|None, "laggards": set,
+    "reason": str} where reason says why there is no leader."""
+    standing = sorted(name for name, (_k, n) in counts.items() if n >= min_n)
+    ci = {name: wilson(*counts[name]) for name in standing}
+    laggards = {a for a in standing if any(ci[a][1] < ci[b][0] for b in standing if b != a)}
+    leader, reason = None, ""
+    if len(standing) < 2:
+        reason = (f"needs {min_n}+ scored candidates on at least two models "
+                  f"({len(standing)} model{'s' if len(standing) != 1 else ''} qualif"
+                  f"{'ies' if len(standing) == 1 else 'y'})")
+    else:
+        best = max(standing, key=lambda name: (ci[name][0], name))
+        rivals = [b for b in standing if b != best]
+        if ci[best][0] > 0 and all(ci[best][0] > ci[b][1] for b in rivals):
+            leader = best
+        else:
+            close = max(rivals, key=lambda b: ci[b][1])
+            kb, nb = counts[best]
+            kc, nc = counts[close]
+            reason = (f"evidence does not separate {best} {kb}/{nb} "
+                      f"[{ci[best][0]:.2f}-{ci[best][1]:.2f}] from {close} {kc}/{nc} "
+                      f"[{ci[close][0]:.2f}-{ci[close][1]:.2f}]")
+    return {"standing": standing, "leader": leader, "laggards": laggards, "reason": reason}
+
+
+def separation(card):
+    """`separate` over whole-suite counts, with MIN_MENTOR_CANDIDATES standing."""
+    return separate({name: (m["verified"], m["candidates"]) for name, m in card.items()},
+                    MIN_MENTOR_CANDIDATES)
+
+
 def route(card):
-    """task -> (mentor, lower bound, verified, n) for the mentor with the
-    highest Wilson lower bound among those with >= MIN_TASK_CANDIDATES on the
-    task; (None, reason) when no mentor has standing. Plus an overall pick."""
+    """task -> (mentor, lower bound, verified, n, separated) for the mentor
+    with the highest Wilson lower bound among those with >=
+    MIN_TASK_CANDIDATES on the task; (None, reason) when no mentor has
+    standing. `separated` is True only when its interval clears every rival's
+    (see `separate`). Plus an overall pick, which exists only when the
+    whole-suite evidence separates one mentor from every other with
+    MIN_MENTOR_CANDIDATES+ candidates."""
     tasks = sorted({t for m in card.values() for t in m["tasks"]})
     picks = {}
     for t in tasks:
+        counts = {name: tuple(m["tasks"][t]) for name, m in card.items() if t in m["tasks"]}
+        sep = separate(counts, MIN_TASK_CANDIDATES)
         best = None
-        for name, m in card.items():
-            k, n = m["tasks"].get(t, (0, 0))
-            if n >= MIN_TASK_CANDIDATES:
-                lo = wilson(k, n)[0]
-                if best is None or lo > best[1]:
-                    best = (name, lo, k, n)
+        for name in sep["standing"]:
+            k, n = counts[name]
+            lo = wilson(k, n)[0]
+            if best is None or lo > best[1]:
+                best = (name, lo, k, n, sep["leader"] == name)
         picks[t] = best or (None, f"insufficient evidence: no mentor has {MIN_TASK_CANDIDATES}+ "
                                   f"scored candidates on this task")
-    eligible = [(m["ci"][0], name) for name, m in card.items() if m["candidates"] >= MIN_MENTOR_CANDIDATES]
-    overall = max(eligible)[1] if eligible and max(eligible)[0] > 0 else None
-    return picks, overall
+    return picks, separation(card)["leader"]
 
 
 # ------------------------------------------------------------------ rendering
@@ -343,11 +396,12 @@ def format_route(card):
         if p[0] is None:
             lines.append(f"  {t:<16} -- {p[1]}")
         else:
-            lines.append(f"  {t:<16} {p[0]}  ({p[2]}/{p[3]} verified, lower bound {p[1]:.2f})")
-    lines.append(f"Overall: {overall}" if overall else
-                 f"Overall: insufficient evidence (needs {MIN_MENTOR_CANDIDATES}+ candidates and a "
-                 f"lower bound above 0)")
-    lines.append("Status: advisory only -- no backend routing has been changed.")
+            note = "" if p[4] else "; not separated from the others"
+            lines.append(f"  {t:<16} {p[0]}  ({p[2]}/{p[3]} verified, lower bound {p[1]:.2f}{note})")
+    lines.append(f"Overall: {overall} (separated from every other measured model)" if overall else
+                 f"Overall: no leader -- {separation(card)['reason']}")
+    lines.append("Routing: OSIRIS changes its default chat/draft model only to a separated overall "
+                 "leader; OSIRIS_CHAT_MODEL / OSIRIS_CODE_MODEL pin them.")
     return "\n".join(lines)
 
 
