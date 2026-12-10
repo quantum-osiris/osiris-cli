@@ -24,6 +24,7 @@ from .protocol import (
     JsonRpcError,
     JsonRpcProtocolError,
     make_error,
+    make_notification,
     make_result,
     read_message,
     write_message,
@@ -34,6 +35,11 @@ from .toolset import select_toolsets
 ToolHandler = Callable[..., Any]
 PromptHandler = Callable[[Session, str], str]
 ApprovalResponder = Callable[[str, Dict[str, Any]], str]
+Notifier = Callable[[Dict[str, Any]], None]
+
+# ACP ``ProtocolVersion`` is an integer (uint16) in the official v1 schema; hosts built on
+# the Rust ``agent-client-protocol`` crate reject a string here before any session starts.
+ACP_PROTOCOL_VERSION = 1
 
 APPROVAL_ONCE = "allow_once"
 APPROVAL_SESSION = "allow_session"
@@ -86,7 +92,7 @@ class ACPTool:
 class ACPServer:
     """Dispatches JSON-RPC 2.0 requests for an editor ACP host."""
 
-    protocol_version = "1"
+    protocol_version = ACP_PROTOCOL_VERSION
     server_name = "osiris"
     server_version = "6.2.5"
 
@@ -100,6 +106,7 @@ class ACPServer:
         approval_responder: Optional[ApprovalResponder] = None,
         approvals_timeout_s: float = 300.0,
         log: Optional[Callable[[str], None]] = None,
+        notify: Optional[Notifier] = None,
     ) -> None:
         self.enabled_toolsets: Tuple[str, ...] = select_toolsets(
             platform_toolsets=platform_toolsets, disabled_toolsets=disabled_toolsets
@@ -114,6 +121,9 @@ class ACPServer:
         self.approval_responder = approval_responder
         self.approvals_timeout_s = float(approvals_timeout_s)
         self._log = log or (lambda line: print(line, file=sys.stderr, flush=True))
+        # Outbound notifications (``session/update``). ``serve_forever`` points this at the
+        # output stream when no notifier was supplied.
+        self._notify: Optional[Notifier] = notify
         self._session_allow: set = set()
         self._always_allow: set = set()
 
@@ -151,7 +161,16 @@ class ACPServer:
     def _dispatch(self, method: str, params: Dict[str, Any]) -> Any:
         if method == "initialize":
             return {
+                # ACP v1 fields (InitializeResponse). Only version 1 is implemented, so it is
+                # returned whatever the client requested; the client decides whether to proceed.
                 "protocolVersion": self.protocol_version,
+                "agentCapabilities": {
+                    "loadSession": False,
+                    "promptCapabilities": {"image": False, "audio": False, "embeddedContext": False},
+                },
+                "authMethods": [],
+                "agentInfo": {"name": self.server_name, "version": self.server_version},
+                # Original fields, kept for existing callers; ACP clients ignore unknown keys.
                 "serverInfo": {"name": self.server_name, "version": self.server_version},
                 "capabilities": {
                     "tools": {"listChanged": False},
@@ -222,13 +241,7 @@ class ACPServer:
         session = self._session_from_params(params)
         if session is None:
             raise JsonRpcError(INVALID_PARAMS, "session/prompt requires a known 'sessionId'")
-        text = params.get("prompt")
-        if text is None and isinstance(params.get("messages"), list):
-            text = "\n".join(
-                str(m.get("text", "")) for m in params["messages"] if isinstance(m, dict)
-            )
-        if not isinstance(text, str):
-            raise JsonRpcError(INVALID_PARAMS, "session/prompt requires 'prompt' text")
+        text = _prompt_text(params)
         session.reset_cancel()
         session.record("user", text)
         if self.prompt_handler is None:
@@ -236,7 +249,17 @@ class ACPServer:
         else:
             reply = str(self.prompt_handler(session, text))
         session.record("assistant", reply)
-        return {"text": reply, "stopReason": "end_turn"}
+        # ACP clients display only what arrives as ``session/update`` before the response.
+        self._send_update(
+            session.session_id,
+            {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": reply}},
+        )
+        return {"stopReason": "end_turn", "text": reply}
+
+    def _send_update(self, session_id: str, update: Dict[str, Any]) -> None:
+        if self._notify is None:
+            return
+        self._notify(make_notification("session/update", {"sessionId": session_id, "update": update}))
 
     def _cancel(self, params: Dict[str, Any]) -> Dict[str, Any]:
         session = self._session_from_params(params)
@@ -304,19 +327,63 @@ class ACPServer:
     # -- transport -------------------------------------------------------
 
     def serve_forever(self, reader: TextIO, writer: TextIO) -> None:
-        """Read JSON-RPC messages until EOF, answering each in turn."""
-        while True:
-            try:
-                message = read_message(reader)
-            except JsonRpcProtocolError as exc:
-                write_message(writer, make_error(None, PARSE_ERROR, str(exc)))
-                continue
-            if message is None:
-                self._log("acp: input closed; exiting")
-                return
-            response = self.handle(message)
-            if response is not None:
-                write_message(writer, response)
+        """Read JSON-RPC messages until EOF, answering each in turn.
+
+        Notifications raised while handling a request are written before its response.
+        """
+        previous_notify = self._notify
+        if previous_notify is None:
+            self._notify = lambda message: write_message(writer, message)
+        try:
+            while True:
+                try:
+                    message = read_message(reader)
+                except JsonRpcProtocolError as exc:
+                    write_message(writer, make_error(None, PARSE_ERROR, str(exc)))
+                    continue
+                if message is None:
+                    self._log("acp: input closed; exiting")
+                    return
+                response = self.handle(message)
+                if response is not None:
+                    write_message(writer, response)
+        finally:
+            self._notify = previous_notify
+
+
+def _prompt_text(params: Dict[str, Any]) -> str:
+    """Flatten a ``session/prompt`` request into the text handed to the prompt handler.
+
+    ACP sends ``prompt`` as an array of content blocks; agents must accept ``text`` and
+    ``resource_link`` blocks. Embedded ``resource`` text is accepted when present. Other
+    block types are refused, since ``initialize`` advertises no image/audio support. The
+    original string ``prompt`` and ``messages`` shapes are still accepted.
+    """
+    prompt = params.get("prompt")
+    if isinstance(prompt, list):
+        parts: List[str] = []
+        for block in prompt:
+            if not isinstance(block, dict):
+                raise JsonRpcError(INVALID_PARAMS, "prompt content blocks must be objects")
+            kind = block.get("type")
+            if kind == "text" and isinstance(block.get("text"), str):
+                parts.append(block["text"])
+            elif kind == "resource_link" and isinstance(block.get("uri"), str):
+                parts.append(f"[{block.get('name') or block['uri']}]({block['uri']})")
+            elif (
+                kind == "resource"
+                and isinstance(block.get("resource"), dict)
+                and isinstance(block["resource"].get("text"), str)
+            ):
+                parts.append(block["resource"]["text"])
+            else:
+                raise JsonRpcError(INVALID_PARAMS, f"unsupported prompt content block: {kind!r}")
+        return "\n".join(parts)
+    if isinstance(prompt, str):
+        return prompt
+    if prompt is None and isinstance(params.get("messages"), list):
+        return "\n".join(str(m.get("text", "")) for m in params["messages"] if isinstance(m, dict))
+    raise JsonRpcError(INVALID_PARAMS, "session/prompt requires 'prompt' content blocks")
 
 
 def build_server(**kwargs: Any) -> ACPServer:

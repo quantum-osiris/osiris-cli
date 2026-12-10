@@ -458,11 +458,22 @@ class AgentManager:
         self.task_queue: asyncio.Queue = None
         self.max_concurrent = max_concurrent
         self.completed_results: List[AgentTask] = []
-        self.lock = asyncio.Lock()
+        self._lock: Optional[asyncio.Lock] = None
+
+    @property
+    def lock(self) -> asyncio.Lock:
+        if self._lock is None:
+            self._lock = asyncio.Lock()
+        return self._lock
+
+    @lock.setter
+    def lock(self, value: Optional[asyncio.Lock]) -> None:
+        self._lock = value
     
     async def initialize(self):
         """Initialize manager"""
         self.task_queue = asyncio.Queue()
+        self._lock = asyncio.Lock()
         
         # Create agent pool
         personality = OsirisPersonality()

@@ -18,7 +18,10 @@ class TestBaseAgentFramework:
         assert task.status == "queued"
 
     def test_agent_manager_init(self):
+        import asyncio
         from osiris.agents import AgentManager
+        # Simulate prior asyncio.run() clearing default thread event loop (Python 3.9 CI)
+        asyncio.run(asyncio.sleep(0))
         mgr = AgentManager()
         assert mgr is not None
 

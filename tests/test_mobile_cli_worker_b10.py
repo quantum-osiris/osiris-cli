@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import pathlib
 import threading
@@ -8,6 +9,8 @@ import urllib.request
 from typing import Dict, Tuple
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from osiris_cli import mobile_cli_worker
 
@@ -15,8 +18,15 @@ from osiris_cli import mobile_cli_worker
 def _start_ephemeral_worker(
     tmp_path: pathlib.Path,
     fake_ollama,
-) -> Tuple[str, mobile_cli_worker.WorkerEd25519Identity, mobile_cli_worker.ThreadingHTTPServer]:
+) -> Tuple[str, mobile_cli_worker.WorkerEd25519Identity, Ed25519PrivateKey, mobile_cli_worker.ThreadingHTTPServer]:
     ident = mobile_cli_worker.WorkerEd25519Identity.load_or_create(keys_dir=tmp_path / "keys")
+    client_priv = Ed25519PrivateKey.generate()
+    client_pub_b64 = base64.b64encode(
+        client_priv.public_key().public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+    ).decode("ascii")
     srv = mobile_cli_worker.create_server(
         host="127.0.0.1",
         port=0,
@@ -24,11 +34,12 @@ def _start_ephemeral_worker(
         ollama_url="http://127.0.0.1:9",  # unreachable mock port; zero live Ollama dependency
         ollama_caller=fake_ollama,
         worker_identity=ident,
+        trusted_client_keys={"fold8-b10": client_pub_b64},
     )
     port = srv.server_address[1]
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
-    return f"http://127.0.0.1:{port}", ident, srv
+    return f"http://127.0.0.1:{port}", ident, client_priv, srv
 
 
 def test_non_loopback_bind_is_refused_fail_closed() -> None:
@@ -42,7 +53,7 @@ def test_b10_ed25519_identity_persists_0600_and_signs_healthz_challenge(tmp_path
     def fake_ollama(prompt: str, *, system_prompt: str, model: str = "qwen2.5-coder:7b", ollama_url: str = "") -> Tuple[bool, str, str]:
         return True, prompt, model
 
-    base_url, ident, srv = _start_ephemeral_worker(tmp_path, fake_ollama)
+    base_url, ident, _client_priv, srv = _start_ephemeral_worker(tmp_path, fake_ollama)
     try:
         # Reloading from the same keys_dir reuses the exact Ed25519 keypair
         ident2 = mobile_cli_worker.WorkerEd25519Identity.load_or_create(keys_dir=tmp_path / "keys")
@@ -107,7 +118,7 @@ def test_preset_aware_grounded_enhance_preserves_outreach_prose_and_drops_ungrou
             "qwen2.5-coder:7b",
         )
 
-    base_url, ident, srv = _start_ephemeral_worker(tmp_path, fake_ollama)
+    base_url, ident, client_priv, srv = _start_ephemeral_worker(tmp_path, fake_ollama)
     try:
         req_body = json.dumps(
             {
@@ -120,10 +131,20 @@ def test_preset_aware_grounded_enhance_preserves_outreach_prose_and_drops_ungrou
                 ),
             }
         ).encode("utf-8")
+        req_headers = {
+            "Content-Type": "application/json",
+            **mobile_cli_worker.sign_client_request_headers(
+                client_priv,
+                key_id="fold8-b10",
+                method="POST",
+                route_path="/v1/enhance",
+                raw_body=req_body,
+            ),
+        }
         req = urllib.request.Request(
             f"{base_url}/v1/enhance",
             data=req_body,
-            headers={"Content-Type": "application/json"},
+            headers=req_headers,
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=3) as resp:
@@ -145,8 +166,9 @@ def test_preset_aware_grounded_enhance_preserves_outreach_prose_and_drops_ungrou
         assert any("51.843" in d for d in res["dropped_claims"])
         assert any("0.97871" in d or "quantum advantage" in d for d in res["dropped_claims"])
 
-        # 3. Client-supplied HMAC is labeled unattested, while server Ed25519 receipt signature verifies
-        assert res["ack_trust_level"] == "LEGACY_CLIENT_KEY_HMAC_UNATTESTED"
+        # 3. No hardcoded default HMAC key; server Ed25519 receipt signature verifies
+        assert res["ack_signature_hex"] is None
+        assert res["ack_trust_level"] == "WORKER_ED25519_ATTESTED_NO_HMAC"
         assert res["execution_class"] == "CLASSICAL_SIMULATOR"
         assert res["hardware"] is False
         assert mobile_cli_worker.verify_worker_domain_jcs_signature(

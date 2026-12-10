@@ -25,7 +25,7 @@
     },
     {
       "path": "osiris_cli/osiris_repl.py",
-      "lineno_hint": 1858,
+      "lineno_hint": 2046,
       "kind": "os.execvp",
       "status": "gated",
       "reason": "Explicit human /update self-restart gated behind main-branch guard and verify_upgrade_import()."

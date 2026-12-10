@@ -110,3 +110,8 @@ def make_error(request_id: Any, code: int, message: str, data: Optional[Any] = N
     if data is not None:
         error["data"] = data
     return {"jsonrpc": JSONRPC_VERSION, "id": request_id, "error": error}
+
+
+def make_notification(method: str, params: Dict[str, Any]) -> Dict[str, Any]:
+    """A JSON-RPC notification: no ``id``, so the peer never answers it."""
+    return {"jsonrpc": JSONRPC_VERSION, "method": method, "params": params}
