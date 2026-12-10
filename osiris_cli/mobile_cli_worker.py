@@ -482,13 +482,12 @@ def execute_governed_cli_command(
 
     if lower == "/status" or lower.startswith("/status "):
         ol = probe_local_ollama(ollama_url=ollama_url)
-        alpha = edge_ipc_client.check_bridge_health(timeout=1.8)
+        alpha = edge_ipc_client.node_alpha_status(timeout=1.8)
         models_str = ", ".join(ol.get("models", [])[:4]) or "none"
-        alpha_model = alpha.get("details", {}).get("active_model", "offline")
         out = (
             f"OSIRIS Dual-Substrate Status\n"
             f"• Node Beta (WSL2 RTX 5070 Ti): ONLINE | Ollama={ol.get('online')} [{models_str}]\n"
-            f"• Node Alpha (Fold8 Edge :8080): {alpha.get('status')} | model={alpha_model}"
+            f"• {edge_ipc_client.node_alpha_line(alpha)}"
         )
         return {"ok": True, "output_text": out, "dropped_claims": [], "model_used": "deterministic-status"}
 

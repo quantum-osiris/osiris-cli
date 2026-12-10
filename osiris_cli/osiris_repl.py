@@ -2609,7 +2609,12 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         try:
             draft = living.core.draft("User: " + trailing + "\nOSIRIS:")
             print(draft)
-            print(f"  · voice: OSIRIS core ({living.core.name}, own weights)\n")
+            gate = living.gate()
+            if gate["open"]:
+                print(f"  · voice: OSIRIS core ({living.core.name}, own weights)\n")
+            else:
+                # SYS-026 decides who speaks; this command only shows what the core would say.
+                print(f"  · core sample only, not OSIRIS speaking: SYS-026 {living.gate_note(gate)}\n")
         except Exception as e:
             print(f"(core unavailable: {e})\n")
     elif cmd == "/voice":
@@ -2617,7 +2622,13 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         target = parts[1] if len(parts) > 1 else None
         if target == "core":
             living.force_core_voice = True
-            print("[OSIRIS] Active voice set to living core (osiris.nclm)")
+            gate = living.gate()
+            if gate["open"]:
+                print("[OSIRIS] Active voice set to living core (osiris.nclm)")
+            else:
+                # A preference, not a bypass: the core answers only once SYS-026 opens.
+                print(f"[OSIRIS] Voice preference: living core (osiris.nclm). SYS-026 {living.gate_note(gate)}; "
+                      f"replies keep coming from the mentor until the gate opens.")
         elif target in ("mentor", "fast"):
             living.force_core_voice = False
             living.mentor.set_model("qwen2.5:1.5b")
@@ -2627,7 +2638,9 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
             living.mentor.set_model(target)
             print(f"[OSIRIS] Active voice set to: {living.mentor.model()}")
         else:
-            current_voice = "living core" if getattr(living, "force_core_voice", False) else living.mentor.model()
+            current_voice = (("living core" if living.gate()["open"] else
+                              f"{living.mentor.model()} (core preferred; SYS-026 {living.gate_note(living.gate())})")
+                             if getattr(living, "force_core_voice", False) else living.mentor.model())
             print(f"[OSIRIS] Current voice: {current_voice} (Use: /voice fast | /voice gemma2:2b | /voice core)")
     elif cmd in ("?", "/h"):
         print("""
