@@ -1,0 +1,33 @@
+{
+  "schema": "osiris.echo_fez_confirm.reproduction_environment/1",
+  "status": "RECONSTRUCTED",
+  "summary": "v1.0.0 archived no dependency lock and did not record the analysis environment. requirements-reproduction.txt pins the versions found in the interpreter environment that generated v1.0.0. That this environment had the same versions when v1.0.0 was generated is inferred from the evidence below, not recorded.",
+  "recorded_at_acquisition": {
+    "source": "job_metadata.qiskit_version, identical in all six window records",
+    "value": "qiskit_ibm_runtime-0.52.1,qiskit-2.6.2*,qiskit_aer-0.18.4",
+    "scope": "the submission environment; qiskit_ibm_runtime and qiskit_aer are not used by the analysis"
+  },
+  "reconstructed_analysis_environment": {
+    "python": "CPython 3.14.4",
+    "platform": "Linux x86_64 (WSL2), glibc manylinux_2_28 wheels",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "qiskit": "2.6.2",
+      "rustworkx": "0.18.1",
+      "dill": "0.4.1",
+      "stevedore": "5.10.0",
+      "typing_extensions": "4.16.0"
+    }
+  },
+  "evidence_for_reconstruction": [
+    "qiskit 2.6.2 is the version recorded at acquisition.",
+    "In the environment that generated v1.0.0, the package metadata directories of numpy 2.5.5, scipy 1.18.1 and qiskit 2.6.2 were last modified on 2026-11-30, before the v1.0.0 numbers were committed on 2026-12-08. Their modification time is evidence of when they were installed, not a record of what an earlier run imported.",
+    "The system CPython 3.14.4 package was last upgraded on 2026-08-27 (dpkg log)."
+  ],
+  "not_recoverable": [
+    "the exact interpreter build and BLAS library of the v1.0.0 run",
+    "the thread count of the v1.0.0 run"
+  ],
+  "numerical_sensitivity": "The analysis rounds the published statistics to 6 decimal places; the numbers file must match byte for byte. A different BLAS or thread count could change the last bits of intermediate sums, but has not been observed to change a published value."
+}

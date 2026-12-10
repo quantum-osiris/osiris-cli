@@ -1,0 +1,961 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic >>
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>
+endobj
+8 0 obj
+<< /Type /Pages /Kids [10 0 R 12 0 R 14 0 R 16 0 R 18 0 R 20 0 R 22 0 R] /Count 7 >>
+endobj
+9 0 obj
+<< /Length 9341 >>
+stream
+1 1 1 rg
+0 0 612.00 792.00 re f
+q 0.60 w 0.973 0.980 0.988 rg 0.886 0.910 0.941 RG 48.00 743.00 516.00 16.00 re B Q
+BT /F2 7.4 Tf 0.200 0.255 0.333 rg 55.00 748.00 Td (OSIRIS ARCHIVAL PREPRINT  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
+q 0.60 w 0.925 0.992 0.961 rg 0.431 0.906 0.718 RG 365.38 745.00 195.62 12.00 re B Q
+BT /F2 7.2 Tf 0.024 0.373 0.275 rg 371.38 748.20 Td (TIER: HARDWARE_ATTESTED  |  December 9, 2026) Tj ET
+BT /F5 13.4 Tf 0.059 0.090 0.165 rg 48.00 728.00 Td (A 16-CZ echo probe ranked qubit placements modestly better than fresh calibration) Tj ET
+BT /F5 13.4 Tf 0.059 0.090 0.165 rg 48.00 711.20 Td (data: a preregistered six-window test on one IBM Heron r2 processor) Tj ET
+BT /F5 10.0 Tf 0.118 0.161 0.231 rg 48.00 692.40 Td (Devin Phillip Davis) Tj ET
+BT /F6 9.0 Tf 0.278 0.333 0.412 rg 48.00 679.90 Td (Agile Defense Systems LLC  |  December 9, 2026) Tj ET
+q 0.70 w 0.973 0.980 0.988 rg 0.796 0.835 0.882 RG 48.00 609.90 516.00 60.00 re B Q
+q 0.114 0.306 0.847 rg 48.00 609.90 2.80 60.00 re f Q
+BT /F2 7.4 Tf 0.118 0.161 0.231 rg 57.00 659.90 Td (Protocol: ) Tj ET
+BT /F3 7.2 Tf 0.200 0.255 0.333 rg 90.64 659.90 Td (OSIRIS-ECHO-FEZ-CONFIRM | preregistration sha256 7ec047a288e5d5ad... | parent OSIRIS-ECHO-FEZ) Tj ET
+BT /F2 7.4 Tf 0.118 0.161 0.231 rg 57.00 649.50 Td (Hardware: ) Tj ET
+BT /F3 7.2 Tf 0.200 0.255 0.333 rg 94.54 649.50 Td (ibm_fez \(IBM Heron r2, 156 qubits\) | 6 jobs x 240 PUBs x 256 shots = 368,640 shots | 114 s QPU) Tj ET
+BT /F2 7.4 Tf 0.118 0.161 0.231 rg 57.00 639.10 Td (Execution: ) Tj ET
+BT /F3 7.2 Tf 0.200 0.255 0.333 rg 96.14 639.10 Td (PHYSICAL_QPU, all jobs DONE | raw counts, no mitigation | circuits: QPY sha256 538af9bec5fd1ab2...) Tj ET
+BT /F2 7.4 Tf 0.118 0.161 0.231 rg 57.00 628.70 Td (Archive: ) Tj ET
+BT /F3 7.2 Tf 0.200 0.255 0.333 rg 87.95 628.70 Td (Zenodo \(DOI assigned on publication\)) Tj ET
+BT /F2 7.4 Tf 0.118 0.161 0.231 rg 57.00 618.30 Td (Version: ) Tj ET
+BT /F3 7.2 Tf 0.200 0.255 0.333 rg 87.95 618.30 Td (1.1.0: corrects v1.0.0 \(doi:10.5281/zenodo.24988612\); numbers unchanged) Tj ET
+q 0.60 w 0.988 0.988 0.992 rg 0.796 0.835 0.882 RG 48.00 402.90 516.00 197.00 re B Q
+BT /F2 8.4 Tf 0.059 0.090 0.165 rg 58.00 588.40 Td (ABSTRACT) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 576.90 Td (Qubit placements on superconducting processors are usually chosen from the provider's published calibration data, which is) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 565.10 Td (measured before a job runs and can miss faults that matter for a given circuit. We preregistered a test of a cheap alternative: a) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 553.30 Td (16-CZ echo circuit run on every candidate placement inside the same job. On the 156-qubit IBM Heron r2 processor ibm_fez we) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 541.50 Td (ran one frozen bundle of 240 circuits \(10 vertex-disjoint five-qubit placements x 8 circuits x 3 interleaved blocks, 256 shots) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 529.70 Td (each\) in each of six calibration windows over 8.3 days \(6 jobs, 368,640 shots, 114 s of QPU time\). In each window we ranked) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 517.90 Td (the placements by echo return, by a calibration score computed from properties fetched just before submission, and by a) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 506.10 Td (topology score, and measured each ranking by its Spearman correlation with mean success on three held-out workloads. The) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 494.30 Td (echo ranking's correlation averaged 0.836, against 0.695 for fresh calibration and 0.214 for topology. The preregistered primary) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 482.50 Td (statistic, the mean over windows of rho_echo - max\(rho_C1, rho_C3\), was +0.141 with a 95% percentile-bootstrap interval of) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 470.70 Td ([+0.024, +0.230], which meets the preregistered criterion for SUPPORTED; the echo ranking led in 5 of 6 windows \(exact sign) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 458.90 Td (test p = 0.22\). The preregistration's git commit precedes the first window, but its earliest independent timestamp falls after the) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 447.10 Td (second. The support is also fragile: a Student-t interval, which was not preregistered, is [-0.011, +0.294], and against the) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 435.30 Td (calibration snapshot frozen at staging, which out-ranked the fresh snapshot in 5 of 6 windows, the same statistic was +0.069) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 423.50 Td ([-0.067, +0.192], inconclusive. The data are consistent with a modest advantage for the echo probe on this one device and say) Tj ET
+BT /F4 9.0 Tf 0.122 0.161 0.216 rg 58.00 411.70 Td (nothing yet about other processors.) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 385.90 Td (Correction notice) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 380.90 m 564.00 380.90 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 380.90 m 106.00 380.90 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 370.20 Td (Version 1.1.0 corrects four statements in v1.0.0 \(doi:10.5281/zenodo.24988612\) and makes the record self-contained. No number) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 357.70 Td (in the paper changes: an independent re-implementation reproduced every number from the raw counts, and the archived scripts) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 345.20 Td (regenerate the numbers and this paper from the files of this record alone.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 329.30 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 327.70 Td (Preregistration timing \(abstract, design, discussion, conclusion\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 330.06 327.70 Td (The commit time of the preregistration is recorded by git) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 315.50 Td (and is not independently attested; its first third-party timestamp \(GitHub pull request #95, 2026-12-01 07:01 UTC\) is after W1) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 303.30 Td (and W2. v1.0.0 stated the commit time without this qualification.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 290.20 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 288.60 Td (Calibration age \(abstract, methods\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 213.01 288.60 Td ("measured hours before a job runs" is now "measured before a job runs": the backend's) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 276.40 Td (properties timestamp was 0.27-1.18 h old at submission in this study.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 263.30 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 261.70 Td (References. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 114.69 261.70 Td (The TMAP-02 and TMAP-04 titles now end with their series labels, as in their DataCite records.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 248.60 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 247.00 Td (Data availability. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 135.59 247.00 Td (Secret-derived key fingerprints are replaced in the public records. The staging script no longer imports a) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 234.80 Td (module from outside the record when it is loaded, and the record now has a dependency lock, a complete checksum list and a) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 222.60 Td (script that reproduces the numbers and this paper from the record alone.) Tj ET
+q 0.80 w 1.000 0.984 0.922 rg 0.992 0.902 0.541 RG 48.00 97.10 516.00 108.30 re B Q
+q 0.706 0.325 0.035 rg 48.00 97.10 3.20 108.30 re f Q
+BT /F2 8.8 Tf 0.471 0.208 0.059 rg 58.00 194.60 Td (PREREGISTERED RESULT AND ITS LIMITS) Tj ET
+q 0.706 0.325 0.035 rg 59.00 183.70 2.80 2.80 re f Q
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 182.10 Td (Primary \(echo vs. the better of fresh calibration C1 and topology C3\): mean Delta = +0.141, 95% bootstrap CI [+0.024, +0.230],) Tj ET
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 170.70 Td (so SUPPORTED under the preregistered rule.) Tj ET
+q 0.706 0.325 0.035 rg 59.00 158.90 2.80 2.80 re f Q
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 157.30 Td (Secondary \(vs. the frozen staging calibration C2, descriptive\): mean Delta = +0.069, CI [-0.067, +0.192], INCONCLUSIVE.) Tj ET
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 145.90 Td (Sign tests: 5/6 positive \(p = 0.22\) and 4/6 \(p = 0.69\).) Tj ET
+q 0.706 0.325 0.035 rg 59.00 134.10 2.80 2.80 re f Q
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 132.50 Td (Post hoc: a Student-t 95% interval for the primary mean, [-0.011, +0.294], includes zero; exact Wilcoxon signed-rank p = 0.094.) Tj ET
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 121.10 Td (Leaving out any one window gives a primary mean between +0.121 and +0.194.) Tj ET
+q 0.706 0.325 0.035 rg 59.00 109.30 2.80 2.80 re f Q
+BT /F4 8.8 Tf 0.122 0.161 0.216 rg 67.00 107.70 Td (Scope: one processor, one set of 10 placements, one calibration formula, six windows in 8.3 days.) Tj ET
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 42.00 m 564.00 42.00 l S Q
+BT /F3 7.0 Tf 0.392 0.455 0.545 rg 48.00 29.00 Td (ibm_fez, 6 jobs \(W1-W6\)  |  OSIRIS-ECHO-FEZ-CONFIRM  |  PHYSICAL_QPU data) Tj ET
+BT /F2 7.6 Tf 0.200 0.255 0.333 rg 523.30 29.00 Td (Page 1 of 7) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 9 0 R >>
+endobj
+11 0 obj
+<< /Length 8637 >>
+stream
+1 1 1 rg
+0 0 612.00 792.00 re f
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 738.00 Td (1. Introduction) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 733.00 m 564.00 733.00 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 733.00 m 106.00 733.00 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 722.30 Td (Compilers and users choose which physical qubits run a circuit largely from calibration data: the gate and readout error rates) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 709.80 Td (that the provider measures and publishes [1, 2, 3]. These numbers are averages measured at one time, while qubit properties) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 697.30 Td (fluctuate over minutes to hours [4, 5], so a ranking built from them can be stale when a job runs. Our earlier preregistered) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 684.80 Td (studies found that moving a 40-qubit circuit between calibration-ranked paths with the same gate count could halve its fidelity) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 672.30 Td ([6], and that replacing published readout errors with a per-job readout probe helped qubit selection on ibm_marrakesh but hurt it) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 659.80 Td (on ibm_fez [7].) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 642.30 Td (Here we test a different probe. Instead of measuring readout alone, a short 16-CZ echo circuit exercises the CZ couplings,) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 629.80 Td (single-qubit gates and readout that a workload will use, on the same qubits and in the same job. An exploratory pilot on ibm_fez) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 617.30 Td (gave mixed single-window results: in one window the echo ranking trailed a calibration ranking \(-0.061\), in another it led) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 604.80 Td (\(+0.494\) \(Table 3\). Single windows cannot separate a real advantage from window-to-window variation, so we preregistered a) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 592.30 Td (confirmatory test over six calibration windows with the decision rule fixed in advance [8]. This paper reports that test in full,) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 579.80 Td (including the analyses that weaken its conclusion.) Tj ET
+BT /F5 9.4 Tf 0.067 0.094 0.153 rg 48.00 562.30 Td (Question. ) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 90.53 562.30 Td (Across independent calibration windows, does the 16-CZ echo probe rank 10 disjoint five-qubit placements by) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 549.80 Td (held-out performance better than the comparators do?) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 527.30 Td (2. Hypotheses and decision rule) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 522.30 m 564.00 522.30 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 522.30 m 106.00 522.30 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 511.60 Td (For window w, let rho_X,w be the Spearman rank correlation [9] across the 10 placements between scorer X and the held-out) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 499.10 Td (fidelity defined in Section 3. The primary endpoint is) Tj ET
+q 0.50 w 0.973 0.980 0.988 rg 0.886 0.910 0.941 RG 62.00 464.40 488.00 20.20 re B Q
+BT /F3 8.2 Tf 0.059 0.090 0.165 rg 185.46 474.10 Td (Delta_w = rho_echo,w - max\( rho_C1,w , rho_C3,w \)) Tj ET
+BT /F4 8.6 Tf 0.278 0.333 0.412 rg 533.72 474.10 Td (\(1\)) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 455.40 Td (where C1 is the fresh-calibration score and C3 the topology score \(Section 3.4\). The test statistic is the mean over the six) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 442.90 Td (windows,) Tj ET
+q 0.50 w 0.973 0.980 0.988 rg 0.886 0.910 0.941 RG 62.00 408.20 488.00 20.20 re B Q
+BT /F3 8.2 Tf 0.059 0.090 0.165 rg 205.14 417.90 Td (mean Delta = \(1/6\) * sum_{w=1..6} Delta_w) Tj ET
+BT /F4 8.6 Tf 0.278 0.333 0.412 rg 533.72 417.90 Td (\(2\)) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 399.20 Td (with a 95% percentile bootstrap interval over windows [10] \(10,000 resamples, seed 20261130\).) Tj ET
+q 0.114 0.306 0.847 rg 53.00 383.30 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 381.70 Td (H0. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 79.95 381.70 Td (The echo probe ranks no better than the best comparator: mean Delta <= 0.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 368.60 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 367.00 Td (H1. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 79.95 367.00 Td (The echo probe ranks better: mean Delta > 0.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 353.90 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 352.30 Td (Decision rule. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 122.14 352.30 Td (SUPPORTED if the interval's lower bound is above 0, REFUTED if its upper bound is below 0,) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 340.10 Td (INCONCLUSIVE otherwise. The rule is not applied to fewer than six windows.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 327.00 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 325.40 Td (Secondary, descriptive. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 161.79 325.40 Td (The same statistic against C2 \(frozen calibration\), an exact two-sided sign test on the six Delta_w,) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 313.20 Td (and a SPAM-normalised echo score labelled post hoc.) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 296.00 Td (The preregistration \(sha256 7ec047a288e5d5ad...\) carries a git commit time of 2026-11-30 14:48:44 UTC, 13 s before W1 was) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 283.50 Td (submitted at 14:48:57 UTC. That time is recorded by git and is not independently attested: the earliest third-party timestamp) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 271.00 Td (for the preregistration is the opening of GitHub pull request #95 at 2026-12-01 07:01 UTC, after W1 and W2 had run and before) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 258.50 Td (W3 was submitted. Its hash is the same in all six window records, so the number of windows, the comparators, the score) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 246.00 Td (formula and the decision rule did not change between windows. For W1 and W2 this shows consistency with the committed) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 233.50 Td (text; it does not establish that the text was registered before they ran. Two pilot windows that motivated the test are excluded) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 221.00 Td (from it.) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 198.50 Td (3. Design) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 193.50 m 564.00 193.50 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 193.50 m 106.00 193.50 l S Q
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 180.30 Td (3.1 Device and placements) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 166.90 Td (All jobs ran on ibm_fez, a 156-qubit IBM Heron r2 processor with heavy-hex connectivity [11]. The candidates are 10) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 154.40 Td (vertex-disjoint five-qubit subgraphs \(50 distinct transmons\), each a four-qubit chain with one branch, so each contains four CZ) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 141.90 Td (couplings. Table 2 lists them.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 121.90 Td (3.2 Circuits) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 108.50 Td (Each placement runs eight circuits. All were compiled once to the ibm_fez instruction set and frozen in a QPY bundle \(sha256) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 96.00 Td (538af9bec5fd1ab2...\) that every window reused unchanged.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 80.10 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 78.50 Td (Echo probe \(16 CZ\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 149.24 78.50 Td (A stabilizer-reflected circuit whose ideal output is |00000>; its success probability is the placement's) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 66.30 Td (echo return.) Tj ET
+BT /F6 8.0 Tf 0.392 0.455 0.545 rg 48.00 762.00 Td (Echo-probe placement ranking on ibm_fez: six-window confirmatory test) Tj ET
+BT /F1 7.5 Tf 0.392 0.455 0.545 rg 384.80 762.00 Td (Devin Phillip Davis  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 756.00 m 564.00 756.00 l S Q
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 42.00 m 564.00 42.00 l S Q
+BT /F3 7.0 Tf 0.392 0.455 0.545 rg 48.00 29.00 Td (ibm_fez, 6 jobs \(W1-W6\)  |  OSIRIS-ECHO-FEZ-CONFIRM  |  PHYSICAL_QPU data) Tj ET
+BT /F2 7.6 Tf 0.200 0.255 0.333 rg 523.30 29.00 Td (Page 2 of 7) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 11 0 R >>
+endobj
+13 0 obj
+<< /Length 13311 >>
+stream
+1 1 1 rg
+0 0 612.00 792.00 re f
+q 0.114 0.306 0.847 rg 53.00 739.60 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 738.00 Td (Identity control \(0 CZ\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 161.53 738.00 Td (Prepares and measures |00000>: a readout baseline.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 724.90 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 723.30 Td (Over-rotation control. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 153.65 723.30 Td (The same echo built with a deliberate 0.16 rad coherent over-rotation \(RZ and RX\), a positive control) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 711.10 Td (that should return less than the echo.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 698.00 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 696.40 Td (Held-out workloads. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 147.81 696.40 Td (Never used to build any score: a 30-CZ five-qubit random Clifford circuit, a 24-CZ non-Clifford) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 684.20 Td (mirror-type circuit with a single target output [12], and a 72-CZ permutation circuit \(inversion in the binary tetrahedral group\)) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 672.00 Td (run on three inputs.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 652.30 Td (3.3 Schedule and execution) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 638.90 Td (The 80 circuits \(10 placements x 8\) are repeated in 3 temporally interleaved, randomised blocks at 256 shots per circuit: 240) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 626.40 Td (circuits and 61,440 shots per job, 768 shots per \(placement, circuit\) cell. Jobs ran through the Qiskit Runtime SamplerV2) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 613.90 Td (primitive [13] with default options. Counts were analysed raw, with no readout mitigation and no postselection.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 593.90 Td (3.4 Scores and held-out fidelity) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 580.50 Td (A cell's success probability is the fraction of its 768 shots that return the circuit's ideal output. A placement's held-out fidelity) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 568.00 Td (is the mean of three numbers: the Clifford success, the mirror success, and the mean success over the three permutation inputs.) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 555.50 Td (The four scorers are:) Tj ET
+q 0.114 0.306 0.847 rg 53.00 539.60 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 538.00 Td (Echo. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 89.17 538.00 Td (The placement's echo return in the same job.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 524.90 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 523.30 Td (C1, fresh calibration \(primary comparator\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 240.90 523.30 Td (The score in Eq. \(3\), from ibm_fez properties fetched immediately before) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 511.10 Td (submission and stored with the window.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 498.00 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 496.40 Td (C2, frozen calibration \(secondary\). ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 207.01 496.40 Td (The same formula from the staging snapshot of 2026-11-24, 6 to 14 days old at the six) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 484.20 Td (windows.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 471.10 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 469.50 Td (C3, topology. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 119.63 469.50 Td (A connectivity-degree score per placement, fixed at staging.) Tj ET
+q 0.50 w 0.973 0.980 0.988 rg 0.886 0.910 0.941 RG 62.00 435.10 488.00 20.20 re B Q
+BT /F3 8.2 Tf 0.059 0.090 0.165 rg 143.64 444.80 Td (s_cal = -\( 16 * mean eps_CZ + 5 * mean eps_RO + 20 * mean eps_SX \)) Tj ET
+BT /F4 8.6 Tf 0.278 0.333 0.412 rg 533.72 444.80 Td (\(3\)) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 426.10 Td (Here the CZ error is averaged over the placement's four couplings and the readout and SX errors over its five qubits. The) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 413.60 Td (weights were fixed by the parent protocol before any data were taken and were not tuned.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 393.60 Td (3.5 Windows and gates) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 380.20 Td (The six windows W1-W6 were fixed in advance, with no optional stopping. A window could be submitted only if the backend's) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 367.70 Td (calibration timestamp differed from every earlier window and at least 12 h had passed since the previous submission; both gates) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 355.20 Td (were enforced in code, as was a per-window operator approval string tied to the bundle hash. The windows were submitted) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 342.70 Td (between 2026-11-30 and 2026-12-08, 12.2 to 91.1 h apart \(Table 1\). Each job used 19 s of QPU time; no job failed and none) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 330.20 Td (was resubmitted. All six jobs ran under the same IBM Quantum Platform open-plan account and instance. The API key was) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 317.70 Td (replaced before W6; a read-only check before submission confirmed that the account and instance were unchanged. The pilot) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 305.20 Td (windows ran under a different account. At submission the backend's properties timestamp was 0.27-1.18 h old \(Table 1\).) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 282.70 Td (4. Results) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 277.70 m 564.00 277.70 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 277.70 m 106.00 277.70 l S Q
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 264.50 Td (4.1 Primary endpoint) Tj ET
+BT /F5 8.4 Tf 0.059 0.090 0.165 rg 48.00 251.10 Td (Table 1. Per-window results. Calibration is the backend's properties timestamp at submission \(UTC, 2026\). Spearman correlations are) Tj ET
+BT /F5 8.4 Tf 0.059 0.090 0.165 rg 48.00 240.10 Td (across the 10 placements against held-out fidelity. Delta_w is Eq. \(1\); the last column replaces C1 by the frozen calibration C2.) Tj ET
+q 0.886 0.910 0.941 rg 48.00 203.50 516.00 24.60 re f Q
+q [] 0 d 1.00 w 0.059 0.090 0.165 RG 48.00 228.10 m 564.00 228.10 l S Q
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 51.00 219.10 Td (Window) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 87.71 219.10 Td (IBM job ID) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 201.92 219.10 Td (Calibration) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 273.07 219.10 Td (rho_echo) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 311.26 219.10 Td (rho_C1 fresh) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 383.61 219.10 Td (rho_C2) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 386.84 209.30 Td (frozen) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 432.56 219.10 Td (rho_C3) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 440.29 209.30 Td (topo.) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 475.67 219.10 Td (Delta_w) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 511.15 219.10 Td (Delta_w vs C2) Tj ET
+q [] 0 d 0.80 w 0.200 0.255 0.333 RG 48.00 203.50 m 564.00 203.50 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 194.90 Td (W1) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 194.90 Td (dc6opmuq4uuc73abuvdg) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 194.90 Td (11-30 14:01) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 194.90 Td (0.661) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 194.90 Td (0.782) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 194.90 Td (0.842) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 194.90 Td (0.030) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 483.39 194.90 Td (-0.121) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 540.50 194.90 Td (-0.182) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 189.50 m 564.00 189.50 l S Q
+q 0.973 0.980 0.988 rg 48.00 175.50 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 180.90 Td (W2) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 180.90 Td (dc75jsthdvas73btfqr0) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 180.90 Td (12-01 04:59) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 180.90 Td (0.939) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 180.90 Td (0.697) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 180.90 Td (0.770) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 180.90 Td (0.236) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 180.90 Td (+0.242) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 180.90 Td (+0.170) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 175.50 m 564.00 175.50 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 166.90 Td (W3) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 166.90 Td (dc7gav5hdvas73bu3ch0) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 166.90 Td (12-01 16:59) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 166.90 Td (0.830) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 166.90 Td (0.612) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 166.90 Td (0.745) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 166.90 Td (0.248) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 166.90 Td (+0.218) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 166.90 Td (+0.085) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 161.50 m 564.00 161.50 l S Q
+q 0.973 0.980 0.988 rg 48.00 147.50 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 152.90 Td (W4) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 152.90 Td (dca0c6i47qes73bkasug) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 152.90 Td (12-05 12:23) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 152.90 Td (0.721) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 152.90 Td (0.661) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 152.90 Td (0.830) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 152.90 Td (0.212) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 152.90 Td (+0.061) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 540.50 152.90 Td (-0.109) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 147.50 m 564.00 147.50 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 138.90 Td (W5) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 138.90 Td (dcbf3f06hquc73a90f2g) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 138.90 Td (12-07 17:13) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 138.90 Td (0.964) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 138.90 Td (0.733) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 138.90 Td (0.758) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 138.90 Td (0.248) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 138.90 Td (+0.230) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 138.90 Td (+0.206) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 133.50 m 564.00 133.50 l S Q
+q 0.973 0.980 0.988 rg 48.00 119.50 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 124.90 Td (W6) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 124.90 Td (dcc847ntgevs73f09cig) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 124.90 Td (12-08 21:07) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 124.90 Td (0.903) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 124.90 Td (0.685) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 124.90 Td (0.661) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 124.90 Td (0.309) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 124.90 Td (+0.218) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 124.90 Td (+0.242) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 119.50 m 564.00 119.50 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 110.90 Td (Mean) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 87.71 110.90 Td () Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 201.92 110.90 Td () Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 286.01 110.90 Td (0.836) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 336.99 110.90 Td (0.695) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 390.02 110.90 Td (0.768) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 438.97 110.90 Td (0.214) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 481.70 110.90 Td (+0.141) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 110.90 Td (+0.069) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 105.50 m 564.00 105.50 l S Q
+q [] 0 d 1.00 w 0.059 0.090 0.165 RG 48.00 105.50 m 564.00 105.50 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 97.00 Td (The echo ranking's correlation with held-out fidelity ranged from 0.661 \(W1\) to 0.964 \(W5\), mean 0.836. Fresh calibration) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 84.50 Td (averaged 0.695 and topology 0.214. Fresh calibration scored above topology in every window, so Delta_w is the) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 72.00 Td (echo-minus-fresh-calibration difference throughout \(Table 1, Figure 1\).) Tj ET
+BT /F6 8.0 Tf 0.392 0.455 0.545 rg 48.00 762.00 Td (Echo-probe placement ranking on ibm_fez: six-window confirmatory test) Tj ET
+BT /F1 7.5 Tf 0.392 0.455 0.545 rg 384.80 762.00 Td (Devin Phillip Davis  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 756.00 m 564.00 756.00 l S Q
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 42.00 m 564.00 42.00 l S Q
+BT /F3 7.0 Tf 0.392 0.455 0.545 rg 48.00 29.00 Td (ibm_fez, 6 jobs \(W1-W6\)  |  OSIRIS-ECHO-FEZ-CONFIRM  |  PHYSICAL_QPU data) Tj ET
+BT /F2 7.6 Tf 0.200 0.255 0.333 rg 523.30 29.00 Td (Page 3 of 7) Tj ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 13 0 R >>
+endobj
+15 0 obj
+<< /Length 15181 >>
+stream
+1 1 1 rg
+0 0 612.00 792.00 re f
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 738.00 Td (The primary statistic is mean Delta = +0.141, with a 95% percentile bootstrap interval of [+0.024, +0.230] under the) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 725.50 Td (preregistered seed. Enumerating all 6^6 = 46,656 equally likely resamples gives [+0.026, +0.230]. The lower bound is above) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 713.00 Td (zero, so under the preregistered rule the result is SUPPORTED. The echo ranking led in 5 of 6 windows; the exception, W1,) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 700.50 Td (had Delta_w = -0.121. The exact sign test, which is descriptive, gives p = 0.22. The standardised effect is d_z = 0.97 \(mean) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 688.00 Td (over standard deviation of the six Delta_w\).) Tj ET
+q 0.8958 0 0 0.8958 48.00 435.79 cm
+1 1 1 rg
+0 0 576.00 262.00 re f
+BT /F2 9.2 Tf 0.067 0.094 0.153 rg 111.49 247.00 Td (OSIRIS-ECHO-FEZ-CONFIRM on ibm_fez: six preregistered calibration windows) Tj ET
+BT /F2 7.6 Tf 0.067 0.094 0.153 rg 22.00 226.00 Td (\(a\) Spearman rho\(score, held-out fidelity\), 10 placements) Tj ET
+0.80 w 1.000 1.000 1.000 rg 0.200 0.255 0.333 RG 52.00 68.00 222.00 150.00 re B
+BT /F3 6.6 Tf 0.200 0.255 0.333 rg 31.16 65.50 Td (0.00) Tj ET
+q [] 0 d 0.60 w 0.886 0.910 0.941 RG 52.00 105.50 m 274.00 105.50 l S Q
+BT /F3 6.6 Tf 0.200 0.255 0.333 rg 31.16 103.00 Td (0.25) Tj ET
+q [] 0 d 0.60 w 0.886 0.910 0.941 RG 52.00 143.00 m 274.00 143.00 l S Q
+BT /F3 6.6 Tf 0.200 0.255 0.333 rg 31.16 140.50 Td (0.50) Tj ET
+q [] 0 d 0.60 w 0.886 0.910 0.941 RG 52.00 180.50 m 274.00 180.50 l S Q
+BT /F3 6.6 Tf 0.200 0.255 0.333 rg 31.16 178.00 Td (0.75) Tj ET
+BT /F3 6.6 Tf 0.200 0.255 0.333 rg 31.16 215.50 Td (1.00) Tj ET
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 65.44 57.00 Td (W1) Tj ET
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 102.44 57.00 Td (W2) Tj ET
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 139.44 57.00 Td (W3) Tj ET
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 176.44 57.00 Td (W4) Tj ET
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 213.44 57.00 Td (W5) Tj ET
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 250.44 57.00 Td (W6) Tj ET
+q [] 0 d 0.70 w 0.000 0.447 0.698 RG 70.50 167.09 m 107.50 208.91 l 144.50 192.55 l 181.50 176.18 l 218.50 212.55 l 255.50 203.45 l S Q
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 73.50 167.09 m 73.50 168.75 72.16 170.09 70.50 170.09 c 68.84 170.09 67.50 168.75 67.50 167.09 c 67.50 165.43 68.84 164.09 70.50 164.09 c 72.16 164.09 73.50 165.43 73.50 167.09 c B Q
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 110.50 208.91 m 110.50 210.57 109.16 211.91 107.50 211.91 c 105.84 211.91 104.50 210.57 104.50 208.91 c 104.50 207.25 105.84 205.91 107.50 205.91 c 109.16 205.91 110.50 207.25 110.50 208.91 c B Q
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 147.50 192.55 m 147.50 194.20 146.16 195.55 144.50 195.55 c 142.84 195.55 141.50 194.20 141.50 192.55 c 141.50 190.89 142.84 189.55 144.50 189.55 c 146.16 189.55 147.50 190.89 147.50 192.55 c B Q
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 184.50 176.18 m 184.50 177.84 183.16 179.18 181.50 179.18 c 179.84 179.18 178.50 177.84 178.50 176.18 c 178.50 174.52 179.84 173.18 181.50 173.18 c 183.16 173.18 184.50 174.52 184.50 176.18 c B Q
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 221.50 212.55 m 221.50 214.20 220.16 215.55 218.50 215.55 c 216.84 215.55 215.50 214.20 215.50 212.55 c 215.50 210.89 216.84 209.55 218.50 209.55 c 220.16 209.55 221.50 210.89 221.50 212.55 c B Q
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 258.50 203.45 m 258.50 205.11 257.16 206.45 255.50 206.45 c 253.84 206.45 252.50 205.11 252.50 203.45 c 252.50 201.80 253.84 200.45 255.50 200.45 c 257.16 200.45 258.50 201.80 258.50 203.45 c B Q
+q [] 0 d 0.70 w 0.835 0.369 0.000 RG 70.50 185.27 m 107.50 172.55 l 144.50 159.82 l 181.50 167.09 l 218.50 178.00 l 255.50 170.73 l S Q
+0.80 w 0.835 0.369 0.000 rg 0.835 0.369 0.000 RG 67.70 182.47 5.60 5.60 re B
+0.80 w 0.835 0.369 0.000 rg 0.835 0.369 0.000 RG 104.70 169.75 5.60 5.60 re B
+0.80 w 0.835 0.369 0.000 rg 0.835 0.369 0.000 RG 141.70 157.02 5.60 5.60 re B
+0.80 w 0.835 0.369 0.000 rg 0.835 0.369 0.000 RG 178.70 164.29 5.60 5.60 re B
+0.80 w 0.835 0.369 0.000 rg 0.835 0.369 0.000 RG 215.70 175.20 5.60 5.60 re B
+0.80 w 0.835 0.369 0.000 rg 0.835 0.369 0.000 RG 252.70 167.93 5.60 5.60 re B
+q [] 0 d 0.70 w 0.800 0.475 0.655 RG 70.50 194.36 m 107.50 183.45 l 144.50 179.82 l 181.50 192.55 l 218.50 181.64 l 255.50 167.09 l S Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 70.50 198.26 m 74.40 194.36 l 70.50 190.46 l 66.60 194.36 l 70.50 198.26 l S Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 107.50 187.35 m 111.40 183.45 l 107.50 179.55 l 103.60 183.45 l 107.50 187.35 l S Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 144.50 183.72 m 148.40 179.82 l 144.50 175.92 l 140.60 179.82 l 144.50 183.72 l S Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 181.50 196.45 m 185.40 192.55 l 181.50 188.65 l 177.60 192.55 l 181.50 196.45 l S Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 218.50 185.54 m 222.40 181.64 l 218.50 177.74 l 214.60 181.64 l 218.50 185.54 l S Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 255.50 170.99 m 259.40 167.09 l 255.50 163.19 l 251.60 167.09 l 255.50 170.99 l S Q
+q [] 0 d 0.70 w 0.000 0.620 0.451 RG 70.50 72.55 m 107.50 103.45 l 144.50 105.27 l 181.50 99.82 l 218.50 105.27 l 255.50 114.36 l S Q
+q [] 0 d 1.30 w 0.000 0.620 0.451 RG 70.50 76.45 m 74.20 69.65 l 66.80 69.65 l 70.50 76.45 l S Q
+q [] 0 d 1.30 w 0.000 0.620 0.451 RG 107.50 107.35 m 111.20 100.55 l 103.80 100.55 l 107.50 107.35 l S Q
+q [] 0 d 1.30 w 0.000 0.620 0.451 RG 144.50 109.17 m 148.20 102.37 l 140.80 102.37 l 144.50 109.17 l S Q
+q [] 0 d 1.30 w 0.000 0.620 0.451 RG 181.50 103.72 m 185.20 96.92 l 177.80 96.92 l 181.50 103.72 l S Q
+q [] 0 d 1.30 w 0.000 0.620 0.451 RG 218.50 109.17 m 222.20 102.37 l 214.80 102.37 l 218.50 109.17 l S Q
+q [] 0 d 1.30 w 0.000 0.620 0.451 RG 255.50 118.26 m 259.20 111.46 l 251.80 111.46 l 255.50 118.26 l S Q
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 59.00 43.50 m 59.00 45.16 57.66 46.50 56.00 46.50 c 54.34 46.50 53.00 45.16 53.00 43.50 c 53.00 41.84 54.34 40.50 56.00 40.50 c 57.66 40.50 59.00 41.84 59.00 43.50 c B Q
+BT /F1 6.8 Tf 0.200 0.255 0.333 rg 64.00 41.00 Td (Echo probe) Tj ET
+0.80 w 0.835 0.369 0.000 rg 0.835 0.369 0.000 RG 169.20 40.70 5.60 5.60 re B
+BT /F1 6.8 Tf 0.200 0.255 0.333 rg 180.00 41.00 Td (C1 fresh calibration) Tj ET
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 56.00 35.40 m 59.90 31.50 l 56.00 27.60 l 52.10 31.50 l 56.00 35.40 l S Q
+BT /F1 6.8 Tf 0.200 0.255 0.333 rg 64.00 29.00 Td (C2 frozen calibration) Tj ET
+q [] 0 d 1.30 w 0.000 0.620 0.451 RG 172.00 35.40 m 175.70 28.60 l 168.30 28.60 l 172.00 35.40 l S Q
+BT /F1 6.8 Tf 0.200 0.255 0.333 rg 180.00 29.00 Td (C3 topology) Tj ET
+BT /F2 7.6 Tf 0.067 0.094 0.153 rg 310.00 226.00 Td (\(b\) Delta_w = rho_echo - best comparator, per window and mean) Tj ET
+0.80 w 1.000 1.000 1.000 rg 0.200 0.255 0.333 RG 340.00 68.00 222.00 150.00 re B
+q [] 0 d 0.60 w 0.886 0.910 0.941 RG 340.00 80.50 m 562.00 80.50 l S Q
+BT /F3 6.6 Tf 0.200 0.255 0.333 rg 319.16 78.00 Td (-0.2) Tj ET
+q [] 0 d 0.60 w 0.886 0.910 0.941 RG 340.00 105.50 m 562.00 105.50 l S Q
+BT /F3 6.6 Tf 0.200 0.255 0.333 rg 319.16 103.00 Td (-0.1) Tj ET
+q [] 0 d 1.00 w 0.580 0.639 0.722 RG 340.00 130.50 m 562.00 130.50 l S Q
+BT /F3 6.6 Tf 0.200 0.255 0.333 rg 323.12 128.00 Td (0.0) Tj ET
+q [] 0 d 0.60 w 0.886 0.910 0.941 RG 340.00 155.50 m 562.00 155.50 l S Q
+BT /F3 6.6 Tf 0.200 0.255 0.333 rg 319.16 153.00 Td (+0.1) Tj ET
+q [] 0 d 0.60 w 0.886 0.910 0.941 RG 340.00 180.50 m 562.00 180.50 l S Q
+BT /F3 6.6 Tf 0.200 0.255 0.333 rg 319.16 178.00 Td (+0.2) Tj ET
+q [] 0 d 0.60 w 0.886 0.910 0.941 RG 340.00 205.50 m 562.00 205.50 l S Q
+BT /F3 6.6 Tf 0.200 0.255 0.333 rg 319.16 203.00 Td (+0.3) Tj ET
+q [5 3] 0 d 0.60 w 0.796 0.835 0.882 RG 503.00 218.00 m 503.00 68.00 l S Q
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 348.94 57.00 Td (W1) Tj ET
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 353.00 100.20 m 353.00 101.85 351.66 103.20 350.00 103.20 c 348.34 103.20 347.00 101.85 347.00 100.20 c 347.00 98.54 348.34 97.20 350.00 97.20 c 351.66 97.20 353.00 98.54 353.00 100.20 c B Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 358.00 88.95 m 361.90 85.05 l 358.00 81.15 l 354.10 85.05 l 358.00 88.95 l S Q
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 373.94 57.00 Td (W2) Tj ET
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 378.00 191.11 m 378.00 192.76 376.66 194.11 375.00 194.11 c 373.34 194.11 372.00 192.76 372.00 191.11 c 372.00 189.45 373.34 188.11 375.00 188.11 c 376.66 188.11 378.00 189.45 378.00 191.11 c B Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 383.00 176.82 m 386.90 172.92 l 383.00 169.02 l 379.10 172.92 l 383.00 176.82 l S Q
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 398.94 57.00 Td (W3) Tj ET
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 403.00 185.05 m 403.00 186.70 401.66 188.05 400.00 188.05 c 398.34 188.05 397.00 186.70 397.00 185.05 c 397.00 183.39 398.34 182.05 400.00 182.05 c 401.66 182.05 403.00 183.39 403.00 185.05 c B Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 408.00 155.61 m 411.90 151.71 l 408.00 147.81 l 404.10 151.71 l 408.00 155.61 l S Q
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 423.94 57.00 Td (W4) Tj ET
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 428.00 145.65 m 428.00 147.31 426.66 148.65 425.00 148.65 c 423.34 148.65 422.00 147.31 422.00 145.65 c 422.00 143.99 423.34 142.65 425.00 142.65 c 426.66 142.65 428.00 143.99 428.00 145.65 c B Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 433.00 107.13 m 436.90 103.23 l 433.00 99.33 l 429.10 103.23 l 433.00 107.13 l S Q
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 448.94 57.00 Td (W5) Tj ET
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 453.00 188.08 m 453.00 189.73 451.66 191.08 450.00 191.08 c 448.34 191.08 447.00 189.73 447.00 188.08 c 447.00 186.42 448.34 185.08 450.00 185.08 c 451.66 185.08 453.00 186.42 453.00 188.08 c B Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 458.00 185.92 m 461.90 182.02 l 458.00 178.12 l 454.10 182.02 l 458.00 185.92 l S Q
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 473.94 57.00 Td (W6) Tj ET
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 478.00 185.05 m 478.00 186.70 476.66 188.05 475.00 188.05 c 473.34 188.05 472.00 186.70 472.00 185.05 c 472.00 183.39 473.34 182.05 475.00 182.05 c 476.66 182.05 478.00 183.39 478.00 185.05 c B Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 483.00 195.01 m 486.90 191.11 l 483.00 187.21 l 479.10 191.11 l 483.00 195.01 l S Q
+BT /F1 7.0 Tf 0.200 0.255 0.333 rg 529.26 57.00 Td (mean) Tj ET
+q [] 0 d 1.10 w 0.000 0.447 0.698 RG 522.00 136.56 m 522.00 188.08 l S Q
+q [] 0 d 1.00 w 0.000 0.447 0.698 RG 519.40 136.56 m 524.60 136.56 l S Q
+q [] 0 d 1.00 w 0.000 0.447 0.698 RG 519.40 188.08 m 524.60 188.08 l S Q
+q [5 3] 0 d 1.10 w 0.000 0.447 0.698 RG 530.00 127.76 m 530.00 203.94 l S Q
+q [] 0 d 1.00 w 0.000 0.447 0.698 RG 527.40 127.76 m 532.60 127.76 l S Q
+q [] 0 d 1.00 w 0.000 0.447 0.698 RG 527.40 203.94 m 532.60 203.94 l S Q
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 525.00 165.85 m 525.00 167.51 523.66 168.85 522.00 168.85 c 520.34 168.85 519.00 167.51 519.00 165.85 c 519.00 164.20 520.34 162.85 522.00 162.85 c 523.66 162.85 525.00 164.20 525.00 165.85 c B Q
+q [] 0 d 1.10 w 0.800 0.475 0.655 RG 547.00 113.83 m 547.00 178.48 l S Q
+q [] 0 d 1.00 w 0.800 0.475 0.655 RG 544.40 113.83 m 549.60 113.83 l S Q
+q [] 0 d 1.00 w 0.800 0.475 0.655 RG 544.40 178.48 m 549.60 178.48 l S Q
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 547.00 151.57 m 550.90 147.67 l 547.00 143.77 l 543.10 147.67 l 547.00 151.57 l S Q
+q 0.80 w 0.000 0.447 0.698 rg 0.000 0.447 0.698 RG 347.00 43.50 m 347.00 45.16 345.66 46.50 344.00 46.50 c 342.34 46.50 341.00 45.16 341.00 43.50 c 341.00 41.84 342.34 40.50 344.00 40.50 c 345.66 40.50 347.00 41.84 347.00 43.50 c B Q
+BT /F1 6.8 Tf 0.200 0.255 0.333 rg 352.00 41.00 Td (vs max\(C1, C3\): primary, preregistered) Tj ET
+q [] 0 d 1.30 w 0.800 0.475 0.655 RG 344.00 35.40 m 347.90 31.50 l 344.00 27.60 l 340.10 31.50 l 344.00 35.40 l S Q
+BT /F1 6.8 Tf 0.200 0.255 0.333 rg 352.00 29.00 Td (vs C2 frozen calibration: secondary, descriptive) Tj ET
+BT /F1 6.4 Tf 0.392 0.455 0.545 rg 340.00 17.00 Td (Mean bars: solid = 95% bootstrap CI \(prereg.\), dashed = Student-t \(post hoc\)) Tj ET
+Q
+q 0.60 w 0.796 0.835 0.882 RG 48.00 435.79 516.00 234.71 re S Q
+BT /F5 8.5 Tf 0.200 0.255 0.333 rg 48.00 425.79 Td (Figure 1. ) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 84.78 425.79 Td (Ranking quality per window. \(a\) Spearman correlation across the 10 placements between each score and held-out fidelity: echo) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 414.59 Td (return \(blue filled circles\), fresh calibration C1 \(vermillion squares\), frozen calibration C2 \(purple open diamonds\) and topology C3 \(green open) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 403.39 Td (triangles\). \(b\) Delta_w against the primary comparator \(blue circles\) and against frozen calibration \(purple diamonds\). At right, the means) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 392.19 Td (with their preregistered 95% percentile bootstrap intervals \(solid\) and, for the primary mean, a post-hoc Student-t interval \(dashed\). Pilot) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 380.99 Td (windows are excluded.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 361.29 Td (4.2 Secondary comparison) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 347.89 Td (Against the frozen calibration the echo ranking led in 4 of 6 windows, with mean Delta = +0.069 and interval [-0.067, +0.192]:) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 335.39 Td (inconclusive \(sign test p = 0.69\). The frozen snapshot ranked the placements better than the fresh one in 5 of 6 windows \(mean) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 322.89 Td (0.768 against 0.695\), although the preregistration expected fresh calibration to be the stronger comparator.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 302.89 Td (4.3 Controls) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 289.49 Td (Window-mean identity returns were 0.892 to 0.921. The over-rotation control returned less than the echo probe in 6 of 6) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 276.99 Td (windows \(window means 0.550 to 0.628, against 0.571 to 0.649 for the echo\), as a positive control should. Across the 60) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 264.49 Td (placement-windows, echo returns ranged from 0.062 to 0.874 and held-out fidelities from 0.039 to 0.761; Figure 2 shows each) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 251.99 Td (window.) Tj ET
+BT /F6 8.0 Tf 0.392 0.455 0.545 rg 48.00 762.00 Td (Echo-probe placement ranking on ibm_fez: six-window confirmatory test) Tj ET
+BT /F1 7.5 Tf 0.392 0.455 0.545 rg 384.80 762.00 Td (Devin Phillip Davis  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 756.00 m 564.00 756.00 l S Q
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 42.00 m 564.00 42.00 l S Q
+BT /F3 7.0 Tf 0.392 0.455 0.545 rg 48.00 29.00 Td (ibm_fez, 6 jobs \(W1-W6\)  |  OSIRIS-ECHO-FEZ-CONFIRM  |  PHYSICAL_QPU data) Tj ET
+BT /F2 7.6 Tf 0.200 0.255 0.333 rg 523.30 29.00 Td (Page 4 of 7) Tj ET
+endstream
+endobj
+16 0 obj
+<< /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 15 0 R >>
+endobj
+17 0 obj
+<< /Length 29504 >>
+stream
+1 1 1 rg
+0 0 612.00 792.00 re f
+q 0.8910 0 0 0.8910 49.38 460.00 cm
+1 1 1 rg
+0 0 576.00 312.00 re f
+BT /F2 9.2 Tf 0.067 0.094 0.153 rg 113.47 297.00 Td (Echo return \(x\) against held-out fidelity \(y\) for the 10 placements in each window) Tj ET
+BT /F2 7.4 Tf 0.200 0.255 0.333 rg 58.00 275.00 Td (W1   rho_echo = 0.661) Tj ET
+0.80 w 1.000 1.000 1.000 rg 0.200 0.255 0.333 RG 58.00 176.00 140.00 92.00 re B
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 52.42 167.00 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 104.67 268.00 m 104.67 176.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 99.09 167.00 Td (0.3) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 151.33 268.00 m 151.33 176.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 145.75 167.00 Td (0.6) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 192.42 167.00 Td (0.9) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 42.84 173.80 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 58.00 222.00 m 198.00 222.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 42.84 219.80 Td (0.4) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 42.84 265.80 Td (0.8) Tj ET
+BT /F1 6.4 Tf 0.392 0.455 0.545 rg 112.04 157.00 Td (echo return) Tj ET
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 196.41 261.10 m 196.41 262.48 195.29 263.60 193.91 263.60 c 192.53 263.60 191.41 262.48 191.41 261.10 c 191.41 259.72 192.53 258.60 193.91 258.60 c 195.29 258.60 196.41 259.72 196.41 261.10 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 178.18 244.18 m 178.18 245.56 177.06 246.68 175.68 246.68 c 174.30 246.68 173.18 245.56 173.18 244.18 c 173.18 242.80 174.30 241.68 175.68 241.68 c 177.06 241.68 178.18 242.80 178.18 244.18 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 168.46 231.84 m 168.46 233.22 167.34 234.34 165.96 234.34 c 164.58 234.34 163.46 233.22 163.46 231.84 c 163.46 230.46 164.58 229.34 165.96 229.34 c 167.34 229.34 168.46 230.46 168.46 231.84 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 112.96 199.23 m 112.96 200.61 111.84 201.73 110.46 201.73 c 109.08 201.73 107.96 200.61 107.96 199.23 c 107.96 197.85 109.08 196.73 110.46 196.73 c 111.84 196.73 112.96 197.85 112.96 199.23 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 81.97 180.49 m 81.97 181.87 80.85 182.99 79.47 182.99 c 78.09 182.99 76.97 181.87 76.97 180.49 c 76.97 179.11 78.09 177.99 79.47 177.99 c 80.85 177.99 81.97 179.11 81.97 180.49 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 179.60 237.49 m 179.60 238.87 178.48 239.99 177.10 239.99 c 175.72 239.99 174.60 238.87 174.60 237.49 c 174.60 236.11 175.72 234.99 177.10 234.99 c 178.48 234.99 179.60 236.11 179.60 237.49 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 170.08 240.99 m 170.08 242.37 168.96 243.49 167.58 243.49 c 166.20 243.49 165.08 242.37 165.08 240.99 c 165.08 239.61 166.20 238.49 167.58 238.49 c 168.96 238.49 170.08 239.61 170.08 240.99 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 176.76 237.94 m 176.76 239.32 175.64 240.44 174.26 240.44 c 172.88 240.44 171.76 239.32 171.76 237.94 c 171.76 236.56 172.88 235.44 174.26 235.44 c 175.64 235.44 176.76 236.56 176.76 237.94 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 172.51 244.96 m 172.51 246.34 171.39 247.46 170.01 247.46 c 168.63 247.46 167.51 246.34 167.51 244.96 c 167.51 243.58 168.63 242.46 170.01 242.46 c 171.39 242.46 172.51 243.58 172.51 244.96 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 161.77 241.54 m 161.77 242.92 160.65 244.04 159.27 244.04 c 157.89 244.04 156.77 242.92 156.77 241.54 c 156.77 240.16 157.89 239.04 159.27 239.04 c 160.65 239.04 161.77 240.16 161.77 241.54 c B Q
+BT /F2 7.4 Tf 0.200 0.255 0.333 rg 238.00 275.00 Td (W2   rho_echo = 0.939) Tj ET
+0.80 w 1.000 1.000 1.000 rg 0.200 0.255 0.333 RG 238.00 176.00 140.00 92.00 re B
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 232.42 167.00 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 284.67 268.00 m 284.67 176.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 279.09 167.00 Td (0.3) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 331.33 268.00 m 331.33 176.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 325.75 167.00 Td (0.6) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 372.42 167.00 Td (0.9) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 222.84 173.80 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 238.00 222.00 m 378.00 222.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 222.84 219.80 Td (0.4) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 222.84 265.80 Td (0.8) Tj ET
+BT /F1 6.4 Tf 0.392 0.455 0.545 rg 292.04 157.00 Td (echo return) Tj ET
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 374.79 263.35 m 374.79 264.73 373.67 265.85 372.29 265.85 c 370.91 265.85 369.79 264.73 369.79 263.35 c 369.79 261.97 370.91 260.85 372.29 260.85 c 373.67 260.85 374.79 261.97 374.79 263.35 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 364.46 248.22 m 364.46 249.61 363.34 250.72 361.96 250.72 c 360.58 250.72 359.46 249.61 359.46 248.22 c 359.46 246.84 360.58 245.72 361.96 245.72 c 363.34 245.72 364.46 246.84 364.46 248.22 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 355.55 237.59 m 355.55 238.97 354.43 240.09 353.05 240.09 c 351.67 240.09 350.55 238.97 350.55 237.59 c 350.55 236.21 351.67 235.09 353.05 235.09 c 354.43 235.09 355.55 236.21 355.55 237.59 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 290.33 200.09 m 290.33 201.47 289.21 202.59 287.83 202.59 c 286.45 202.59 285.33 201.47 285.33 200.09 c 285.33 198.71 286.45 197.59 287.83 197.59 c 289.21 197.59 290.33 198.71 290.33 200.09 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 258.53 181.37 m 258.53 182.75 257.41 183.87 256.03 183.87 c 254.65 183.87 253.53 182.75 253.53 181.37 c 253.53 179.99 254.65 178.87 256.03 178.87 c 257.41 178.87 258.53 179.99 258.53 181.37 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 357.37 242.40 m 357.37 243.78 356.25 244.90 354.87 244.90 c 353.49 244.90 352.37 243.78 352.37 242.40 c 352.37 241.02 353.49 239.90 354.87 239.90 c 356.25 239.90 357.37 241.02 357.37 242.40 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 366.89 252.18 m 366.89 253.56 365.77 254.68 364.39 254.68 c 363.01 254.68 361.89 253.56 361.89 252.18 c 361.89 250.80 363.01 249.68 364.39 249.68 c 365.77 249.68 366.89 250.80 366.89 252.18 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 278.58 187.53 m 278.58 188.91 277.46 190.03 276.08 190.03 c 274.70 190.03 273.58 188.91 273.58 187.53 c 273.58 186.15 274.70 185.03 276.08 185.03 c 277.46 185.03 278.58 186.15 278.58 187.53 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 348.46 244.90 m 348.46 246.28 347.34 247.40 345.96 247.40 c 344.58 247.40 343.46 246.28 343.46 244.90 c 343.46 243.52 344.58 242.40 345.96 242.40 c 347.34 242.40 348.46 243.52 348.46 244.90 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 345.42 238.44 m 345.42 239.82 344.30 240.94 342.92 240.94 c 341.54 240.94 340.42 239.82 340.42 238.44 c 340.42 237.06 341.54 235.94 342.92 235.94 c 344.30 235.94 345.42 237.06 345.42 238.44 c B Q
+BT /F2 7.4 Tf 0.200 0.255 0.333 rg 418.00 275.00 Td (W3   rho_echo = 0.830) Tj ET
+0.80 w 1.000 1.000 1.000 rg 0.200 0.255 0.333 RG 418.00 176.00 140.00 92.00 re B
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 412.42 167.00 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 464.67 268.00 m 464.67 176.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 459.09 167.00 Td (0.3) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 511.33 268.00 m 511.33 176.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 505.75 167.00 Td (0.6) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 552.42 167.00 Td (0.9) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 402.84 173.80 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 418.00 222.00 m 558.00 222.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 402.84 219.80 Td (0.4) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 402.84 265.80 Td (0.8) Tj ET
+BT /F1 6.4 Tf 0.392 0.455 0.545 rg 472.04 157.00 Td (echo return) Tj ET
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 547.70 260.95 m 547.70 262.33 546.58 263.45 545.20 263.45 c 543.82 263.45 542.70 262.33 542.70 260.95 c 542.70 259.57 543.82 258.45 545.20 258.45 c 546.58 258.45 547.70 259.57 547.70 260.95 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 553.57 254.45 m 553.57 255.83 552.45 256.95 551.07 256.95 c 549.69 256.95 548.57 255.83 548.57 254.45 c 548.57 253.07 549.69 251.95 551.07 251.95 c 552.45 251.95 553.57 253.07 553.57 254.45 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 534.13 234.46 m 534.13 235.85 533.01 236.96 531.63 236.96 c 530.25 236.96 529.13 235.85 529.13 234.46 c 529.13 233.08 530.25 231.96 531.63 231.96 c 533.01 231.96 534.13 233.08 534.13 234.46 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 465.67 197.90 m 465.67 199.28 464.55 200.40 463.17 200.40 c 461.79 200.40 460.67 199.28 460.67 197.90 c 460.67 196.51 461.79 195.40 463.17 195.40 c 464.55 195.40 465.67 196.51 465.67 197.90 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 434.68 180.69 m 434.68 182.07 433.56 183.19 432.18 183.19 c 430.80 183.19 429.68 182.07 429.68 180.69 c 429.68 179.31 430.80 178.19 432.18 178.19 c 433.56 178.19 434.68 179.31 434.68 180.69 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 520.76 245.91 m 520.76 247.29 519.64 248.41 518.26 248.41 c 516.88 248.41 515.76 247.29 515.76 245.91 c 515.76 244.53 516.88 243.41 518.26 243.41 c 519.64 243.41 520.76 244.53 520.76 245.91 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 550.53 254.63 m 550.53 256.01 549.42 257.13 548.03 257.13 c 546.65 257.13 545.53 256.01 545.53 254.63 c 545.53 253.25 546.65 252.13 548.03 252.13 c 549.42 252.13 550.53 253.25 550.53 254.63 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 449.87 189.91 m 449.87 191.29 448.75 192.41 447.37 192.41 c 445.99 192.41 444.87 191.29 444.87 189.91 c 444.87 188.53 445.99 187.41 447.37 187.41 c 448.75 187.41 449.87 188.53 449.87 189.91 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 532.91 245.78 m 532.91 247.16 531.79 248.28 530.41 248.28 c 529.03 248.28 527.91 247.16 527.91 245.78 c 527.91 244.40 529.03 243.28 530.41 243.28 c 531.79 243.28 532.91 244.40 532.91 245.78 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 533.32 244.21 m 533.32 245.60 532.20 246.71 530.82 246.71 c 529.44 246.71 528.32 245.60 528.32 244.21 c 528.32 242.83 529.44 241.71 530.82 241.71 c 532.20 241.71 533.32 242.83 533.32 244.21 c B Q
+BT /F2 7.4 Tf 0.200 0.255 0.333 rg 58.00 137.00 Td (W4   rho_echo = 0.721) Tj ET
+0.80 w 1.000 1.000 1.000 rg 0.200 0.255 0.333 RG 58.00 38.00 140.00 92.00 re B
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 52.42 29.00 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 104.67 130.00 m 104.67 38.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 99.09 29.00 Td (0.3) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 151.33 130.00 m 151.33 38.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 145.75 29.00 Td (0.6) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 192.42 29.00 Td (0.9) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 42.84 35.80 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 58.00 84.00 m 198.00 84.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 42.84 81.80 Td (0.4) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 42.84 127.80 Td (0.8) Tj ET
+BT /F1 6.4 Tf 0.392 0.455 0.545 rg 112.04 19.00 Td (echo return) Tj ET
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 195.60 125.21 m 195.60 126.60 194.48 127.71 193.10 127.71 c 191.72 127.71 190.60 126.60 190.60 125.21 c 190.60 123.83 191.72 122.71 193.10 122.71 c 194.48 122.71 195.60 123.83 195.60 125.21 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 189.32 112.82 m 189.32 114.20 188.20 115.32 186.82 115.32 c 185.44 115.32 184.32 114.20 184.32 112.82 c 184.32 111.44 185.44 110.32 186.82 110.32 c 188.20 110.32 189.32 111.44 189.32 112.82 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 175.14 95.10 m 175.14 96.48 174.02 97.60 172.64 97.60 c 171.26 97.60 170.14 96.48 170.14 95.10 c 170.14 93.72 171.26 92.60 172.64 92.60 c 174.02 92.60 175.14 93.72 175.14 95.10 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 102.63 61.97 m 102.63 63.36 101.51 64.47 100.13 64.47 c 98.75 64.47 97.63 63.36 97.63 61.97 c 97.63 60.59 98.75 59.47 100.13 59.47 c 101.51 59.47 102.63 60.59 102.63 61.97 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 83.59 43.76 m 83.59 45.14 82.47 46.26 81.09 46.26 c 79.71 46.26 78.59 45.14 78.59 43.76 c 78.59 42.38 79.71 41.26 81.09 41.26 c 82.47 41.26 83.59 42.38 83.59 43.76 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 165.62 106.56 m 165.62 107.94 164.50 109.06 163.12 109.06 c 161.74 109.06 160.62 107.94 160.62 106.56 c 160.62 105.18 161.74 104.06 163.12 104.06 c 164.50 104.06 165.62 105.18 165.62 106.56 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 183.24 117.05 m 183.24 118.43 182.12 119.55 180.74 119.55 c 179.36 119.55 178.24 118.43 178.24 117.05 c 178.24 115.67 179.36 114.55 180.74 114.55 c 182.12 114.55 183.24 115.67 183.24 117.05 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 184.05 84.40 m 184.05 85.78 182.93 86.90 181.55 86.90 c 180.17 86.90 179.05 85.78 179.05 84.40 c 179.05 83.02 180.17 81.90 181.55 81.90 c 182.93 81.90 184.05 83.02 184.05 84.40 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 172.31 106.78 m 172.31 108.16 171.19 109.28 169.81 109.28 c 168.42 109.28 167.31 108.16 167.31 106.78 c 167.31 105.40 168.42 104.28 169.81 104.28 c 171.19 104.28 172.31 105.40 172.31 106.78 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 162.79 97.46 m 162.79 98.84 161.67 99.96 160.29 99.96 c 158.91 99.96 157.79 98.84 157.79 97.46 c 157.79 96.08 158.91 94.96 160.29 94.96 c 161.67 94.96 162.79 96.08 162.79 97.46 c B Q
+BT /F2 7.4 Tf 0.200 0.255 0.333 rg 238.00 137.00 Td (W5   rho_echo = 0.964) Tj ET
+0.80 w 1.000 1.000 1.000 rg 0.200 0.255 0.333 RG 238.00 38.00 140.00 92.00 re B
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 232.42 29.00 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 284.67 130.00 m 284.67 38.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 279.09 29.00 Td (0.3) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 331.33 130.00 m 331.33 38.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 325.75 29.00 Td (0.6) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 372.42 29.00 Td (0.9) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 222.84 35.80 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 238.00 84.00 m 378.00 84.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 222.84 81.80 Td (0.4) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 222.84 127.80 Td (0.8) Tj ET
+BT /F1 6.4 Tf 0.392 0.455 0.545 rg 292.04 19.00 Td (echo return) Tj ET
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 373.57 125.46 m 373.57 126.85 372.45 127.96 371.07 127.96 c 369.69 127.96 368.57 126.85 368.57 125.46 c 368.57 124.08 369.69 122.96 371.07 122.96 c 372.45 122.96 373.57 124.08 373.57 125.46 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 372.76 117.26 m 372.76 118.64 371.64 119.76 370.26 119.76 c 368.88 119.76 367.76 118.64 367.76 117.26 c 367.76 115.88 368.88 114.76 370.26 114.76 c 371.64 114.76 372.76 115.88 372.76 117.26 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 353.52 96.48 m 353.52 97.86 352.40 98.98 351.02 98.98 c 349.64 98.98 348.52 97.86 348.52 96.48 c 348.52 95.10 349.64 93.98 351.02 93.98 c 352.40 93.98 353.52 95.10 353.52 96.48 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 287.69 62.19 m 287.69 63.57 286.57 64.69 285.19 64.69 c 283.81 64.69 282.69 63.57 282.69 62.19 c 282.69 60.81 283.81 59.69 285.19 59.69 c 286.57 59.69 287.69 60.81 287.69 62.19 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 261.16 43.69 m 261.16 45.07 260.04 46.19 258.66 46.19 c 257.28 46.19 256.16 45.07 256.16 43.69 c 256.16 42.31 257.28 41.19 258.66 41.19 c 260.04 41.19 261.16 42.31 261.16 43.69 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 356.76 109.36 m 356.76 110.74 355.64 111.86 354.26 111.86 c 352.88 111.86 351.76 110.74 351.76 109.36 c 351.76 107.98 352.88 106.86 354.26 106.86 c 355.64 106.86 356.76 107.98 356.76 109.36 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 368.10 115.95 m 368.10 117.33 366.98 118.45 365.60 118.45 c 364.22 118.45 363.10 117.33 363.10 115.95 c 363.10 114.57 364.22 113.45 365.60 113.45 c 366.98 113.45 368.10 114.57 368.10 115.95 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 267.64 57.10 m 267.64 58.48 266.52 59.60 265.14 59.60 c 263.76 59.60 262.64 58.48 262.64 57.10 c 262.64 55.72 263.76 54.60 265.14 54.60 c 266.52 54.60 267.64 55.72 267.64 57.10 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 348.66 104.17 m 348.66 105.55 347.54 106.67 346.16 106.67 c 344.78 106.67 343.66 105.55 343.66 104.17 c 343.66 102.79 344.78 101.67 346.16 101.67 c 347.54 101.67 348.66 102.79 348.66 104.17 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 352.51 104.83 m 352.51 106.21 351.39 107.33 350.01 107.33 c 348.63 107.33 347.51 106.21 347.51 104.83 c 347.51 103.45 348.63 102.33 350.01 102.33 c 351.39 102.33 352.51 103.45 352.51 104.83 c B Q
+BT /F2 7.4 Tf 0.200 0.255 0.333 rg 418.00 137.00 Td (W6   rho_echo = 0.903) Tj ET
+0.80 w 1.000 1.000 1.000 rg 0.200 0.255 0.333 RG 418.00 38.00 140.00 92.00 re B
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 412.42 29.00 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 464.67 130.00 m 464.67 38.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 459.09 29.00 Td (0.3) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 511.33 130.00 m 511.33 38.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 505.75 29.00 Td (0.6) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 552.42 29.00 Td (0.9) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 402.84 35.80 Td (0.0) Tj ET
+q [] 0 d 0.50 w 0.886 0.910 0.941 RG 418.00 84.00 m 558.00 84.00 l S Q
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 402.84 81.80 Td (0.4) Tj ET
+BT /F3 6.2 Tf 0.200 0.255 0.333 rg 402.84 127.80 Td (0.8) Tj ET
+BT /F1 6.4 Tf 0.392 0.455 0.545 rg 472.04 19.00 Td (echo return) Tj ET
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 552.76 125.48 m 552.76 126.86 551.64 127.98 550.26 127.98 c 548.88 127.98 547.76 126.86 547.76 125.48 c 547.76 124.10 548.88 122.98 550.26 122.98 c 551.64 122.98 552.76 124.10 552.76 125.48 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 551.55 116.68 m 551.55 118.06 550.43 119.18 549.05 119.18 c 547.67 119.18 546.55 118.06 546.55 116.68 c 546.55 115.30 547.67 114.18 549.05 114.18 c 550.43 114.18 551.55 115.30 551.55 116.68 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 532.31 97.86 m 532.31 99.24 531.19 100.36 529.81 100.36 c 528.42 100.36 527.31 99.24 527.31 97.86 c 527.31 96.48 528.42 95.36 529.81 95.36 c 531.19 95.36 532.31 96.48 532.31 97.86 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 469.52 61.16 m 469.52 62.54 468.40 63.66 467.02 63.66 c 465.64 63.66 464.52 62.54 464.52 61.16 c 464.52 59.78 465.64 58.66 467.02 58.66 c 468.40 58.66 469.52 59.78 469.52 61.16 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 446.43 43.42 m 446.43 44.80 445.31 45.92 443.93 45.92 c 442.55 45.92 441.43 44.80 441.43 43.42 c 441.43 42.04 442.55 40.92 443.93 40.92 c 445.31 40.92 446.43 42.04 446.43 43.42 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 541.42 117.23 m 541.42 118.61 540.30 119.73 538.92 119.73 c 537.54 119.73 536.42 118.61 536.42 117.23 c 536.42 115.85 537.54 114.73 538.92 114.73 c 540.30 114.73 541.42 115.85 541.42 117.23 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 527.65 108.13 m 527.65 109.51 526.53 110.63 525.15 110.63 c 523.77 110.63 522.65 109.51 522.65 108.13 c 522.65 106.75 523.77 105.63 525.15 105.63 c 526.53 105.63 527.65 106.75 527.65 108.13 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 430.22 80.49 m 430.22 81.87 429.10 82.99 427.72 82.99 c 426.34 82.99 425.22 81.87 425.22 80.49 c 425.22 79.11 426.34 77.99 427.72 77.99 c 429.10 77.99 430.22 79.11 430.22 80.49 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 512.05 85.25 m 512.05 86.63 510.93 87.75 509.55 87.75 c 508.17 87.75 507.05 86.63 507.05 85.25 c 507.05 83.87 508.17 82.75 509.55 82.75 c 510.93 82.75 512.05 83.87 512.05 85.25 c B Q
+q 0.40 w 0.000 0.447 0.698 rg 1.000 1.000 1.000 RG 529.47 105.13 m 529.47 106.51 528.35 107.63 526.97 107.63 c 525.59 107.63 524.47 106.51 524.47 105.13 c 524.47 103.75 525.59 102.63 526.97 102.63 c 528.35 102.63 529.47 103.75 529.47 105.13 c B Q
+Q
+q 0.60 w 0.796 0.835 0.882 RG 49.38 460.00 513.23 278.00 re S Q
+BT /F5 8.5 Tf 0.200 0.255 0.333 rg 48.00 450.00 Td (Figure 2. ) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 84.78 450.00 Td (Echo return against held-out fidelity for each placement, one panel per window. Each point is one placement \(768 shots per cell for) Tj ET
+BT /F6 8.5 Tf 0.200 0.255 0.333 rg 48.00 438.80 Td (each circuit\). Panel titles give the window and rho_echo.) Tj ET
+BT /F5 8.4 Tf 0.059 0.090 0.165 rg 48.00 421.60 Td (Table 2. The 10 placements, with means over the six windows of echo return, held-out fidelity and fresh calibration score \(Eq. 3\), and) Tj ET
+BT /F5 8.4 Tf 0.059 0.090 0.165 rg 48.00 410.60 Td (the fixed topology score.) Tj ET
+q 0.886 0.910 0.941 rg 48.00 383.80 516.00 14.80 re f Q
+q [] 0 d 1.00 w 0.059 0.090 0.165 RG 48.00 398.60 m 564.00 398.60 l S Q
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 51.00 389.60 Td (Placement) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 108.11 389.60 Td (Physical qubits) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 266.96 389.60 Td (Echo return) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 339.60 389.60 Td (Held-out fidelity) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 424.64 389.60 Td (Fresh cal. score) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 509.07 389.60 Td (Topology score) Tj ET
+q [] 0 d 0.80 w 0.200 0.255 0.333 RG 48.00 383.80 m 564.00 383.80 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 375.20 Td (0) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 108.11 375.20 Td ([21, 22, 23, 16, 24]) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 288.04 375.20 Td (0.855) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 375.74 375.20 Td (0.753) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 458.92 375.20 Td (-0.081) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 544.50 375.20 Td (-4.65) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 369.80 m 564.00 369.80 l S Q
+q 0.973 0.980 0.988 rg 48.00 355.80 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 361.20 Td (1) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 108.11 361.20 Td ([5, 6, 7, 8, 17]) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 288.04 361.20 Td (0.822) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 375.74 361.20 Td (0.655) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 458.92 361.20 Td (-0.101) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 544.50 361.20 Td (-3.58) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 355.80 m 564.00 355.80 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 347.20 Td (2) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 108.11 347.20 Td ([9, 10, 11, 12, 18]) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 288.04 347.20 Td (0.724) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 375.74 347.20 Td (0.509) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 458.92 347.20 Td (-0.203) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 544.50 347.20 Td (-3.56) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 341.80 m 564.00 341.80 l S Q
+q 0.973 0.980 0.988 rg 48.00 327.80 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 333.20 Td (3) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 108.11 333.20 Td ([27, 28, 29, 30, 38]) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 288.04 333.20 Td (0.306) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 375.74 333.20 Td (0.204) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 458.92 333.20 Td (-0.619) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 544.50 333.20 Td (-4.77) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 327.80 m 564.00 327.80 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 319.20 Td (4) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 108.11 319.20 Td ([31, 32, 33, 34, 39]) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 288.04 319.20 Td (0.132) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 375.74 319.20 Td (0.046) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 458.92 319.20 Td (-4.131) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 544.50 319.20 Td (-4.69) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 313.80 m 564.00 313.80 l S Q
+q 0.973 0.980 0.988 rg 48.00 299.80 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 305.20 Td (5) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 108.11 305.20 Td ([43, 42, 41, 36, 40]) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 288.04 305.20 Td (0.727) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 375.74 305.20 Td (0.604) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 458.92 305.20 Td (-0.219) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 544.50 305.20 Td (-3.68) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 299.80 m 564.00 299.80 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 291.20 Td (6) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 108.11 291.20 Td ([25, 37, 45, 44, 46]) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 288.04 291.20 Td (0.775) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 375.74 291.20 Td (0.648) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 458.92 291.20 Td (-0.149) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 544.50 291.20 Td (-4.82) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 285.80 m 564.00 285.80 l S Q
+q 0.973 0.980 0.988 rg 48.00 271.80 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 277.20 Td (7) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 108.11 277.20 Td ([49, 50, 51, 52, 58]) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 288.04 277.20 Td (0.369) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 375.74 277.20 Td (0.283) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 458.92 277.20 Td (-0.152) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 544.50 277.20 Td (-4.85) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 271.80 m 564.00 271.80 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 263.20 Td (8) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 108.11 263.20 Td ([63, 62, 61, 60, 76]) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 288.04 263.20 Td (0.690) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 375.74 263.20 Td (0.565) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 458.92 263.20 Td (-0.221) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 544.50 263.20 Td (-3.74) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 257.80 m 564.00 257.80 l S Q
+q 0.973 0.980 0.988 rg 48.00 243.80 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 249.20 Td (9) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 108.11 249.20 Td ([67, 66, 65, 64, 77]) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 288.04 249.20 Td (0.688) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 375.74 249.20 Td (0.565) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 458.92 249.20 Td (-0.248) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 544.50 249.20 Td (-4.93) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 243.80 m 564.00 243.80 l S Q
+q [] 0 d 1.00 w 0.059 0.090 0.165 RG 48.00 243.80 m 564.00 243.80 l S Q
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 232.80 Td (4.4 Post-hoc analyses) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 219.40 Td (None of the following was preregistered; they bear on how much weight the primary verdict can carry.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 203.50 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 201.90 Td (Interval method. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 132.74 201.90 Td (With six windows, percentile bootstrap intervals tend to be too narrow [14]. A Student-t 95% interval for the) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 189.70 Td (primary mean is [-0.011, +0.294], which includes zero, and an exact Wilcoxon signed-rank test gives p = 0.094. The) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 177.50 Td (preregistered verdict stands, but it depends on the interval method chosen in advance.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 164.40 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 162.80 Td (Leave one window out. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 160.78 162.80 Td (Dropping any single window leaves the primary mean between +0.121 and +0.194.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 149.70 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 148.10 Td (SPAM-normalised echo. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 166.40 148.10 Td (Dividing each placement's echo return by its identity-control return gives a mean correlation of) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 135.90 Td (0.846, close to the raw echo's 0.836. This suggests that readout differences alone do not explain the echo ranking.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 122.80 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 121.20 Td (Choosing one placement. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 167.35 121.20 Td (Picking the top-ranked placement, the echo choice fell on average 0.009 below the window's best) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 109.00 Td (held-out fidelity, the fresh-calibration choice 0.030 below and the topology choice 0.244 below. The echo probe picked the best) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 96.80 Td (placement in 5 of 6 windows, fresh calibration in 4.) Tj ET
+BT /F6 8.0 Tf 0.392 0.455 0.545 rg 48.00 762.00 Td (Echo-probe placement ranking on ibm_fez: six-window confirmatory test) Tj ET
+BT /F1 7.5 Tf 0.392 0.455 0.545 rg 384.80 762.00 Td (Devin Phillip Davis  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 756.00 m 564.00 756.00 l S Q
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 42.00 m 564.00 42.00 l S Q
+BT /F3 7.0 Tf 0.392 0.455 0.545 rg 48.00 29.00 Td (ibm_fez, 6 jobs \(W1-W6\)  |  OSIRIS-ECHO-FEZ-CONFIRM  |  PHYSICAL_QPU data) Tj ET
+BT /F2 7.6 Tf 0.200 0.255 0.333 rg 523.30 29.00 Td (Page 5 of 7) Tj ET
+endstream
+endobj
+18 0 obj
+<< /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 17 0 R >>
+endobj
+19 0 obj
+<< /Length 10637 >>
+stream
+1 1 1 rg
+0 0 612.00 792.00 re f
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 738.00 Td (4.5 Pilot windows \(excluded\)) Tj ET
+BT /F5 8.4 Tf 0.059 0.090 0.165 rg 48.00 724.60 Td (Table 3. Pilot windows that motivated the test. They are excluded from every statistic above. P1 was scored against the staging) Tj ET
+BT /F5 8.4 Tf 0.059 0.090 0.165 rg 48.00 713.60 Td (calibration; the P2 values are those recorded in the preregistration.) Tj ET
+q 0.886 0.910 0.941 rg 48.00 686.80 516.00 14.80 re f Q
+q [] 0 d 1.00 w 0.059 0.090 0.165 RG 48.00 701.60 m 564.00 701.60 l S Q
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 51.00 692.60 Td (Window) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 105.54 692.60 Td (IBM job ID) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 288.83 692.60 Td (rho_echo) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 374.87 692.60 Td (rho_C2 \(staging cal.\)) Tj ET
+BT /F2 7.2 Tf 0.059 0.090 0.165 rg 498.77 692.60 Td (rho_echo - rho_C2) Tj ET
+q [] 0 d 0.80 w 0.200 0.255 0.333 RG 48.00 686.80 m 564.00 686.80 l S Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 678.20 Td (P1) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 105.54 678.20 Td (dc35e35s2omc738cvcug) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 297.76 678.20 Td (0.7212) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 423.62 678.20 Td (0.7818) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 540.50 678.20 Td (-0.061) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 672.80 m 564.00 672.80 l S Q
+q 0.973 0.980 0.988 rg 48.00 658.80 516.00 14.00 re f Q
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 51.00 664.20 Td (P2) Tj ET
+BT /F3 7.2 Tf 0.118 0.161 0.231 rg 105.54 664.20 Td (dc38nreq4uuc73a6g0k0) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 297.76 664.20 Td (0.9483) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 423.62 664.20 Td (0.4545) Tj ET
+BT /F1 7.2 Tf 0.118 0.161 0.231 rg 538.81 664.20 Td (+0.494) Tj ET
+q [] 0 d 0.40 w 0.886 0.910 0.941 RG 48.00 658.80 m 564.00 658.80 l S Q
+q [] 0 d 1.00 w 0.059 0.090 0.165 RG 48.00 658.80 m 564.00 658.80 l S Q
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 645.30 Td (5. Discussion) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 640.30 m 564.00 640.30 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 640.30 m 106.00 640.30 l S Q
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 627.10 Td (5.1 What the result means) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 613.70 Td (Under its preregistered rule, the test supports this statement: on ibm_fez, over these 8.3 days, a 16-CZ echo probe run inside) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 601.20 Td (the job ranked these 10 placements by held-out performance better than a score built from calibration data fetched just before) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 588.70 Td (the job. The gain is moderate \(mean Spearman difference +0.141\) and appeared in 5 of 6 windows. For the practical task of) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 576.20 Td (picking one placement, the echo probe's choice was the best available in 5 windows, fresh calibration's in 4.) Tj ET
+BT /F5 9.7 Tf 0.118 0.161 0.231 rg 48.00 556.20 Td (5.2 What it does not mean) Tj ET
+q 0.114 0.306 0.847 rg 53.00 544.40 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 542.80 Td (Not a general result. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 149.00 542.80 Td (One processor, one set of 10 placements and one calibration formula were tested. On this same) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 530.60 Td (processor a different, readout-only probe lost to calibration data in our earlier study [7].) Tj ET
+q 0.114 0.306 0.847 rg 53.00 517.50 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 515.90 Td (Not a robust margin. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 149.15 515.90 Td (The interval's lower bound \(+0.024\) is close to zero, the sign test is not significant, and a t interval that) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 503.70 Td (was not preregistered includes zero.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 490.60 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 489.00 Td (Not independently timestamped for W1 and W2. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 260.46 489.00 Td (The preregistration's git commit time is 13 s before W1, but a commit time) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 476.80 Td (is set by the committer's clock. The earliest third-party timestamp, the opening of pull request #95, falls after W2 and before) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 464.60 Td (W3. For W1 and W2 the record shows that the protocol did not change afterwards, not that it was registered before they ran.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 451.50 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 449.90 Td (Not echo against calibration as such. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 216.29 449.90 Td (The older, frozen snapshot ranked the placements better than the fresh one in 5 of 6) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 437.70 Td (windows, and against it the echo advantage was inconclusive. Part of the primary result may reflect a weak fresh snapshot in) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 425.50 Td (these windows rather than a strong probe.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 412.40 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 410.80 Td (Not prediction of a later job. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 182.63 410.80 Td (The echo and held-out circuits ran in the same job on the same qubits, interleaved in blocks.) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 398.60 Td (That is how the probe is meant to be used, but both see the same transient faults during the job. The test measures in-job) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 386.40 Td (ranking, not prediction of a later job.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 373.30 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 371.70 Td (Not free. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 101.91 371.70 Td (The probe used one eighth of each job's shots here, and its cost grows with the number of candidates. Calibration) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 359.50 Td (data costs nothing to read.) Tj ET
+q 0.114 0.306 0.847 rg 53.00 346.40 3.20 3.20 re f Q
+BT /F5 9.2 Tf 0.067 0.094 0.153 rg 63.00 344.80 Td (Not fully independent windows. ) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 194.40 344.80 Td (The windows share the device and the placements. Persistent differences in qubit quality) Tj ET
+BT /F4 9.2 Tf 0.067 0.094 0.153 rg 63.00 332.60 Td (could make the ranking easier to recover in every window, and the bootstrap treats the windows as exchangeable.) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 310.40 Td (6. Conclusion) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 305.40 m 564.00 305.40 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 305.40 m 106.00 305.40 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 294.70 Td (Six windows on ibm_fez, analysed under a preregistered rule whose earliest independent timestamp falls after the second) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 282.20 Td (window, met the preregistered criterion for an echo-probe advantage over fresh calibration data in ranking qubit placements) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 269.70 Td (\(mean Delta = +0.141, 95% bootstrap interval [+0.024, +0.230]\). The advantage is modest, depends on the interval method, and) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 257.20 Td (is inconclusive against an older calibration snapshot. A useful next test would repeat the protocol on other Heron r2 processors) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 244.70 Td (and run the echo probe in a separate, earlier job, to test prediction rather than in-job ranking.) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 222.20 Td (Data availability) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 217.20 m 564.00 217.20 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 217.20 m 106.00 217.20 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 206.50 Td (Raw counts \(gzipped JSON with SHA-256\), calibration snapshots and window records for W1-W6 are in) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 194.00 Td (experiments/echo_fez_confirmatory/windows/ of the osiris-cli repository, with the runner, the preregistration and the frozen) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 181.50 Td (circuit bundle; the same files are in the archive record. In this version the window records, the staging manifest and the pilot) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 169.00 Td (results are published with one field replaced, a 64-bit prefix of the SHA-256 of the API key used for submission) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 156.50 Td (\(PUBLIC_EXPORT_MANIFEST.json lists each change\); v1.0.0 holds the original files. In v1.0.0 the staging script imported) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 144.00 Td (osiris_cli.ibm_credentials, a module that is not in the record, when it was loaded, although the analysis never calls it. This) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 131.50 Td (version makes that import inside the two submission functions and changes nothing else in the script.) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 119.00 Td (reproduce_from_record.py checks every file against SHA256SUMS.txt, rebuilds the layout and reruns the analysis and this) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 106.50 Td (paper with the package versions in requirements-reproduction.txt, with network access, credentials and modules from outside) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 94.00 Td (the record unavailable. compute_echo_confirm_numbers.py recomputes every number in this paper from the raw counts and) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 81.50 Td (checks it against the stored window records; generate_echo_confirm_paper.py produced v1.0.0; generate_v1_1_0_candidate.py) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 69.00 Td (produces this version, its LaTeX source and the figures with that module unchanged. IBM job IDs are in Table 1. Archive:) Tj ET
+BT /F6 8.0 Tf 0.392 0.455 0.545 rg 48.00 762.00 Td (Echo-probe placement ranking on ibm_fez: six-window confirmatory test) Tj ET
+BT /F1 7.5 Tf 0.392 0.455 0.545 rg 384.80 762.00 Td (Devin Phillip Davis  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 756.00 m 564.00 756.00 l S Q
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 42.00 m 564.00 42.00 l S Q
+BT /F3 7.0 Tf 0.392 0.455 0.545 rg 48.00 29.00 Td (ibm_fez, 6 jobs \(W1-W6\)  |  OSIRIS-ECHO-FEZ-CONFIRM  |  PHYSICAL_QPU data) Tj ET
+BT /F2 7.6 Tf 0.200 0.255 0.333 rg 523.30 29.00 Td (Page 6 of 7) Tj ET
+endstream
+endobj
+20 0 obj
+<< /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 19 0 R >>
+endobj
+21 0 obj
+<< /Length 5602 >>
+stream
+1 1 1 rg
+0 0 612.00 792.00 re f
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 738.00 Td (Zenodo \(DOI assigned on publication\).) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 715.50 Td (Acknowledgements) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 710.50 m 564.00 710.50 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 710.50 m 106.00 710.50 l S Q
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 699.80 Td (We acknowledge the use of IBM Quantum services; the views expressed are the author's and do not reflect the official policy or) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 687.30 Td (position of IBM or the IBM Quantum team. The analysis scripts and a first draft of this text were prepared with the help of) Tj ET
+BT /F4 9.4 Tf 0.067 0.094 0.153 rg 48.00 674.80 Td (Claude \(Anthropic\), an AI model; every number is produced by the scripts named above from the raw counts.) Tj ET
+BT /F2 10.4 Tf 0.059 0.090 0.165 rg 48.00 652.30 Td (References) Tj ET
+q [] 0 d 0.70 w 0.796 0.835 0.882 RG 48.00 647.30 m 564.00 647.30 l S Q
+q [] 0 d 1.40 w 0.114 0.306 0.847 RG 48.00 647.30 m 106.00 647.30 l S Q
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 636.60 Td ([1] P. Murali, J. M. Baker, A. Javadi-Abhari, F. T. Chong and M. Martonosi, 'Noise-adaptive compiler mappings for Noisy Intermediate-Scale) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 626.00 Td (Quantum computers,' in Proc. ASPLOS '19, pp. 1015-1029 \(2019\), doi:10.1145/3297858.3304075.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 613.60 Td ([2] S. S. Tannu and M. K. Qureshi, 'Not all qubits are created equal: a case for variability-aware policies for NISQ-era quantum computers,' in) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 603.00 Td (Proc. ASPLOS '19, pp. 987-999 \(2019\), doi:10.1145/3297858.3304007.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 590.60 Td ([3] P. D. Nation and M. Treinish, 'Suppressing quantum circuit errors due to system variability,' PRX Quantum 4, 010327 \(2023\),) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 580.00 Td (doi:10.1103/PRXQuantum.4.010327.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 567.60 Td ([4] P. V. Klimov et al., 'Fluctuations of energy-relaxation times in superconducting qubits,' Phys. Rev. Lett. 121, 090502 \(2018\),) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 557.00 Td (doi:10.1103/PhysRevLett.121.090502.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 544.60 Td ([5] J. J. Burnett, A. Bengtsson, M. Scigliuzzo, D. Niepce, M. Kudra, P. Delsing and J. Bylander, 'Decoherence benchmarking of) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 534.00 Td (superconducting qubits,' npj Quantum Inf. 5, 54 \(2019\), doi:10.1038/s41534-019-0168-5.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 521.60 Td ([6] D. P. Davis, 'Same gate count, half the fidelity: a preregistered decomposition of layout, routing and optimisation-level effects on a) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 511.00 Td (40-qubit circuit on ibm_marrakesh \(TESSERACT-MAP-02\),' Zenodo \(2026\), doi:10.5281/zenodo.24406426.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 498.60 Td ([7] D. P. Davis, 'A per-job readout probe rescues qubit selection on one IBM Heron r2 processor and hurts it on another: a preregistered) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 488.00 Td (three-device test \(TESSERACT-MAP-04\),' Zenodo \(2026\), doi:10.5281/zenodo.24407001.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 475.60 Td ([8] B. A. Nosek, C. R. Ebersole, A. C. DeHaven and D. T. Mellor, 'The preregistration revolution,' Proc. Natl. Acad. Sci. USA 115, 2600-2606) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 465.00 Td (\(2018\), doi:10.1073/pnas.1708274114.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 452.60 Td ([9] C. Spearman, 'The proof and measurement of association between two things,' Am. J. Psychol. 15, 72-101 \(1904\), doi:10.2307/1412159.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 440.20 Td ([10] B. Efron, 'Bootstrap methods: another look at the jackknife,' Ann. Statist. 7, 1-26 \(1979\), doi:10.1214/aos/1176344552.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 427.80 Td ([11] C. Chamberland, G. Zhu, T. J. Yoder, J. B. Hertzberg and A. W. Cross, 'Topological and subsystem codes on low-degree graphs with flag) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 417.20 Td (qubits,' Phys. Rev. X 10, 011022 \(2020\), doi:10.1103/PhysRevX.10.011022.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 404.80 Td ([12] T. Proctor, K. Rudinger, K. Young, E. Nielsen and R. Blume-Kohout, 'Measuring the capabilities of quantum computers,' Nat. Phys. 18,) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 62.00 394.20 Td (75-79 \(2022\), doi:10.1038/s41567-021-01409-7.) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 381.80 Td ([13] A. Javadi-Abhari et al., 'Quantum computing with Qiskit,' arXiv:2405.08810 \(2024\).) Tj ET
+BT /F4 8.2 Tf 0.200 0.255 0.333 rg 48.00 369.40 Td ([14] B. Efron and R. J. Tibshirani, An Introduction to the Bootstrap \(Chapman & Hall, New York, 1993\).) Tj ET
+BT /F6 8.0 Tf 0.392 0.455 0.545 rg 48.00 762.00 Td (Echo-probe placement ranking on ibm_fez: six-window confirmatory test) Tj ET
+BT /F1 7.5 Tf 0.392 0.455 0.545 rg 384.80 762.00 Td (Devin Phillip Davis  |  OSIRIS-ECHO-FEZ-CONFIRM) Tj ET
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 756.00 m 564.00 756.00 l S Q
+q [] 0 d 0.60 w 0.796 0.835 0.882 RG 48.00 42.00 m 564.00 42.00 l S Q
+BT /F3 7.0 Tf 0.392 0.455 0.545 rg 48.00 29.00 Td (ibm_fez, 6 jobs \(W1-W6\)  |  OSIRIS-ECHO-FEZ-CONFIRM  |  PHYSICAL_QPU data) Tj ET
+BT /F2 7.6 Tf 0.200 0.255 0.333 rg 523.30 29.00 Td (Page 7 of 7) Tj ET
+endstream
+endobj
+22 0 obj
+<< /Type /Page /Parent 8 0 R /MediaBox [0 0 612.00 792.00] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R /F6 6 0 R /F7 7 0 R >> >> /Contents 21 0 R >>
+endobj
+23 0 obj
+<< /Type /Catalog /Pages 8 0 R >>
+endobj
+24 0 obj
+<< /Producer (OSIRIS Deterministic PDF 1.4 Preprint Renderer) /Title (A 16-CZ echo probe ranked qubit placements modestly better than fresh calibration data: a preregistered six-window test on one IBM Heron r2 processor) /Author (Devin Phillip Davis) >>
+endobj
+xref
+0 25
+0000000000 65535 f 
+0000000015 00000 n 
+0000000085 00000 n 
+0000000160 00000 n 
+0000000228 00000 n 
+0000000300 00000 n 
+0000000371 00000 n 
+0000000444 00000 n 
+0000000517 00000 n 
+0000000617 00000 n 
+0000010009 00000 n 
+0000010202 00000 n 
+0000018891 00000 n 
+0000019085 00000 n 
+0000032449 00000 n 
+0000032643 00000 n 
+0000047877 00000 n 
+0000048071 00000 n 
+0000077628 00000 n 
+0000077822 00000 n 
+0000088512 00000 n 
+0000088706 00000 n 
+0000094360 00000 n 
+0000094554 00000 n 
+0000094604 00000 n 
+trailer
+<< /Size 25 /Root 23 0 R /Info 24 0 R >>
+startxref
+94874
+%%EOF
