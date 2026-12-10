@@ -1,0 +1,213 @@
+{
+  "frozen": {
+    "criterion": "independent review \u2014 a clean-room re-derivation of the ideal curves (free-fermion or exact diagonalization of the Trotter circuits) agrees with `predictions.json` to `1e-6`.",
+    "excluded_reviewers": [
+      "the author and co-author of the G0 commit d8dcfb7da882",
+      "the author of the clean-room numerical check (commit 4fbafef52635)",
+      "any model instance acting for them, in any role or persona, in the same or another execution context"
+    ],
+    "experiment": "OSIRIS-NP01-DQPT",
+    "external_references": [
+      {
+        "commit": "27498aae8cca1f9f823d4efef0f0c7cbb93093a2",
+        "path": "docs/LANGUAGE.md",
+        "repository": "quantum-osiris/dnalang-core",
+        "role": "gate semantics of the circuit dialect",
+        "sha256": "ccabdaf966051c87806431bdf1d626998d73c80ef073d8dc52b9e966b5d91e6c"
+      }
+    ],
+    "g0_commit": "d8dcfb7da8825d9d904698cd1501f278ef08dc5f",
+    "gate": "G1",
+    "required_attestations": [
+      "not_g0_or_clean_room_author",
+      "no_code_shared_with_np_pathway_or_clean_room",
+      "derivation_recorded_before_stage2_release"
+    ],
+    "reviewer_kinds": [
+      "human",
+      "organization",
+      "independent_agent"
+    ],
+    "rung": "NP-01",
+    "stage1_derivation": [
+      {
+        "bytes": 5153,
+        "path": "experiments/np_pathway/review/NP01_DERIVATION_BRIEF.md",
+        "role": "derivation brief (redacted preregistration)",
+        "sha256": "adbe16a80468a7e65afe3c89ad79443463b9218f5cde38b946998cf285d6dbad"
+      },
+      {
+        "bytes": 3614,
+        "path": "experiments/np_pathway/review/REVIEWER_BRIEF.md",
+        "role": "reviewer instructions",
+        "sha256": "35dda1252fd8eaf9be85f9764d5d042536c51398337485a774894c0416716093"
+      },
+      {
+        "bytes": 1167,
+        "path": "experiments/np_pathway/review/G1_REVIEW_RESPONSE_TEMPLATE.json",
+        "role": "response template",
+        "sha256": "70ceb39351bd10f07ec5488eaebfdfea7b742e50af0cd0cef50533eb12c8c586"
+      },
+      {
+        "bytes": 873,
+        "path": "experiments/np_pathway/circuits/np01_across_n0.dna",
+        "role": "circuit",
+        "sha256": "17504ebb5a9c0b32517bcabbec92240a228feb17ab36b5f880efbf7e61a3fe3b"
+      },
+      {
+        "bytes": 914,
+        "path": "experiments/np_pathway/circuits/np01_across_n1.dna",
+        "role": "circuit",
+        "sha256": "7b4f13c2e8eeeac4d59980b5dbf94afd060a71365f56f35282d7616445757727"
+      },
+      {
+        "bytes": 955,
+        "path": "experiments/np_pathway/circuits/np01_across_n2.dna",
+        "role": "circuit",
+        "sha256": "9840d8a47b4da366c49ca48d63de22a292336df7d20171485763918177cad22d"
+      },
+      {
+        "bytes": 996,
+        "path": "experiments/np_pathway/circuits/np01_across_n3.dna",
+        "role": "circuit",
+        "sha256": "5b65301dbcfa1656996b8634ebfb70494d610016e2055a06bc2d9482a269b0ab"
+      },
+      {
+        "bytes": 1037,
+        "path": "experiments/np_pathway/circuits/np01_across_n4.dna",
+        "role": "circuit",
+        "sha256": "284c0d3020542f76fdb4cfe67becf309573ffea47f582a2242cf9d612be77e5a"
+      },
+      {
+        "bytes": 1078,
+        "path": "experiments/np_pathway/circuits/np01_across_n5.dna",
+        "role": "circuit",
+        "sha256": "e731fcc2487c2ae54b9abcfad13def718ca306b99408103995f8771f252cb838"
+      },
+      {
+        "bytes": 1119,
+        "path": "experiments/np_pathway/circuits/np01_across_n6.dna",
+        "role": "circuit",
+        "sha256": "6a5da0a0e7ca052b32f148e6bf59bc5bab4ec6e9514b0f7002bbc1130eece793"
+      },
+      {
+        "bytes": 1160,
+        "path": "experiments/np_pathway/circuits/np01_across_n7.dna",
+        "role": "circuit",
+        "sha256": "d564ce3690eab2d4c09a631f1a1e3adf8933336e7d31c2d21d3ed04633e66934"
+      },
+      {
+        "bytes": 1201,
+        "path": "experiments/np_pathway/circuits/np01_across_n8.dna",
+        "role": "circuit",
+        "sha256": "7369eea1cb8f4098695d51731560b3418d9db6f99b5f2464f751735216bea027"
+      },
+      {
+        "bytes": 875,
+        "path": "experiments/np_pathway/circuits/np01_within_n0.dna",
+        "role": "circuit",
+        "sha256": "5a481b718187a3e579b3020c5be9db85997917d8ec2c4bfbf58b3693a04eb2be"
+      },
+      {
+        "bytes": 916,
+        "path": "experiments/np_pathway/circuits/np01_within_n1.dna",
+        "role": "circuit",
+        "sha256": "79195d5a92d461ee45c3562247566bcd712e8ae7f0a3cd9eed59691921af20bf"
+      },
+      {
+        "bytes": 957,
+        "path": "experiments/np_pathway/circuits/np01_within_n2.dna",
+        "role": "circuit",
+        "sha256": "886fdff368f815b84ab3cd511e3d3f5b545079024ac9c699041caef36be86005"
+      },
+      {
+        "bytes": 998,
+        "path": "experiments/np_pathway/circuits/np01_within_n3.dna",
+        "role": "circuit",
+        "sha256": "3f53cc727eb022616c47c607e68a0928bfe3c144065d58e15edeff4ff6ff01aa"
+      },
+      {
+        "bytes": 1039,
+        "path": "experiments/np_pathway/circuits/np01_within_n4.dna",
+        "role": "circuit",
+        "sha256": "dbd1259394ecb1ef929d17cb6a7f34aadffb54922dd03429635e01f5b4fc73f0"
+      },
+      {
+        "bytes": 1080,
+        "path": "experiments/np_pathway/circuits/np01_within_n5.dna",
+        "role": "circuit",
+        "sha256": "2532f22f747f297e14140c71ff74fab6304ba36b81d7da76123ee4e44682a1bf"
+      },
+      {
+        "bytes": 1121,
+        "path": "experiments/np_pathway/circuits/np01_within_n6.dna",
+        "role": "circuit",
+        "sha256": "198fe050b837d83dee695f00b4c7d3df5234cd7557aab8b99d8cff446abe39d9"
+      },
+      {
+        "bytes": 1162,
+        "path": "experiments/np_pathway/circuits/np01_within_n7.dna",
+        "role": "circuit",
+        "sha256": "0483b07ad7e673a01c8a4a823dd37e7f9fcf3c7cfce0580fa1a826802bbbf616"
+      },
+      {
+        "bytes": 1203,
+        "path": "experiments/np_pathway/circuits/np01_within_n8.dna",
+        "role": "circuit",
+        "sha256": "80f466e8b624493eef91c67158381966505745a202db9c179d6c8ad7d1c772ae"
+      }
+    ],
+    "stage2_withheld_until_derivation_recorded": [
+      {
+        "bytes": 5268,
+        "path": "experiments/np_pathway/NP01_PRE_REGISTRATION.md",
+        "role": "preregistration (with expected results)",
+        "sha256": "ffc1085416cbb8d63d9d77debc5b1cb0239d2ec231e82f96181ed2358ff1efbc"
+      },
+      {
+        "bytes": 2557,
+        "path": "experiments/np_pathway/np01_program.dna",
+        "role": "program document (with frozen_prediction statements)",
+        "sha256": "d888453abe60c2b3bc6713d9012a1f5661e5d0627e3c6e93593cff820a9dd22d"
+      },
+      {
+        "bytes": 9757,
+        "path": "experiments/np_pathway/predictions.json",
+        "role": "frozen predictions",
+        "sha256": "f58903d079d6b402dfeec0b0c7d34296b54d799e72dddb3b6be73e1e5ec2358c"
+      },
+      {
+        "bytes": 17160,
+        "path": "experiments/np_pathway/np_pathway.py",
+        "role": "author's generator",
+        "sha256": "3d7cb04996adb570128299ee243e8e82aa4d70b7e4dd7c829ecc4fa00346bca2"
+      },
+      {
+        "bytes": 13852,
+        "path": "experiments/np_pathway/g1_clean_room.py",
+        "role": "author's numerical check",
+        "sha256": "e9b28db8c45b24ac2c0d057c43b6099b7a202082d5961144450f5385affc9f25"
+      },
+      {
+        "bytes": 2226,
+        "path": "experiments/np_pathway/g1_clean_room.json",
+        "role": "author's numerical check result",
+        "sha256": "5d5ec15266b60595ec3996640f75a692bbafc1e8da1bf00b3ecc731523b82a58"
+      }
+    ],
+    "tolerance_micro": 1
+  },
+  "frozen_sha256": "a595bdfb0e1f32d4e702fead8609a843eb784a3dd6a8745a93fbf6d0fc6afbde",
+  "g1_state_at_freeze": {
+    "gate": "G1",
+    "numerical_self_check": {
+      "classification": "CLASSICAL_REFERENCE",
+      "independent": false,
+      "record": "experiments/np_pathway/g1_clean_room.json",
+      "result": "PASS"
+    },
+    "reason": "INDEPENDENT_REVIEW_UNAVAILABLE",
+    "state": "BLOCKED"
+  },
+  "schema": "osiris.np_pathway.g1_review_package/1"
+}
