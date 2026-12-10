@@ -6,6 +6,7 @@ the values the journal admits, and pin one exact vector.
 """
 
 import json
+import sys
 
 import pytest
 import rfc8785
@@ -51,6 +52,14 @@ def test_integer_outside_the_json_domain_is_refused():
     with pytest.raises(Exception) as exc:
         canon({"n": 10 ** 20})
     assert "safe integer" in str(exc.value)
+
+
+def test_falls_back_when_rfc8785_is_blocked(monkeypatch):
+    # The offline paper regeneration deliberately blocks optional packages; canon must still work
+    # and produce the same bytes. A None entry in sys.modules makes `import rfc8785` raise ImportError.
+    monkeypatch.setitem(sys.modules, "rfc8785", None)
+    value = {"b": True, "a": [1, "é"], "n": None, "s": "x\ty"}
+    assert canon(value) == _legacy_canon(value)
 
 
 def test_journal_chain_round_trips(tmp_path):

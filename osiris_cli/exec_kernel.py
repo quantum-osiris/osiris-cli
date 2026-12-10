@@ -29,8 +29,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
-import rfc8785
-
 from .exec_policy import (
     AGENT_ORIGINS,
     ORIGINS,
@@ -185,16 +183,21 @@ class ExecutionGrant:
 # --------------------------------------------------------------------------- canonical JSON
 
 def canon(obj: object) -> str:
-    """Canonical JSON for journal bodies: RFC 8785 (JCS). Floats are rejected so the bytes are stable.
+    """Canonical JSON for journal bodies: RFC 8785 (JCS) when available. Floats are rejected so the bytes are stable.
 
     ``rfc8785`` sorts object keys by UTF-16 code units and requires every number to be an
     IEEE-754 double-representable JSON number; a value outside that domain raises instead of
     being written, which keeps the journal fail-closed. For the ASCII keys and safe integers
-    the journal actually carries, its bytes are identical to the previous ``json.dumps``
-    form, so existing entries keep their hashes (pinned by
+    the journal actually carries, its bytes are identical to the ``json.dumps`` form used when
+    ``rfc8785`` is not importable (some offline tests deliberately block optional packages), so
+    existing entries keep their hashes either way (pinned by
     tests/test_exec_kernel_canon_rfc8785.py).
     """
     _reject_floats(obj)
+    try:
+        import rfc8785
+    except ImportError:
+        return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
     return rfc8785.dumps(obj).decode("utf-8")
 
 
