@@ -180,4 +180,4 @@ def test_termux_split_layout_and_runner_sha256_pinned(
     monkeypatch.setattr(genome_ledger, "HOME_DIR", str(repos))
     monkeypatch.setattr(genome_ledger.importlib.util, "find_spec", lambda name, package=None: None)
     assert genome_ledger._find_ledger_src() == expected
-    assert osiris_bench.runner_sha256() == "c1ccb2771a4b68d9983142d09e5a93cebf90939768522c0317363fc1d29351dd"
+    assert osiris_bench.runner_sha256() == "b7b6d67b3878a4a426a8b3bc4304966a27ed749d5ef567a3a449b79792464bfc"

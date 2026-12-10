@@ -81,8 +81,51 @@ def test_backend_facts_come_from_the_console_report():
     class Console:
         _last_backend = {"name": "ollama", "model": "qwen2.5-coder:7b", "error": None, "done_reason": "length",
                          "eval_count": 2048, "prompt_eval_count": 410, "num_predict": 2048, "num_ctx": 8192,
-                         "compact_retry": False, "unrelated": "x"}
+                         "compact_retry": False, "think": None, "unrelated": "x"}
 
     facts = osiris_bench._backend_facts(Console)
     assert facts["done_reason"] == "length" and facts["eval_count"] == 2048 and "unrelated" not in facts
     assert set(facts) == set(osiris_bench.BACKEND_FACT_KEYS)
+
+
+def test_the_hidden_reason_keeps_the_exception_line_when_a_note_follows_it():
+    out = ("Traceback (most recent call last):\n  File \"t.py\", line 3\n"
+           "TypeError: Object of type set is not JSON serializable\nwhen serializing list item 2\n")
+    assert osiris_bench._tail(out) == ("TypeError: Object of type set is not JSON serializable "
+                                       "[when serializing list item 2]")
+    assert osiris_bench._tail("E   AssertionError: a long gap must come out whole\n") == \
+        "E   AssertionError: a long gap must come out whole"
+    assert osiris_bench._tail("x\nKeyError: -1\n") == "KeyError: -1"
+    assert osiris_bench._tail("SANDBOX_TIMEOUT\n") == "sandbox failure"
+
+
+class _Resp:
+    def __init__(self, body):
+        self._b = json.dumps(body).encode()
+
+    def read(self):
+        return self._b
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_structured_calls_ask_ollama_for_the_answer_without_thinking(monkeypatch):
+    otc = pytest.importorskip("osiris_termux_console")
+    sent = []
+
+    def urlopen(req, timeout=None):
+        body = json.loads(req.data.decode())
+        sent.append(body)
+        return _Resp({"response": GOOD, "done_reason": "stop", "eval_count": 40, "prompt_eval_count": 300,
+                      "model": body["model"]})
+
+    monkeypatch.setattr(otc.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr("osiris_cli.providers.get_active_provider", lambda: (_ for _ in ()).throw(RuntimeError()))
+    assert otc.query_model("p", "qwen3:8b", stream=False, fmt={"type": "object"}) == GOOD
+    assert sent[-1]["think"] is False and otc._last_backend["think"] is False
+    otc.query_model("p", "qwen3:8b", stream=False)         # unstructured calls are unchanged
+    assert "think" not in sent[-1] and otc._last_backend["think"] is None

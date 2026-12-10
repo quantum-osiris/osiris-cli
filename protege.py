@@ -79,6 +79,12 @@ COMPATIBLE_RUNNERS = {
     # the gates are byte-identical, so rounds stay comparable.
     "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322",
 }
+# Deliberately NOT compatible: c1ccb277 (the 2026-12-10 P0-04 rounds bench-20261210T061305Z-890ac0,
+# -061526Z-37d63b, -061729Z-abb696, -062329Z-661c59). Its runner files differ from the successor
+# only in evidence (the `think` fact, the exception line in hidden reasons), but query_model then
+# let thinking models think: every qwen3:8b row spent num_predict on hidden reasoning and returned
+# "" (done_reason=length, eval_count=2048). Counting those rows would rank qwen3 on a token budget,
+# not on its code, so that round stays out of routing and comparisons; it is re-run on the successor.
 
 
 # ------------------------------------------------------------------ evidence

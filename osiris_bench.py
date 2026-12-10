@@ -43,6 +43,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import json
+import re
 import os
 import subprocess
 import sys
@@ -160,9 +161,21 @@ def _gates(task, module_source):
     return None
 
 
+_EXC_LINE = re.compile(r"^(?:[A-Za-z_][\w.]*)(?:Error|Exception|Exit|Interrupt|Warning)\b(?::|$)")
+
+
 def _tail(output):
+    """The failure line. Python >= 3.11 prints exception notes after the exception line
+    ("when serializing list item 2"), so the last line alone can hide the error itself."""
     lines = [l for l in output.strip().splitlines() if l.strip() and not l.startswith("SANDBOX_")]
-    return (lines[-1] if lines else "sandbox failure")[:200]
+    if not lines:
+        return "sandbox failure"
+    last = lines[-1]
+    if not _EXC_LINE.match(last.strip()):
+        exc = next((l.strip() for l in reversed(lines[:-1]) if _EXC_LINE.match(l.strip())), None)
+        if exc:
+            return f"{exc} [{last.strip()}]"[:200]
+    return last[:200]
 
 
 def score(task, module_source, run=None):
@@ -260,7 +273,7 @@ def run_task(task, k=1, backend="auto", model=None, synthesize=None, run=None):
 
 #: What the backend reported about the last call (osiris_termux_console._last_backend).
 BACKEND_FACT_KEYS = ("name", "model", "error", "done_reason", "eval_count", "prompt_eval_count",
-                     "num_predict", "num_ctx", "compact_retry")
+                     "num_predict", "num_ctx", "compact_retry", "think")
 
 
 def _backend_facts(osiris):
