@@ -143,6 +143,7 @@ def test_route_and_format_route_report_separation_honestly(tmp_path):
     assert picks["backlog"][0] == "ollama/qwen3:8b" and picks["backlog"][4] is False
     text = protege.format_route(card)
     assert "not separated from the others" in text
+    assert "gaps             -- no verified pass yet (best measured: ollama/qwen2.5-coder:7b 0/3)" in text
     assert "Overall: no leader -- evidence does not separate" in text
     assert "advisory only -- no backend routing has been changed" not in text
     assert "only to a separated overall leader" in text

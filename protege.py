@@ -395,6 +395,9 @@ def format_route(card):
     for t, p in picks.items():
         if p[0] is None:
             lines.append(f"  {t:<16} -- {p[1]}")
+        elif p[2] == 0:
+            # the highest lower bound is 0: nobody leads a task nobody has passed
+            lines.append(f"  {t:<16} -- no verified pass yet (best measured: {p[0]} 0/{p[3]})")
         else:
             note = "" if p[4] else "; not separated from the others"
             lines.append(f"  {t:<16} {p[0]}  ({p[2]}/{p[3]} verified, lower bound {p[1]:.2f}{note})")
