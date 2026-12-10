@@ -144,6 +144,10 @@ class WorkPackageRegistry:
         for key in ("base_sha", "head_sha"):
             if scalars.get(key) is not None and not re.fullmatch(r"[0-9a-f]{40}", str(scalars[key])):
                 raise WorkPackageError(f"{key} must be a full 40-hex git SHA read from git, got {scalars[key]!r}")
+        if scalars.get("worktree") is not None and not os.path.isabs(str(scalars["worktree"])):
+            # reconcile() re-reads git there; a relative path would be resolved against whatever
+            # directory the reader happens to run in (S118 P1: /reconcile, /resume).
+            raise WorkPackageError(f"worktree must be an absolute path, got {scalars['worktree']!r}")
 
         def mut(t: Dict[str, Any], wp: Dict[str, Any]) -> None:
             if not wp:

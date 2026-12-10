@@ -43,9 +43,14 @@ Generated from `osiris_cli/command_registry.py` by `python -m osiris_cli.command
 | `/consensus` | `/consensus` | console | READ_ONLY | none |
 | `/mesh`, `mesh` | `/mesh` | repl | READ_ONLY | none |
 | `/introspect`, `introspect`, `/introspection` | `/introspect` | repl | READ_ONLY | none |
+| `/tasks` | `/tasks`<br>`/tasks all`<br>`/tasks <task_id>` | repl | READ_ONLY | none |
+| `/resume` | `/resume`<br>`/resume <task_id>` | repl | LOCAL_STATE | none |
+| `/reconcile` | `/reconcile`<br>`/reconcile <task_id>` | repl | LOCAL_STATE | none |
+| `/agents` | `/agents` | repl | READ_ONLY | none |
+| `/doctor` | `/doctor` | repl | READ_ONLY | none |
 | `/experiment` | `/experiment [question]`<br>`/experiment tetra1d` | console | LOCAL_STATE | none |
 | `/experiments` | `/experiments` | console | LOCAL_MODEL | none |
-| `/research` | `/research <topic>` | console_late | NETWORK | none |
+| `/research` | `/research <topic>`<br>`/research show [item]`<br>`/research verify <item>` | console_late | NETWORK | none |
 | `/lab` | `/lab`<br>`/lab dna` | console | READ_ONLY | none |
 | `/import` | `/import [url]` | console_late | NETWORK | none |
 | `/sources` | `/sources` | console | READ_ONLY | none |
@@ -96,6 +101,8 @@ Generated from `osiris_cli/command_registry.py` by `python -m osiris_cli.command
 | `/eval-audit` | `/eval-audit qkernel <run_dir>` | repl | READ_ONLY | none |
 | `/physics` | `/physics <check> k=v` | repl | READ_ONLY | none |
 | `/readiness` | `/readiness` | repl | READ_ONLY | none |
+| `/compile` | `/compile [file.dna]`<br>`/compile tket <file.dna> [target]`<br>`/compile lcid <file.dna> [lcid]`<br>`/compile pcid <file.dna> [backend]` | repl | READ_ONLY | none |
+| `/nexus` | `/nexus verify` | repl | READ_ONLY | none |
 | `/quantinuum`, `quantinuum` | `/quantinuum [targets\|status\|help\|...]` | repl | READ_ONLY | none |
 | `/dna`, `dna` | `/dna "<intent>"` | repl | LOCAL_MODEL | none |
 | `/tetra1d`, `tetra1d` | `/tetra1d` | repl | SUBPROCESS | none |
@@ -119,4 +126,4 @@ Generated from `osiris_cli/command_registry.py` by `python -m osiris_cli.command
 | `/publish`, `publish` | `/publish [file]` | repl | EXTERNAL_WRITE | none |
 | `/q`, `/exit`, `/quit`, `exit`, `quit` | `/exit`<br>`/quit` | session | SESSION | none |
 
-113 commands. By risk: READ_ONLY 46, SESSION 9, LOCAL_MODEL 10, LOCAL_STATE 23, PROPOSE 3, SUBPROCESS 13, NETWORK 6, WORKSPACE_WRITE 1, SOFTWARE_UPDATE 1, EXTERNAL_WRITE 1.
+120 commands. By risk: READ_ONLY 51, SESSION 9, LOCAL_MODEL 10, LOCAL_STATE 25, PROPOSE 3, SUBPROCESS 13, NETWORK 6, WORKSPACE_WRITE 1, SOFTWARE_UPDATE 1, EXTERNAL_WRITE 1.
