@@ -1650,6 +1650,28 @@ def _runs_orphans():
     print()
 
 
+def _check_probes(args):
+    """'/check <probe>... [path]' (S118 P0-01): the read-only probes named in the command registry, through
+    the deterministic probes.run_check_command, so this router accepts the forms /help advertises. A word
+    that is not a probe name is a workspace path, read through SafePathGuard."""
+    from osiris_cli import command_registry
+    from osiris_cli.probes import run_check_command
+    probe_names = command_registry.BY_NAME["/check"].subcommands
+    chosen = [a for a in args if a.lower() in probe_names]
+    paths = [a for a in args if a.lower() not in probe_names]
+    receipts = []
+    for name in chosen or ["all"]:
+        receipts += run_check_command(name.lower(), target=None)
+    for path in paths[:1]:
+        if path.lower() != "all":
+            receipts += run_check_command(path)   # a non-probe word is read as a confined workspace path
+    for r in receipts:
+        flag = " BLOCKED" if r.blocked else ""
+        print(f"\n$ {r.probe} {r.target}  (exit {r.exit_code}{flag}, sha256 {r.output_sha256[:12]})")
+        print(r.summary.rstrip())
+    print()
+
+
 def _check():
     """'/check': runs CHECK_COMMANDS, prints their output, then one summary
     line, also sent as a notification. No model call; nothing proposed."""
@@ -6666,6 +6688,9 @@ def run_command(user_input: str) -> bool:
         return True
     if user_input.strip().lower() == "/check":
         _check()
+        return True
+    if user_input.strip().lower().split()[:1] == ["/check"]:
+        _check_probes(user_input.strip().split()[1:])
         return True
     if user_input.strip().lower() in ("/home", "/home stories"):
         _home(user_input.strip())
