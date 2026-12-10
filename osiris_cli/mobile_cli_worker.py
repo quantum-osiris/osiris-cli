@@ -26,6 +26,7 @@ import os
 import pathlib
 import re
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -53,7 +54,10 @@ DEFAULT_PORT = 8790
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 HEALTH_SIGNING_DOMAIN = "OSIRIS-BETA-HEALTH-V1"
 RECEIPT_SIGNING_DOMAIN = "OSIRIS-BETA-RECEIPT-V1"
+CLIENT_REQ_SIGNING_DOMAIN = "OSIRIS-BETA-CLIENT-REQ-V1"
+CLIENT_REPLAY_WINDOW_S = 300
 CHALLENGE_HEX_RE = re.compile(r"^[0-9a-fA-F]{16,128}$")
+NONCE_RE = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
 
 REFUTED_LITERALS = (
     "51.843",
@@ -444,6 +448,8 @@ def execute_governed_cli_command(
     workspace_root: Optional[pathlib.Path] = None,
     ollama_url: str = DEFAULT_OLLAMA_URL,
     ollama_caller: Optional[Callable[..., Tuple[bool, str, str]]] = None,
+    client_authenticated: bool = False,
+    authenticated_client_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     ws_root = workspace_root if workspace_root is not None else resolve_default_workspace_root()
     text = raw_command.strip()
@@ -514,6 +520,14 @@ def execute_governed_cli_command(
         return {"ok": True, "output_text": out, "dropped_claims": [], "model_used": "deterministic-sync"}
 
     if lower.startswith(("/alpha ", "@alpha ")):
+        if not client_authenticated:
+            return {
+                "ok": False,
+                "error": "ALPHA_RELAY_AUTH_REQUIRED",
+                "output_text": "Refused: /alpha relay requires pinned Ed25519 client authentication (SEC-010).",
+                "dropped_claims": [],
+                "model_used": "deterministic-guard",
+            }
         alpha_prompt = text.split(" ", 1)[1].strip() if " " in text else "status"
         res = edge_ipc_client.send_osiris_intent(alpha_prompt, stream_stdout=False, timeout=20.0)
         if res.get("ok"):
@@ -560,18 +574,102 @@ def execute_governed_cli_command(
     return {"ok": ok, "output_text": clean_reply, "dropped_claims": [], "model_used": used}
 
 
+class ClientReplayGuard:
+    """Thread-safe timestamp + nonce replay guard for pinned Ed25519 clients."""
+
+    def __init__(self, window_s: int = CLIENT_REPLAY_WINDOW_S, max_entries: int = 4096) -> None:
+        self._window_s = window_s
+        self._max_entries = max_entries
+        self._lock = threading.Lock()
+        self._seen: Dict[Tuple[str, str], float] = {}
+
+    def check_and_record(self, key_id: str, ts_s: int, nonce: str, *, now_s: Optional[float] = None) -> Optional[str]:
+        now = time.time() if now_s is None else float(now_s)
+        if abs(now - float(ts_s)) > self._window_s:
+            return "CLIENT_TIMESTAMP_EXPIRED"
+        if not NONCE_RE.match(nonce):
+            return "CLIENT_NONCE_INVALID"
+        with self._lock:
+            expired = [k for k, exp in self._seen.items() if exp <= now]
+            for k in expired:
+                self._seen.pop(k, None)
+            entry = (key_id, nonce)
+            if entry in self._seen:
+                return "CLIENT_REPLAY_DETECTED"
+            if len(self._seen) >= self._max_entries:
+                oldest = min(self._seen.items(), key=lambda kv: kv[1])[0]
+                self._seen.pop(oldest, None)
+            self._seen[entry] = now + self._window_s
+        return None
+
+
+def _client_request_preimage(method: str, route_path: str, timestamp_s: str, nonce: str, raw_body: bytes) -> bytes:
+    body_sha256 = hashlib.sha256(raw_body).hexdigest()
+    msg = f"{method.upper()}\n{route_path}\n{timestamp_s}\n{nonce}\n{body_sha256}".encode("utf-8")
+    return CLIENT_REQ_SIGNING_DOMAIN.encode("ascii") + b"\x00" + msg
+
+
+def sign_client_request_headers(
+    private_key: Ed25519PrivateKey,
+    *,
+    key_id: str,
+    method: str,
+    route_path: str,
+    raw_body: bytes,
+    timestamp_s: Optional[int] = None,
+    nonce: Optional[str] = None,
+) -> Dict[str, str]:
+    ts_str = str(int(time.time()) if timestamp_s is None else int(timestamp_s))
+    nonce_str = nonce if nonce is not None else uuid.uuid4().hex
+    sig = private_key.sign(_client_request_preimage(method, route_path, ts_str, nonce_str, raw_body))
+    return {
+        "X-OSIRIS-Client-Key-Id": key_id,
+        "X-OSIRIS-Timestamp": ts_str,
+        "X-OSIRIS-Nonce": nonce_str,
+        "X-OSIRIS-Signature-Ed25519": base64.b64encode(sig).decode("ascii"),
+    }
+
+
+def load_trusted_client_keys(keys_dir: Optional[pathlib.Path] = None) -> Dict[str, str]:
+    """Load pinned client key_id -> base64 Ed25519 public keys from trusted_clients.json."""
+    target_dir = keys_dir if keys_dir is not None else (resolve_osiris_home() / "keys")
+    path = target_dir / "trusted_clients.json"
+    if not path.exists():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    keys_map = raw.get("clients", raw) if isinstance(raw, dict) else {}
+    if not isinstance(keys_map, dict):
+        return {}
+    result: Dict[str, str] = {}
+    for k, v in keys_map.items():
+        if isinstance(k, str) and isinstance(v, str) and v.strip():
+            result[k.strip()] = v.strip()
+        elif isinstance(k, str) and isinstance(v, dict) and isinstance(v.get("pubkey_ed25519_b64"), str):
+            result[k.strip()] = v["pubkey_ed25519_b64"].strip()
+    return result
+
+
 def build_worker_handler(
     *,
     workspace_root: Optional[pathlib.Path] = None,
     ollama_url: str = DEFAULT_OLLAMA_URL,
     ollama_caller: Optional[Callable[..., Tuple[bool, str, str]]] = None,
     worker_identity: Optional[WorkerEd25519Identity] = None,
+    trusted_client_keys: Optional[Dict[str, str]] = None,
+    require_client_auth: bool = True,
 ):
     identity = (
         worker_identity
         if worker_identity is not None
         else WorkerEd25519Identity(Ed25519PrivateKey.generate())
     )
+    pinned_clients: Dict[str, str] = (
+        dict(trusted_client_keys) if trusted_client_keys is not None else load_trusted_client_keys()
+    )
+    replay_guard = ClientReplayGuard()
 
     class CliWorkerHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
@@ -641,6 +739,40 @@ def build_worker_handler(
                 self._send_json(413, {"ok": False, "error": "PAYLOAD_BOUNDS_EXCEEDED"})
                 return
             raw_body = self.rfile.read(length)
+
+            client_authenticated = False
+            authenticated_client_id: Optional[str] = None
+            if require_client_auth:
+                c_key_id = (self.headers.get("X-OSIRIS-Client-Key-Id") or "").strip()
+                c_ts_str = (self.headers.get("X-OSIRIS-Timestamp") or "").strip()
+                c_nonce = (self.headers.get("X-OSIRIS-Nonce") or "").strip()
+                c_sig_b64 = (self.headers.get("X-OSIRIS-Signature-Ed25519") or "").strip()
+                if not (c_key_id and c_ts_str and c_nonce and c_sig_b64):
+                    self._send_json(401, {"ok": False, "error": "CLIENT_AUTH_REQUIRED"})
+                    return
+                pub_b64 = pinned_clients.get(c_key_id)
+                if not pub_b64:
+                    self._send_json(403, {"ok": False, "error": "CLIENT_KEY_UNPINNED"})
+                    return
+                try:
+                    c_ts = int(c_ts_str)
+                except ValueError:
+                    self._send_json(403, {"ok": False, "error": "CLIENT_TIMESTAMP_INVALID"})
+                    return
+                try:
+                    pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(pub_b64, validate=True))
+                    sig_bytes = base64.b64decode(c_sig_b64, validate=True)
+                    pub.verify(sig_bytes, _client_request_preimage("POST", route_path, c_ts_str, c_nonce, raw_body))
+                except (ValueError, InvalidSignature):
+                    self._send_json(403, {"ok": False, "error": "CLIENT_SIGNATURE_INVALID"})
+                    return
+                replay_err = replay_guard.check_and_record(c_key_id, c_ts, c_nonce)
+                if replay_err is not None:
+                    self._send_json(403, {"ok": False, "error": replay_err})
+                    return
+                client_authenticated = True
+                authenticated_client_id = c_key_id
+
             try:
                 req = json.loads(raw_body.decode("utf-8"))
             except json.JSONDecodeError:
@@ -659,25 +791,31 @@ def build_worker_handler(
             else:
                 command = str(req.get("command") or "")
 
-            ack_key_hex = str(req.get("ack_hmac_key_hex") or "")
-            try:
-                hmac_key = bytes.fromhex(ack_key_hex) if len(ack_key_hex) >= 32 else b"osiris-loopback-ack-default-key!"
-            except ValueError:
-                hmac_key = b"osiris-loopback-ack-default-key!"
+            ack_key_hex = str(req.get("ack_hmac_key_hex") or "").strip()
+            hmac_key: Optional[bytes] = None
+            if len(ack_key_hex) >= 32:
+                try:
+                    hmac_key = bytes.fromhex(ack_key_hex)
+                except ValueError:
+                    hmac_key = None
 
             exec_id = f"exec-beta-{uuid.uuid4().hex[:12]}"
             ack_ts_ms = int(time.time() * 1000)
             responder_node = "node_beta_rtx5070ti"
             transport = "adb_reverse_loopback_8790"
-            ack_sig = compute_runtime_ack_signature(
-                hmac_key=hmac_key,
-                execution_id=exec_id,
-                task_id=task_id,
-                intent_digest_sha256=intent_digest,
-                runtime_node_id=responder_node,
-                transport=transport,
-                ack_timestamp_ms=ack_ts_ms,
-            )
+            ack_sig: Optional[str] = None
+            ack_trust_level = "WORKER_ED25519_ATTESTED_NO_HMAC"
+            if hmac_key is not None:
+                ack_sig = compute_runtime_ack_signature(
+                    hmac_key=hmac_key,
+                    execution_id=exec_id,
+                    task_id=task_id,
+                    intent_digest_sha256=intent_digest,
+                    runtime_node_id=responder_node,
+                    transport=transport,
+                    ack_timestamp_ms=ack_ts_ms,
+                )
+                ack_trust_level = "LEGACY_CLIENT_KEY_HMAC_UNATTESTED"
 
             result = execute_governed_cli_command(
                 command,
@@ -687,6 +825,8 @@ def build_worker_handler(
                 workspace_root=workspace_root,
                 ollama_url=ollama_url,
                 ollama_caller=ollama_caller,
+                client_authenticated=client_authenticated,
+                authenticated_client_id=authenticated_client_id,
             )
             output_text = str(result.get("output_text", ""))
             dropped_claims = list(result.get("dropped_claims") or [])
@@ -704,10 +844,16 @@ def build_worker_handler(
                 "ok": bool(result.get("ok", False)),
                 "timestamp_ms": ack_ts_ms,
                 "worker_fingerprint_sha256": identity.fingerprint_sha256,
+                "authenticated_client_id": authenticated_client_id,
             }
             receipt_hash = compute_jcs_receipt_sha256(receipt_obj)
             worker_sig_b64 = identity.sign_domain_jcs(RECEIPT_SIGNING_DOMAIN, receipt_obj)
-            status_code = 200 if result.get("ok") else 422
+            if result.get("ok"):
+                status_code = 200
+            elif result.get("error") == "ALPHA_RELAY_AUTH_REQUIRED":
+                status_code = 401
+            else:
+                status_code = 422
             self._send_json(
                 status_code,
                 {
@@ -720,7 +866,8 @@ def build_worker_handler(
                     "transport": transport,
                     "ack_timestamp_ms": ack_ts_ms,
                     "ack_signature_hex": ack_sig,
-                    "ack_trust_level": "LEGACY_CLIENT_KEY_HMAC_UNATTESTED",
+                    "ack_trust_level": ack_trust_level,
+                    "authenticated_client_id": authenticated_client_id,
                     "output_text": output_text,
                     "dropped_claims": dropped_claims,
                     "model_used": receipt_obj["model_used"],
@@ -745,6 +892,8 @@ def create_server(
     ollama_url: str = DEFAULT_OLLAMA_URL,
     ollama_caller: Optional[Callable[..., Tuple[bool, str, str]]] = None,
     worker_identity: Optional[WorkerEd25519Identity] = None,
+    trusted_client_keys: Optional[Dict[str, str]] = None,
+    require_client_auth: bool = True,
 ) -> ThreadingHTTPServer:
     safe_host = assert_loopback_host(host)
     handler = build_worker_handler(
@@ -752,6 +901,8 @@ def create_server(
         ollama_url=ollama_url,
         ollama_caller=ollama_caller,
         worker_identity=worker_identity,
+        trusted_client_keys=trusted_client_keys,
+        require_client_auth=require_client_auth,
     )
     return ThreadingHTTPServer((safe_host, port), handler)
 

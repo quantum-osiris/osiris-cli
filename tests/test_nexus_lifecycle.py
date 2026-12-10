@@ -6,12 +6,14 @@ Node Alpha device took part, so every trace's verification scope is WORKSTATION_
 """
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import threading
 import urllib.request
 
 import pytest
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from osiris_cli import mobile_cli_worker as worker
@@ -30,19 +32,36 @@ INTENT_SHA = text_sha256(INTENT)
 @pytest.fixture(scope="module")
 def beta(tmp_path_factory):
     identity = worker.WorkerEd25519Identity(Ed25519PrivateKey.generate())
+    client_priv = Ed25519PrivateKey.generate()
+    client_pub_b64 = base64.b64encode(
+        client_priv.public_key().public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+    ).decode("ascii")
 
     def stub_model(prompt, *, system_prompt, model="qwen2.5-coder:7b", ollama_url=""):
         return True, f"Refined: {prompt}\n", model
 
     srv = worker.create_server(host="127.0.0.1", port=0, workspace_root=tmp_path_factory.mktemp("ws"),
                                ollama_url="http://127.0.0.1:9", ollama_caller=stub_model,
-                               worker_identity=identity)
+                               worker_identity=identity, trusted_client_keys={"fold8-nexus": client_pub_b64})
     port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     body = json.dumps({"task_id": "nexus-1", "intent_digest_sha256": INTENT_SHA,
                        "command": "/enhance " + INTENT}).encode("utf-8")
+    req_headers = {
+        "Content-Type": "application/json",
+        **worker.sign_client_request_headers(
+            client_priv,
+            key_id="fold8-nexus",
+            method="POST",
+            route_path="/v1/cli/execute",
+            raw_body=body,
+        ),
+    }
     req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/cli/execute", data=body,
-                                 headers={"Content-Type": "application/json"}, method="POST")
+                                 headers=req_headers, method="POST")
     with urllib.request.urlopen(req, timeout=5) as resp:
         out = json.loads(resp.read().decode("utf-8"))
     srv.shutdown()
