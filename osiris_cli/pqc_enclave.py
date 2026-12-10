@@ -1098,13 +1098,99 @@ def load_or_onboard(
             raise KeySetupRequired(onboarding_text(enclave_dir)) from None
 
 
+SELFTEST_DOMAIN = b"OSIRIS-ENCLAVE-SELFTEST-V1."
+#: Where these keys live. pqc_enclave keeps both seeds as files on disk; no TPM, HSM, secure
+#: enclave or Android Keystore holds them, so nothing here is hardware-backed.
+KEY_STORAGE = "SOFTWARE_SEED_FILES"
+
+
+def verify_enclave(enclave_dir: Optional[str] = None) -> Dict[str, Any]:
+    """Check the operator's existing hybrid key pair without changing anything (P0-09).
+
+    The checks: the files exist, the private files are owner-only regular files, the key pair
+    loads (it is never created here), the public keys it derives are the ones trusted in
+    trusted_operator_keys.json, and a fresh domain-separated message signed with each private key
+    verifies under the trusted public keys while a one-byte change does not. Nothing is written:
+    no key, no trust store, no grant, no consumption record. No private byte is returned or printed.
+    """
+    base = os.path.abspath(os.path.expanduser(enclave_dir or default_enclave_dir()))
+    names = ("operator_ed25519.key", "operator_mldsa65.key", "trusted_operator_keys.json")
+    report: Dict[str, Any] = {
+        "schema": "osiris.enclave-verify.v1", "enclave_dir": base, "verdict": "FAILED",
+        "key_storage": KEY_STORAGE, "hardware_backed": False,
+        "files": {n: os.path.exists(os.path.join(base, n)) for n in names},
+        "checks": {}, "problems": [],
+    }
+    checks, problems = report["checks"], report["problems"]
+    if not all(report["files"].values()):
+        report["verdict"] = "NOT_SET_UP"
+        problems.append("missing: " + ", ".join(n for n, ok in report["files"].items() if not ok))
+        return report
+    if not _CRYPTO_AVAILABLE:
+        problems.append("pyca/cryptography >= 47 is required")
+        return report
+    for n in names[:2]:
+        try:
+            _check_private_key_permissions(os.path.join(base, n))
+            checks[f"{n} owner-only"] = True
+        except RuntimeError as exc:
+            checks[f"{n} owner-only"] = False
+            problems.append(str(exc))
+    if os.name == "posix":
+        checks["enclave dir 0700"] = (stat.S_IMODE(os.lstat(base).st_mode) & 0o077) == 0
+        if not checks["enclave dir 0700"]:
+            problems.append(f"{base} is readable by others ({oct(stat.S_IMODE(os.lstat(base).st_mode))})")
+    if problems:
+        return report
+    try:
+        with open(os.path.join(base, names[0]), "rb") as fh:
+            ed_priv = Ed25519PrivateKey.from_private_bytes(fh.read())
+        with open(os.path.join(base, names[1]), "rb") as fh:
+            ml_priv = MLDSA65PrivateKey.from_seed_bytes(fh.read())
+        trusted = load_trusted_public_keys(os.path.join(base, names[2]))
+    except Exception as exc:  # noqa: BLE001 - report, never raise key material in a traceback
+        problems.append(f"the key pair or trust store does not load: {type(exc).__name__}")
+        return report
+    ed_pub_hex = ed_priv.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+    ml_pub_hex = ml_priv.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+    fp = compute_key_fingerprint(ed_pub_hex, ml_pub_hex)
+    report["key_fingerprint_prefix"] = fp.split(":")[-1][:16]
+    entry = next((t for t in trusted if t.get("ed25519_public_key") == ed_pub_hex
+                  and t.get("ml_dsa_public_key") == ml_pub_hex), None)
+    checks["keys are the trusted keys"] = entry is not None
+    if entry is None:
+        problems.append("the local key pair is not the one listed in trusted_operator_keys.json")
+        return report
+    msg = SELFTEST_DOMAIN + secrets.token_bytes(32)
+    tampered = msg[:-1] + bytes([msg[-1] ^ 1])
+    ed_trusted = Ed25519PublicKey.from_public_bytes(bytes.fromhex(entry["ed25519_public_key"]))
+    ml_trusted = MLDSA65PublicKey.from_public_bytes(bytes.fromhex(entry["ml_dsa_public_key"]))
+    for label, priv, pub in (("Ed25519", ed_priv, ed_trusted), ("ML-DSA-65", ml_priv, ml_trusted)):
+        sig = priv.sign(msg)
+        try:
+            pub.verify(sig, msg)
+            checks[f"{label} signs and verifies"] = True
+        except Exception:  # noqa: BLE001
+            checks[f"{label} signs and verifies"] = False
+            problems.append(f"{label}: a fresh signature does not verify under the trusted key")
+        try:
+            pub.verify(sig, tampered)
+            checks[f"{label} rejects a changed message"] = False
+            problems.append(f"{label}: a signature verified over a changed message")
+        except Exception:  # noqa: BLE001 - InvalidSignature is the expected outcome
+            checks[f"{label} rejects a changed message"] = True
+    if not problems:
+        report["verdict"] = "VERIFIED"
+    return report
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     import argparse
     import sys
 
     ap = argparse.ArgumentParser(prog="python -m osiris_cli.pqc_enclave",
                                  description="Set up or inspect the local OSIRIS signing key.")
-    ap.add_argument("command", choices=["setup", "status"])
+    ap.add_argument("command", choices=["setup", "status", "verify"])
     ap.add_argument("--enclave-dir", default=None)
     args = ap.parse_args(argv)
 
@@ -1114,6 +1200,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return False
         return input(prompt).strip().lower() in ("y", "yes")
 
+    if args.command == "verify":
+        rep = verify_enclave(args.enclave_dir)
+        print(f"Enclave {rep['enclave_dir']}: {rep['verdict']}")
+        print(f"Key storage: {rep['key_storage']} (hardware-backed: {'yes' if rep['hardware_backed'] else 'no'})")
+        if rep.get("key_fingerprint_prefix"):
+            print(f"Public key fingerprint: {rep['key_fingerprint_prefix']}...")
+        for name, ok in rep["checks"].items():
+            print(f"  {'ok  ' if ok else 'FAIL'} {name}")
+        for p in rep["problems"]:
+            print(f"  problem: {p}")
+        return 0 if rep["verdict"] == "VERIFIED" else 1
     if args.command == "status":
         if not keys_present(args.enclave_dir):
             print(onboarding_text(args.enclave_dir))
