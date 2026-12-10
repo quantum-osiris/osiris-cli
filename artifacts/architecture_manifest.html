@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="osiris-manifest-sha256" content="3c26b2db51d6b3bc10369b3b639e0b2cd105ed09249cb58dfde4370ce36a3300">
+<title>OSIRIS verification-aware architecture</title>
+<style>
+body { background: #FFFFFF; color: #1E293B; font-family: DejaVu Sans, Arial, sans-serif; margin: 24px; }
+h1 { font-size: 20px; margin: 0 0 8px 0; }
+code, .mono { font-family: DejaVu Sans Mono, monospace; font-size: 12px; }
+details { border: 1px solid #1E293B; border-radius: 6px; margin: 8px 0; padding: 4px 10px; }
+summary { cursor: pointer; font-weight: bold; padding: 4px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; margin: 6px 0; }
+th, td { border: 1px solid #CBD5E1; padding: 3px 6px; text-align: left; vertical-align: top; }
+th { background: #1E293B; color: #FFFFFF; }
+.st { font-weight: bold; font-family: DejaVu Sans Mono, monospace; }
+.st-V { background: #065F46; color: #FFFFFF; }
+.diagram { overflow-x: auto; border: 1px solid #1E293B; border-radius: 6px; margin: 12px 0; }
+.flow-key { color: #2563EB; } .trust-key { color: #0D9488; }
+</style>
+</head>
+<body>
+<h1>OSIRIS verification-aware architecture</h1>
+<p>proposal → test → critique → benchmark → audit → promote / quarantine / reject → ledger</p>
+<p><strong>Deterministic Artifact Binding: RFC 8785 canonical JSON (JCS) serialized to UTF-8 bytes and hashed with SHA-256</strong></p>
+<p class="mono">schema osiris.architecture_manifest.v1 · commit 0ec969d4bb3c396035ddfef5dba6a7509623c4d7 · manifest_sha256 3c26b2db51d6b3bc10369b3b639e0b2cd105ed09249cb58dfde4370ce36a3300 · claims registered 57</p>
+<table>
+<tr><th>status</th><th>meaning</th><th>nodes</th></tr>
+<tr><td>[V]</td><td>Verified: source and symbol exist, a passing receipt (collected &gt; 0) is bound to the current test-file bytes and to a commit at which the source file is clean</td><td>50</td></tr>
+<tr><td>[I]</td><td>Implemented, not verified: source and symbol exist, but the receipt / commit binding is missing or stale</td><td>2</td></tr>
+<tr><td>[P]</td><td>Proposed / not built: the declared source file or symbol does not exist</td><td>0</td></tr>
+<tr><td>[B]</td><td>Broken: the bound test receipt is failing, or a declared path is unsafe or secret-pattern</td><td>4</td></tr>
+<tr><td>[U]</td><td>Unknown: malformed node spec, or no in-repo source and nothing checkable</td><td>5</td></tr>
+</table>
+<p><span class="flow-key">━ pipeline flow (#2563EB)</span> · <span class="trust-key">┅ evidence / trust boundary (#0D9488)</span></p>
+<div class="diagram">
+<svg width="3144" height="1088" viewBox="0 0 3144 1088" role="img" font-family="DejaVu Sans, Arial, sans-serif">
+<title>OSIRIS verification-aware architecture map</title>
+<desc>schema osiris.architecture_manifest.v1; manifest_sha256 3c26b2db51d6b3bc10369b3b639e0b2cd105ed09249cb58dfde4370ce36a3300; commit 0ec969d4bb3c396035ddfef5dba6a7509623c4d7</desc>
+<metadata id="osiris-manifest-digest" data-manifest-sha256="3c26b2db51d6b3bc10369b3b639e0b2cd105ed09249cb58dfde4370ce36a3300">3c26b2db51d6b3bc10369b3b639e0b2cd105ed09249cb58dfde4370ce36a3300</metadata>
+<rect x="0" y="0" width="3144" height="1088" fill="#FFFFFF"/>
+<text x="24" y="30" font-size="18" font-weight="bold" fill="#1E293B">OSIRIS architecture · proposal → test → critique → benchmark → audit → promote / quarantine / reject → ledger</text>
+<text x="24" y="52" font-size="12" fill="#1E293B">Deterministic Artifact Binding: RFC 8785 canonical JSON (JCS) serialized to UTF-8 bytes and hashed with SHA-256</text>
+<text x="24" y="72" font-size="12" fill="#1E293B">commit 0ec969d4bb3c396035ddfef5dba6a7509623c4d7 · manifest_sha256 3c26b2db51d6b3bc10369b3b639e0b2cd105ed09249cb58dfde4370ce36a3300</text>
+<text x="24" y="92" font-size="12" fill="#1E293B">[V] 50  [I] 2  [P] 0  [B] 4  [U] 5 · claims registered 57</text>
+<g id="status-legend" font-size="11">
+<rect x="24" y="102" width="14" height="14" rx="2" fill="#065F46" stroke="#065F46"/>
+<text x="44" y="113" fill="#1E293B">[V] verified</text>
+<rect x="116" y="102" width="14" height="14" rx="2" fill="#FFFFFF" stroke="#1E293B"/>
+<text x="136" y="113" fill="#1E293B">[I] implemented</text>
+<rect x="208" y="102" width="14" height="14" rx="2" fill="#FFFFFF" stroke="#1E293B"/>
+<text x="228" y="113" fill="#1E293B">[P] proposed</text>
+<rect x="300" y="102" width="14" height="14" rx="2" fill="#FFFFFF" stroke="#1E293B" stroke-dasharray="4 3"/>
+<text x="320" y="113" fill="#1E293B">[B] blocked</text>
+<rect x="392" y="102" width="14" height="14" rx="2" fill="#FFFFFF" stroke="#1E293B" stroke-dasharray="4 3"/>
+<text x="412" y="113" fill="#1E293B">[U] unknown</text>
+</g>
+<g id="pipeline-flow" fill="none" stroke="#2563EB" stroke-width="2">
+<path class="flow" data-from="L0" data-to="L1" d="M 260 152 C 272 138 272 166 284 152"/>
+<path class="flow" data-from="L1" data-to="L2" d="M 520 152 C 532 138 532 166 544 152"/>
+<path class="flow" data-from="L2" data-to="L3" d="M 780 152 C 792 138 792 166 804 152"/>
+<path class="flow" data-from="L3" data-to="L4" d="M 1040 152 C 1052 138 1052 166 1064 152"/>
+<path class="flow" data-from="L4" data-to="L5" d="M 1300 152 C 1312 138 1312 166 1324 152"/>
+<path class="flow" data-from="L5" data-to="L6" d="M 1560 152 C 1572 138 1572 166 1584 152"/>
+<path class="flow" data-from="L6" data-to="L7" d="M 1820 152 C 1832 138 1832 166 1844 152"/>
+<path class="flow" data-from="L7" data-to="L8" d="M 2080 152 C 2092 138 2092 166 2104 152"/>
+</g>
+<g id="trust-boundaries" fill="none" stroke="#0D9488" stroke-width="3" stroke-dasharray="8 4">
+<path class="trust-boundary" id="TB.L0_L1" d="M 142 132 C 142 104 402 104 402 132"><title>TB.L0_L1: L0 Untrusted Intake → L1 Deterministic Routing</title></path>
+<text x="272" y="110" font-size="11" text-anchor="middle" fill="#0D9488" stroke="none">TB.L0_L1: L0 Untrusted Intake → L1 Deterministic Routing</text>
+<path class="trust-boundary" id="TB.L4_L5" d="M 1182 132 C 1182 96 1442 96 1442 132"><title>TB.L4_L5: L4 Unpromoted Proposal → L5 Verification Sandbox</title></path>
+<text x="1312" y="102" font-size="11" text-anchor="middle" fill="#0D9488" stroke="none">TB.L4_L5: L4 Unpromoted Proposal → L5 Verification Sandbox</text>
+<path class="trust-boundary" id="TB.L4_L7" d="M 1182 132 C 1182 88 1962 88 1962 132"><title>TB.L4_L7: L4 Unpromoted Proposal → L7 Promotion Gate</title></path>
+<text x="1572" y="94" font-size="11" text-anchor="middle" fill="#0D9488" stroke="none">TB.L4_L7: L4 Unpromoted Proposal → L7 Promotion Gate</text>
+<path class="trust-boundary" id="TB.L7_L8" d="M 1962 132 C 1962 104 2222 104 2222 132"><title>TB.L7_L8: L7 Promotion Gate → L8 Append-only Ledger</title></path>
+<text x="2092" y="110" font-size="11" text-anchor="middle" fill="#0D9488" stroke="none">TB.L7_L8: L7 Promotion Gate → L8 Append-only Ledger</text>
+</g>
+<g class="lane" data-lane="L0">
+<rect x="24" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="142" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L0 Intake</text>
+<g class="node" data-node-id="L0.keys_typed" data-status="V">
+<title>L0.keys_typed [V] osiris_cli/living.py:keys_typed · a paste is one message, however the terminal splits it</title>
+<rect x="24" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="32" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L0.keys_typed</text>
+<text x="32" y="225" font-size="10" fill="#FFFFFF">osiris_cli/living.py:keys_typed</text>
+</g>
+<g class="node" data-node-id="L0.paste_learning" data-status="V">
+<title>L0.paste_learning [V] osiris_cli/paste_learning.py:assess_security · governed intake: pasted text is screened before any learning</title>
+<rect x="24" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="32" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L0.paste_learning</text>
+<text x="32" y="283" font-size="10" fill="#FFFFFF">osiris_cli/paste_learning.py:assess_s…</text>
+</g>
+<g class="node" data-node-id="L0.task_context" data-status="V">
+<title>L0.task_context [V] osiris_cli/task_context.py:new_context · a run ID per task with permissions and budget, recorded before it starts</title>
+<rect x="24" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="32" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L0.task_context</text>
+<text x="32" y="341" font-size="10" fill="#FFFFFF">osiris_cli/task_context.py:new_context</text>
+</g>
+<g class="node" data-node-id="L0.typeahead" data-status="V">
+<title>L0.typeahead [V] osiris_cli/living.py:TypeAhead · keys typed while a command prints are held, not echoed</title>
+<rect x="24" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="32" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L0.typeahead</text>
+<text x="32" y="399" font-size="10" fill="#FFFFFF">osiris_cli/living.py:TypeAhead</text>
+</g>
+</g>
+<g class="lane" data-lane="L1">
+<rect x="284" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="402" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L1 Intent</text>
+<g class="node" data-node-id="L1.intent_classify" data-status="V">
+<title>L1.intent_classify [V] intent_router.py:classify · intent classifier: code rules, no model</title>
+<rect x="284" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="292" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L1.intent_classify</text>
+<text x="292" y="225" font-size="10" fill="#FFFFFF">intent_router.py:classify</text>
+</g>
+<g class="node" data-node-id="L1.risk_assess" data-status="V">
+<title>L1.risk_assess [V] intent_router.py:assess · risk tier per request: code rules, no model</title>
+<rect x="284" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="292" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L1.risk_assess</text>
+<text x="292" y="283" font-size="10" fill="#FFFFFF">intent_router.py:assess</text>
+</g>
+<g class="node" data-node-id="seam.exec_kernel.classify_json_payload" data-status="V">
+<title>seam.exec_kernel.classify_json_payload [V] osiris_cli/exec_kernel.py:classify_json_payload · Hook payload classifier (never spawns)</title>
+<rect x="284" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="292" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.exec_kernel.classify_jso…</text>
+<text x="292" y="341" font-size="10" fill="#FFFFFF">osiris_cli/exec_kernel.py:classify_js…</text>
+</g>
+</g>
+<g class="lane" data-lane="L2">
+<rect x="544" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="662" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L2 Orchestrate</text>
+<g class="node" data-node-id="L2.budget_meter" data-status="V">
+<title>L2.budget_meter [V] osiris_cli/task_context.py:BudgetMeter · per-task budgets end runs STOPPED_BUDGET at a cap</title>
+<rect x="544" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="552" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L2.budget_meter</text>
+<text x="552" y="225" font-size="10" fill="#FFFFFF">osiris_cli/task_context.py:BudgetMeter</text>
+</g>
+<g class="node" data-node-id="L2.sprint_backlog" data-status="V">
+<title>L2.sprint_backlog [V] sprint_manager.py:add_story · sprint backlog stories</title>
+<rect x="544" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="552" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L2.sprint_backlog</text>
+<text x="552" y="283" font-size="10" fill="#FFFFFF">sprint_manager.py:add_story</text>
+</g>
+<g class="node" data-node-id="seam.runtime.agent_middleware" data-status="V">
+<title>seam.runtime.agent_middleware [V] osiris_cli/runtime/_middleware.py:AgentMiddleware · Agent middleware hook around a whole run</title>
+<rect x="544" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="552" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.agent_middleware</text>
+<text x="552" y="341" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_middleware.py:Age…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.governance_stack" data-status="V">
+<title>seam.runtime.governance_stack [V] osiris_cli/runtime/_governance.py:GovernanceStack · Governance stack installed first on every agent</title>
+<rect x="544" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="552" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.governance_stack</text>
+<text x="552" y="399" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_governance.py:Gov…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.workflow_builder" data-status="V">
+<title>seam.runtime.workflow_builder [V] osiris_cli/runtime/_workflows.py:WorkflowBuilder · Workflow graph builder</title>
+<rect x="544" y="420" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="552" y="439" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.workflow_builder</text>
+<text x="552" y="457" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_workflows.py:Work…</text>
+</g>
+</g>
+<g class="lane" data-lane="L3">
+<rect x="804" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="922" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L3 Evidence</text>
+<g class="node" data-node-id="L3.claims_match" data-status="V">
+<title>L3.claims_match [V] osiris_cli/claims.py:match · a registered claim in a message is matched by code</title>
+<rect x="804" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="812" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L3.claims_match</text>
+<text x="812" y="225" font-size="10" fill="#FFFFFF">osiris_cli/claims.py:match</text>
+</g>
+<g class="node" data-node-id="L3.claims_register" data-status="V">
+<title>L3.claims_register [V] osiris_cli/claims.py:REGISTER · claims register: verdicts answered by code before any model</title>
+<rect x="804" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="812" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L3.claims_register</text>
+<text x="812" y="283" font-size="10" fill="#FFFFFF">osiris_cli/claims.py:REGISTER</text>
+</g>
+<g class="node" data-node-id="L3.contracts_auth_extract" data-status="I">
+<title>L3.contracts_auth_extract [I] osiris_cli/contracts_validator.py:extract_auth_token · credential header extraction (X-OSIRIS-Token / X-Session-Token / Bearer)</title>
+<rect x="804" y="304" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5"/>
+<text x="812" y="323" font-size="11" font-weight="bold" fill="#1E293B">[I] L3.contracts_auth_extract</text>
+<text x="812" y="341" font-size="10" fill="#1E293B">osiris_cli/contracts_validator.py:ext…</text>
+</g>
+<g class="node" data-node-id="L3.contracts_auth_verify" data-status="I">
+<title>L3.contracts_auth_verify [I] osiris_cli/contracts_validator.py:verify_auth_headers · constant-time verification of the recognised auth headers</title>
+<rect x="804" y="362" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5"/>
+<text x="812" y="381" font-size="11" font-weight="bold" fill="#1E293B">[I] L3.contracts_auth_verify</text>
+<text x="812" y="399" font-size="10" fill="#1E293B">osiris_cli/contracts_validator.py:ver…</text>
+</g>
+<g class="node" data-node-id="L3.contracts_files" data-status="B">
+<title>L3.contracts_files [B] osiris_cli/contracts_validator.py:CONTRACT_FILES · registry of canonical contract files</title>
+<rect x="804" y="420" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="812" y="439" font-size="11" font-weight="bold" fill="#1E293B">[B] L3.contracts_files</text>
+<text x="812" y="457" font-size="10" fill="#1E293B">osiris_cli/contracts_validator.py:CON…</text>
+</g>
+<g class="node" data-node-id="L3.contracts_load" data-status="B">
+<title>L3.contracts_load [B] osiris_cli/contracts_validator.py:load_contract · canonical contract schemas loaded from contracts/*_v1.json</title>
+<rect x="804" y="478" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="812" y="497" font-size="11" font-weight="bold" fill="#1E293B">[B] L3.contracts_load</text>
+<text x="812" y="515" font-size="10" fill="#1E293B">osiris_cli/contracts_validator.py:loa…</text>
+</g>
+<g class="node" data-node-id="L3.contracts_validate" data-status="B">
+<title>L3.contracts_validate [B] osiris_cli/contracts_validator.py:validate_contract · fail-closed payload validation against the canonical contracts</title>
+<rect x="804" y="536" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="812" y="555" font-size="11" font-weight="bold" fill="#1E293B">[B] L3.contracts_validate</text>
+<text x="812" y="573" font-size="10" fill="#1E293B">osiris_cli/contracts_validator.py:val…</text>
+</g>
+<g class="node" data-node-id="L3.knowledge" data-status="V">
+<title>L3.knowledge [V] osiris_cli/knowledge.py:Knowledge · notes from your docs, cited by file</title>
+<rect x="804" y="594" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="812" y="613" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L3.knowledge</text>
+<text x="812" y="631" font-size="10" fill="#FFFFFF">osiris_cli/knowledge.py:Knowledge</text>
+</g>
+</g>
+<g class="lane" data-lane="L4">
+<rect x="1064" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="1182" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L4 Propose</text>
+<g class="node" data-node-id="L4.code_agent" data-status="V">
+<title>L4.code_agent [V] osiris_cli/code_agent.py:CodeAgent · tool loop: confined reads, writes proposed for /apply</title>
+<rect x="1064" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L4.code_agent</text>
+<text x="1072" y="225" font-size="10" fill="#FFFFFF">osiris_cli/code_agent.py:CodeAgent</text>
+</g>
+<g class="node" data-node-id="L4.evidence_router" data-status="V">
+<title>L4.evidence_router [V] osiris_cli/evidence_router.py:rank_models · evidence-weighted role &amp; cross-family critic model router</title>
+<rect x="1064" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L4.evidence_router</text>
+<text x="1072" y="283" font-size="10" fill="#FFFFFF">osiris_cli/evidence_router.py:rank_mo…</text>
+</g>
+<g class="node" data-node-id="L4.mentor" data-status="V">
+<title>L4.mentor [V] osiris_cli/living.py:OllamaMentor · mentor voice (unpromoted assistant)</title>
+<rect x="1064" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L4.mentor</text>
+<text x="1072" y="341" font-size="10" fill="#FFFFFF">osiris_cli/living.py:OllamaMentor</text>
+</g>
+<g class="node" data-node-id="seam.runtime.chat_client" data-status="V">
+<title>seam.runtime.chat_client [V] osiris_cli/runtime/_clients.py:ChatClient · Abstract chat-client protocol (the runtime&#39;s view of a model)</title>
+<rect x="1064" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.chat_client</text>
+<text x="1072" y="399" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_clients.py:ChatCl…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.chat_middleware" data-status="V">
+<title>seam.runtime.chat_middleware [V] osiris_cli/runtime/_middleware.py:ChatMiddleware · Chat middleware hook around every model call</title>
+<rect x="1064" y="420" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="439" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.chat_middleware</text>
+<text x="1072" y="457" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_middleware.py:Cha…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.provider_chat_client" data-status="V">
+<title>seam.runtime.provider_chat_client [V] osiris_cli/runtime/_clients.py:ProviderChatClient · Chat client wrapping an osiris_cli.providers provider</title>
+<rect x="1064" y="478" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1072" y="497" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.provider_chat_cl…</text>
+<text x="1072" y="515" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_clients.py:Provid…</text>
+</g>
+</g>
+<g class="lane" data-lane="L5">
+<rect x="1324" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="1442" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L5 Verify</text>
+<g class="node" data-node-id="L5.ast_firewall" data-status="V">
+<title>L5.ast_firewall [V] osiris_cli/orchestration/ast_firewall.py:scan · deny-by-default AST firewall for every verifier</title>
+<rect x="1324" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L5.ast_firewall</text>
+<text x="1332" y="225" font-size="10" fill="#FFFFFF">osiris_cli/orchestration/ast_firewall…</text>
+</g>
+<g class="node" data-node-id="L5.payload_gate" data-status="V">
+<title>L5.payload_gate [V] payload_gate.py:check_payload · placeholder gate rejects stub code</title>
+<rect x="1324" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L5.payload_gate</text>
+<text x="1332" y="283" font-size="10" fill="#FFFFFF">payload_gate.py:check_payload</text>
+</g>
+<g class="node" data-node-id="L5.probes_safe_path" data-status="V">
+<title>L5.probes_safe_path [V] osiris_cli/probes.py:safe_path · read-only probes confine paths</title>
+<rect x="1324" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L5.probes_safe_path</text>
+<text x="1332" y="341" font-size="10" fill="#FFFFFF">osiris_cli/probes.py:safe_path</text>
+</g>
+<g class="node" data-node-id="seam.exec_kernel.mint_grant" data-status="V">
+<title>seam.exec_kernel.mint_grant [V] osiris_cli/exec_kernel.py:mint_grant · Execution grant minting</title>
+<rect x="1324" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.exec_kernel.mint_grant</text>
+<text x="1332" y="399" font-size="10" fill="#FFFFFF">osiris_cli/exec_kernel.py:mint_grant</text>
+</g>
+<g class="node" data-node-id="seam.exec_kernel.run" data-status="V">
+<title>seam.exec_kernel.run [V] osiris_cli/exec_kernel.py:run · Execution kernel: the only subprocess spawn (shell=False)</title>
+<rect x="1324" y="420" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="439" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.exec_kernel.run</text>
+<text x="1332" y="457" font-size="10" fill="#FFFFFF">osiris_cli/exec_kernel.py:run</text>
+</g>
+<g class="node" data-node-id="seam.exec_kernel.verify_grant" data-status="V">
+<title>seam.exec_kernel.verify_grant [V] osiris_cli/exec_kernel.py:verify_grant · Execution grant verification before spawn</title>
+<rect x="1324" y="478" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="497" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.exec_kernel.verify_grant</text>
+<text x="1332" y="515" font-size="10" fill="#FFFFFF">osiris_cli/exec_kernel.py:verify_grant</text>
+</g>
+<g class="node" data-node-id="seam.runtime.function_middleware" data-status="V">
+<title>seam.runtime.function_middleware [V] osiris_cli/runtime/_middleware.py:FunctionMiddleware · Function middleware hook around every tool call</title>
+<rect x="1324" y="536" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="555" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.function_middlew…</text>
+<text x="1332" y="573" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_middleware.py:Fun…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.function_tool" data-status="V">
+<title>seam.runtime.function_tool [V] osiris_cli/runtime/_tools.py:FunctionTool · Typed function exposed to the model as a tool</title>
+<rect x="1324" y="594" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="613" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.function_tool</text>
+<text x="1332" y="631" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_tools.py:Function…</text>
+</g>
+<g class="node" data-node-id="seam.runtime.make_exec_tool" data-status="V">
+<title>seam.runtime.make_exec_tool [V] osiris_cli/runtime/_governance.py:make_exec_tool · run_command tool routed through exec_policy and exec_kernel</title>
+<rect x="1324" y="652" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1332" y="671" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.runtime.make_exec_tool</text>
+<text x="1332" y="689" font-size="10" fill="#FFFFFF">osiris_cli/runtime/_governance.py:mak…</text>
+</g>
+</g>
+<g class="lane" data-lane="L6">
+<rect x="1584" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="1702" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L6 Benchmark</text>
+<g class="node" data-node-id="L6.bench_ledger" data-status="V">
+<title>L6.bench_ledger [V] protege.py:load_ledger · bench ledger with hashed artifacts</title>
+<rect x="1584" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1592" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L6.bench_ledger</text>
+<text x="1592" y="225" font-size="10" fill="#FFFFFF">protege.py:load_ledger</text>
+</g>
+<g class="node" data-node-id="L6.prepost_split" data-status="V">
+<title>L6.prepost_split [V] osiris_cli/prepost.py:split · paired pre/post scoring on held-out exchanges</title>
+<rect x="1584" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1592" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L6.prepost_split</text>
+<text x="1592" y="283" font-size="10" fill="#FFFFFF">osiris_cli/prepost.py:split</text>
+</g>
+</g>
+<g class="lane" data-lane="L7">
+<rect x="1844" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="1962" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L7 Promote</text>
+<g class="node" data-node-id="L7.quarantine" data-status="V">
+<title>L7.quarantine [V] osiris_cli/quarantine.py:QuarantineQueue · a quarantine queue for inconclusive candidates</title>
+<rect x="1844" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1852" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L7.quarantine</text>
+<text x="1852" y="225" font-size="10" fill="#FFFFFF">osiris_cli/quarantine.py:QuarantineQu…</text>
+</g>
+<g class="node" data-node-id="L7.speak_bpb" data-status="V">
+<title>L7.speak_bpb [V] osiris_cli/living.py:SPEAK_BPB · SPEAK_BPB: the bits/byte threshold of the speaking gate</title>
+<rect x="1844" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1852" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L7.speak_bpb</text>
+<text x="1852" y="283" font-size="10" fill="#FFFFFF">osiris_cli/living.py:SPEAK_BPB</text>
+</g>
+<g class="node" data-node-id="L7.speaking_gate" data-status="V">
+<title>L7.speaking_gate [V] osiris_cli/living.py:Osiris.gate · speaking gate: the core answers only after earning it on held-out text</title>
+<rect x="1844" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="1852" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L7.speaking_gate</text>
+<text x="1852" y="341" font-size="10" fill="#FFFFFF">osiris_cli/living.py:Osiris.gate</text>
+</g>
+</g>
+<g class="lane" data-lane="L8">
+<rect x="2104" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="2222" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">L8 Ledger</text>
+<g class="node" data-node-id="L8.genome_ledger" data-status="V">
+<title>L8.genome_ledger [V] genome_ledger.py:GenomeLedger · genome ledger: dnalang hash chain</title>
+<rect x="2104" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2112" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L8.genome_ledger</text>
+<text x="2112" y="225" font-size="10" fill="#FFFFFF">genome_ledger.py:GenomeLedger</text>
+</g>
+<g class="node" data-node-id="L8.genome_ledger_verify" data-status="V">
+<title>L8.genome_ledger_verify [V] genome_ledger.py:GenomeLedger.verify · genome ledger hash-chain verification</title>
+<rect x="2104" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2112" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L8.genome_ledger_verify</text>
+<text x="2112" y="283" font-size="10" fill="#FFFFFF">genome_ledger.py:GenomeLedger.verify</text>
+</g>
+<g class="node" data-node-id="L8.run_record_resolve" data-status="V">
+<title>L8.run_record_resolve [V] run_record.py:resolve · write-once run records, resolved by id</title>
+<rect x="2104" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2112" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] L8.run_record_resolve</text>
+<text x="2112" y="341" font-size="10" fill="#FFFFFF">run_record.py:resolve</text>
+</g>
+<g class="node" data-node-id="seam.exec_kernel.exec_journal_append" data-status="V">
+<title>seam.exec_kernel.exec_journal_append [V] osiris_cli/exec_kernel.py:ExecJournal.append · Hash-chained exec receipt journal append</title>
+<rect x="2104" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2112" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] seam.exec_kernel.exec_journal…</text>
+<text x="2112" y="399" font-size="10" fill="#FFFFFF">osiris_cli/exec_kernel.py:ExecJournal…</text>
+</g>
+</g>
+<g class="lane" data-lane="SEAM">
+<rect x="2364" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="2482" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">SEAM</text>
+</g>
+<g class="lane" data-lane="SUBSTRATE">
+<rect x="2624" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="2742" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">SUBSTRATE</text>
+<g class="node" data-node-id="substrate.node_alpha" data-status="V">
+<title>substrate.node_alpha [V] osiris_cli/key_sync.py:describe_alpha_device · Node Alpha handset descriptor (SM-F971U1 / Termux, separate stable_device_id)</title>
+<rect x="2624" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.node_alpha</text>
+<text x="2632" y="225" font-size="10" fill="#FFFFFF">osiris_cli/key_sync.py:describe_alpha…</text>
+</g>
+<g class="node" data-node-id="substrate.node_beta" data-status="V">
+<title>substrate.node_beta [V] osiris_hardware_mesh.py:HardwareMeshDetector.detect · Node Beta workstation / WSL2 4-tier RAM and GPU substrate</title>
+<rect x="2624" y="246" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="265" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.node_beta</text>
+<text x="2632" y="283" font-size="10" fill="#FFFFFF">osiris_hardware_mesh.py:HardwareMeshD…</text>
+</g>
+<g class="node" data-node-id="substrate.tunnel.8022" data-status="V">
+<title>substrate.tunnel.8022 [V] osiris_cli/sync_bridge.py:DualNodeSyncBridge.check_ssh_listener · Loopback tunnel forward 127.0.0.1:8022 (Termux sshd)</title>
+<rect x="2624" y="304" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="323" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.tunnel.8022</text>
+<text x="2632" y="341" font-size="10" fill="#FFFFFF">osiris_cli/sync_bridge.py:DualNodeSyn…</text>
+</g>
+<g class="node" data-node-id="substrate.tunnel.8080" data-status="V">
+<title>substrate.tunnel.8080 [V] osiris_cli/edge_provisioner.py:discover_edge_topology · Loopback tunnel forward 127.0.0.1:8080 (Node Alpha edge bridge)</title>
+<rect x="2624" y="362" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="381" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.tunnel.8080</text>
+<text x="2632" y="399" font-size="10" fill="#FFFFFF">osiris_cli/edge_provisioner.py:discov…</text>
+</g>
+<g class="node" data-node-id="substrate.tunnel.8765" data-status="V">
+<title>substrate.tunnel.8765 [V] osiris_cli/ide_api.py:serve · Loopback tunnel none 127.0.0.1:8765 (OSIRIS IDE API)</title>
+<rect x="2624" y="420" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="439" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.tunnel.8765</text>
+<text x="2632" y="457" font-size="10" fill="#FFFFFF">osiris_cli/ide_api.py:serve</text>
+</g>
+<g class="node" data-node-id="substrate.tunnel.8788" data-status="V">
+<title>substrate.tunnel.8788 [V] osiris_cli/execution_capsule.py:dispatch_capsule_cli · Loopback tunnel reverse 127.0.0.1:8788 (OSIRIS capsule bridge)</title>
+<rect x="2624" y="478" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2632" y="497" font-size="11" font-weight="bold" fill="#FFFFFF">[V] substrate.tunnel.8788</text>
+<text x="2632" y="515" font-size="10" fill="#FFFFFF">osiris_cli/execution_capsule.py:dispa…</text>
+</g>
+<g class="node" data-node-id="substrate.tunnel.8790" data-status="B">
+<title>substrate.tunnel.8790 [B] osiris_cli/mobile_cli_worker.py:create_server · Loopback tunnel reverse 127.0.0.1:8790 (OSIRIS mobile CLI worker)</title>
+<rect x="2624" y="536" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2632" y="555" font-size="11" font-weight="bold" fill="#1E293B">[B] substrate.tunnel.8790</text>
+<text x="2632" y="573" font-size="10" fill="#1E293B">osiris_cli/mobile_cli_worker.py:creat…</text>
+</g>
+</g>
+<g class="lane" data-lane="SYNC">
+<rect x="2884" y="132" width="236" height="40" rx="6" fill="#1E293B" stroke="#1E293B"/>
+<text x="3002" y="157" font-size="13" font-weight="bold" text-anchor="middle" fill="#FFFFFF">SYNC</text>
+<g class="node" data-node-id="sync.S1" data-status="V">
+<title>sync.S1 [V] osiris_cli/vaultmind_gate.py:KeyStorageAttestation · S1: Truthful key security level</title>
+<rect x="2884" y="188" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2892" y="207" font-size="11" font-weight="bold" fill="#FFFFFF">[V] sync.S1</text>
+<text x="2892" y="225" font-size="10" fill="#FFFFFF">osiris_cli/vaultmind_gate.py:KeyStora…</text>
+</g>
+<g class="node" data-node-id="sync.S2" data-status="U">
+<title>sync.S2 [U] - · S2: Mutual authentication</title>
+<rect x="2884" y="246" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2892" y="265" font-size="11" font-weight="bold" fill="#1E293B">[U] sync.S2</text>
+<text x="2892" y="283" font-size="10" fill="#1E293B">-</text>
+</g>
+<g class="node" data-node-id="sync.S3" data-status="U">
+<title>sync.S3 [U] - · S3: Chain-tip replay defense</title>
+<rect x="2884" y="304" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2892" y="323" font-size="11" font-weight="bold" fill="#1E293B">[U] sync.S3</text>
+<text x="2892" y="341" font-size="10" fill="#1E293B">-</text>
+</g>
+<g class="node" data-node-id="sync.S4" data-status="U">
+<title>sync.S4 [U] - · S4: Decimal-string timestamp_ns / monotonic_nonce</title>
+<rect x="2884" y="362" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2892" y="381" font-size="11" font-weight="bold" fill="#1E293B">[U] sync.S4</text>
+<text x="2892" y="399" font-size="10" fill="#1E293B">-</text>
+</g>
+<g class="node" data-node-id="sync.S5" data-status="V">
+<title>sync.S5 [V] osiris_cli/quarantine.py:QuarantineQueue · S5: Conflict quarantine</title>
+<rect x="2884" y="420" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2892" y="439" font-size="11" font-weight="bold" fill="#FFFFFF">[V] sync.S5</text>
+<text x="2892" y="457" font-size="10" fill="#FFFFFF">osiris_cli/quarantine.py:QuarantineQu…</text>
+</g>
+<g class="node" data-node-id="sync.S6" data-status="U">
+<title>sync.S6 [U] - · S6: Quarantine prefix staging ($OSIRIS_HOME/.quarantine/&lt;sha256_prefix&gt;/)</title>
+<rect x="2884" y="478" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2892" y="497" font-size="11" font-weight="bold" fill="#1E293B">[U] sync.S6</text>
+<text x="2892" y="515" font-size="10" fill="#1E293B">-</text>
+</g>
+<g class="node" data-node-id="sync.S7" data-status="U">
+<title>sync.S7 [U] - · S7: Cert-preserving rollback</title>
+<rect x="2884" y="536" width="236" height="50" rx="5" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="2892" y="555" font-size="11" font-weight="bold" fill="#1E293B">[U] sync.S7</text>
+<text x="2892" y="573" font-size="10" fill="#1E293B">-</text>
+</g>
+<g class="node" data-node-id="sync.S8" data-status="V">
+<title>sync.S8 [V] osiris_cli/sync/cli.py:FORBIDDEN_SECRET_PATTERNS · S8: Default-deny secret exclusion</title>
+<rect x="2884" y="594" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2892" y="613" font-size="11" font-weight="bold" fill="#FFFFFF">[V] sync.S8</text>
+<text x="2892" y="631" font-size="10" fill="#FFFFFF">osiris_cli/sync/cli.py:FORBIDDEN_SECR…</text>
+</g>
+<g class="node" data-node-id="sync.S9" data-status="V">
+<title>sync.S9 [V] payload_gate.py:check_payload · S9: Pre-promotion RFC 8785 + SYS-025 AST check</title>
+<rect x="2884" y="652" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2892" y="671" font-size="11" font-weight="bold" fill="#FFFFFF">[V] sync.S9</text>
+<text x="2892" y="689" font-size="10" fill="#FFFFFF">payload_gate.py:check_payload</text>
+</g>
+<g class="node" data-node-id="sync.governance_pin" data-status="V">
+<title>sync.governance_pin [V] osiris_cli/sync/cli.py:run_sync_command · osiris-governance pin (91412450) for osiris.sync.v1</title>
+<rect x="2884" y="710" width="236" height="50" rx="5" fill="#065F46" stroke="#065F46" stroke-width="1.5"/>
+<text x="2892" y="729" font-size="11" font-weight="bold" fill="#FFFFFF">[V] sync.governance_pin</text>
+<text x="2892" y="747" font-size="10" fill="#FFFFFF">osiris_cli/sync/cli.py:run_sync_comma…</text>
+</g>
+</g>
+<g id="subsystems" font-size="11" fill="#1E293B">
+<text x="24" y="800" font-size="13" font-weight="bold">Subsystems</text>
+<text x="24" y="820" font-weight="bold">Physics research</text>
+<text x="40" y="836">bounds checks on a claimed number -- /physics</text>
+<text x="40" y="852">claim verdicts with their evidence -- /legit</text>
+<text x="40" y="868">abstracts ranked as evidence candidates for a claim (no verdict) -- /retrieval query</text>
+<text x="40" y="884">formal model builder (variables, units, symmetries) -- osiris_cli/physics_model.py · /physics model</text>
+<text x="40" y="900">prediction against the standard-theory value -- osiris_cli/physics_model.py · /physics compare · /physics refs</text>
+<text x="24" y="916" font-weight="bold">Quantum research</text>
+<text x="40" y="932">simulator-first experiment brief -- /experiment</text>
+<text x="40" y="948">ledger row written before any IBM submission -- dnalang-core backends/ibm.py</text>
+<text x="40" y="964">Aer ground truth for decoupling search -- bridge/noise.py</text>
+<text x="40" y="980">a hardware-readiness gate in OSIRIS (resource model, noise sensitivity sweep) -- osiris_cli/quantum_readiness.py · /readiness · /experiment readiness</text>
+<text x="24" y="996" font-weight="bold">Edge provisioning &amp; administration</text>
+<text x="40" y="1012">multi-substrate discovery + UEFI-FFU vs MTP USB state guard -- osiris_cli/edge_provisioner.py · /provision status</text>
+<text x="40" y="1028">declarative dna::}{::lang regulatory &amp; rule edge runtime (64-step budget) -- osiris_cli/dnalang/edge_organism.py · /provision simulate</text>
+<text x="40" y="1044">verifiable LF-clean .ppkg / Termux bundle stager + dnalang Ledger -- osiris_cli/edge_provisioner.py · /provision stage|verify</text>
+</g>
+</svg>
+</div>
+<details open>
+<summary>Trust boundaries (4)</summary>
+<table>
+<tr><th>id</th><th>from</th><th>to</th><th>detail</th></tr>
+<tr><td>TB.L0_L1</td><td>L0 Untrusted Intake</td><td>L1 Deterministic Routing</td><td>{&quot;description&quot;: &quot;raw intake crosses into routing only through the deterministic risk-tier rules&quot;, &quot;from_layer&quot;: &quot;L0&quot;, &quot;gate_defined&quot;: true, &quot;gate_kind&quot;: &quot;callable&quot;, &quot;gate_line&quot;: 281, &quot;gate_source&quot;: &quot;intent_router.py&quot;, &quot;gate_source_sha256&quot;: &quot;47cc97b61469292662faced0b4f3fba81a0ad8884ee1a7f5cf634eb07cdc98ef&quot;, &quot;gate_symbol&quot;: &quot;assess&quot;, &quot;gate_test_path&quot;: &quot;tests/test_intent_risk.py&quot;, &quot;gate_value&quot;: null, &quot;to_layer&quot;: &quot;L1&quot;}</td></tr>
+<tr><td>TB.L4_L5</td><td>L4 Unpromoted Proposal</td><td>L5 Verification Sandbox</td><td>{&quot;description&quot;: &quot;an unpromoted proposal reaches verification only after the placeholder / stub gate&quot;, &quot;from_layer&quot;: &quot;L4&quot;, &quot;gate_defined&quot;: true, &quot;gate_kind&quot;: &quot;callable&quot;, &quot;gate_line&quot;: 99, &quot;gate_source&quot;: &quot;payload_gate.py&quot;, &quot;gate_source_sha256&quot;: &quot;a7e45de69814cc2cd63b56d33db748eb49c5665d84dcfc5c252a7439db50e835&quot;, &quot;gate_symbol&quot;: &quot;check_payload&quot;, &quot;gate_test_path&quot;: &quot;tests/test_production_synth_and_r0_r4.py&quot;, &quot;gate_value&quot;: null, &quot;to_layer&quot;: &quot;L5&quot;}</td></tr>
+<tr><td>TB.L4_L7</td><td>L4 Unpromoted Proposal</td><td>L7 Promotion Gate</td><td>{&quot;description&quot;: &quot;the core&#39;s own voice is promoted only at or below SPEAK_BPB bits/byte on held-out exchanges&quot;, &quot;from_layer&quot;: &quot;L4&quot;, &quot;gate_defined&quot;: true, &quot;gate_kind&quot;: &quot;constant&quot;, &quot;gate_line&quot;: 48, &quot;gate_params&quot;: {&quot;GATE_WINDOW&quot;: 30, &quot;HELDOUT_EVERY&quot;: 5}, &quot;gate_source&quot;: &quot;osiris_cli/living.py&quot;, &quot;gate_source_sha256&quot;: &quot;f22c2fa6f53a15dd374e262c4ff987c467cf20b7309152522f7fdea59c0a5f60&quot;, &quot;gate_symbol&quot;: &quot;SPEAK_BPB&quot;, &quot;gate_test_path&quot;: &quot;tests/test_promotion_gate.py&quot;, &quot;gate_value&quot;: 2.0, &quot;to_layer&quot;: &quot;L7&quot;}</td></tr>
+<tr><td>TB.L7_L8</td><td>L7 Promotion Gate</td><td>L8 Append-only Ledger</td><td>{&quot;description&quot;: &quot;a promotion decision is recorded only through the append-only genome ledger&quot;, &quot;from_layer&quot;: &quot;L7&quot;, &quot;gate_defined&quot;: true, &quot;gate_kind&quot;: &quot;callable&quot;, &quot;gate_line&quot;: 320, &quot;gate_source&quot;: &quot;genome_ledger.py&quot;, &quot;gate_source_sha256&quot;: &quot;fbb3d6733f15c336eac8549b91b2f2297225b80391a6948c9f9711e40e36f4a0&quot;, &quot;gate_symbol&quot;: &quot;GenomeLedger&quot;, &quot;gate_test_path&quot;: &quot;tests/test_genome_ledger_locks.py&quot;, &quot;gate_value&quot;: null, &quot;to_layer&quot;: &quot;L8&quot;}</td></tr>
+</table>
+</details>
+<details data-lane="L0">
+<summary>L0 Intake · 4 node(s) [V]4</summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L0.keys_typed</td><td>osiris_cli/living.py:keys_typed</td><td>tests/test_living.py</td><td></td><td>62f2da867f7970c0085b76068d4ede123656193d5b2d26c638338739559882e2</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L0.paste_learning</td><td>osiris_cli/paste_learning.py:assess_security</td><td>tests/test_paste_learning.py</td><td></td><td>cd429ed63c38f8ec86ab63642cd098d9141d803966c80286d112aada3a33c3f3</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L0.task_context</td><td>osiris_cli/task_context.py:new_context</td><td>tests/test_task_context.py</td><td></td><td>bfc23740be97e558d08da645ea9c735028e2aa984d4dfa7aa0cd60d802f84a0e</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L0.typeahead</td><td>osiris_cli/living.py:TypeAhead</td><td>tests/test_typeahead_capture.py</td><td></td><td>e904e93ee279ee733b78c4f1fa3c37946d639adb1b92f0f5598b85a109a2cd84</td></tr>
+</table>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>hash-chained exchange log</td><td>osiris_cli/living.py · ~/.osiris/living/exchanges.jsonl</td></tr>
+<tr><td>governed intake: records every exchange; learns only from eligible material you explicitly approve</td><td>osiris_cli/paste_learning.py · osiris_cli/living.py · osiris_cli/osiris_repl.py</td></tr>
+<tr><td>a paste is one message, however the terminal splits it</td><td>bracketed paste · living.keys_typed</td></tr>
+<tr><td>keys typed while a command prints are held, not echoed into its output</td><td>living.TypeAhead · osiris_repl.dispatch_capturing</td></tr>
+<tr><td>long pastes go to the model as a bounded excerpt</td><td>living.Osiris.excerpt</td></tr>
+<tr><td>what changed since the last session</td><td>session_state.py</td></tr>
+<tr><td>a run ID per task carrying its permissions and budget, recorded before the task starts</td><td>osiris_cli/task_context.py · ~/.osiris/tasks/task_runs.jsonl</td></tr>
+</table>
+</details>
+<details data-lane="L1">
+<summary>L1 Intent · 3 node(s) [V]3</summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L1.intent_classify</td><td>intent_router.py:classify</td><td>tests/test_intent_risk.py</td><td></td><td>53853d2be44d63abd91fb461c2b185be8be6dea9454b9dffb73af4d49a787127</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L1.risk_assess</td><td>intent_router.py:assess</td><td>tests/test_intent_risk.py</td><td></td><td>4fb799eb1694d6bd5830231ebabcd5775190bfe70c917b2ade4bcc83dc7b985f</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.exec_kernel.classify_json_payload</td><td>osiris_cli/exec_kernel.py:classify_json_payload</td><td>tests/test_checkpoint2_security_hardening.py</td><td></td><td>a872b1b0c600f513db0f0da898fac52ba190a77d147a51467fb479b780301c1d</td></tr>
+</table>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>intent classifier: code rules, no model</td><td>intent_router.py · /intent</td></tr>
+<tr><td>intent card of fixed next steps</td><td>osiris_termux_console._route</td></tr>
+<tr><td>greetings and thanks answered by code, instantly</td><td>living.Osiris._small_talk_reply</td></tr>
+<tr><td>risk tier and cost of a wrong answer per request: code rules, no model</td><td>intent_router.assess · intent card</td></tr>
+</table>
+</details>
+<details data-lane="L2">
+<summary>L2 Orchestrate · 5 node(s) [V]5</summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L2.budget_meter</td><td>osiris_cli/task_context.py:BudgetMeter</td><td>tests/test_task_budgets.py</td><td></td><td>6d130528cdaebccdd732040d3565917732b2ef4f2383ca087daa24f277fec994</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L2.sprint_backlog</td><td>sprint_manager.py:add_story</td><td>tests/test_task_budgets.py</td><td></td><td>3c752a5144fac0d43e4053e999a4a0ed26fceaef5a6645009afe37adc2370e31</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.runtime.agent_middleware</td><td>osiris_cli/runtime/_middleware.py:AgentMiddleware</td><td>tests/test_runtime_middleware.py</td><td></td><td>8ada0612b98cdd6e6caef25032afb2d2d0552fffc5774f958547bd5b4ea0a08c</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.runtime.governance_stack</td><td>osiris_cli/runtime/_governance.py:GovernanceStack</td><td>tests/test_runtime_governance.py</td><td></td><td>53c118f647c396615067f2dd1701ad742460f2b898dc254c482c4a41f880102d</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.runtime.workflow_builder</td><td>osiris_cli/runtime/_workflows.py:WorkflowBuilder</td><td>tests/test_runtime_workflows.py</td><td></td><td>aa5af39bd9098be9280c3c8adad7938cca4b9ffe1027007fbbec1b2530c5aeb9</td></tr>
+</table>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>next best action from fixed rules over real state</td><td>osiris_termux_console._next_best · /home</td></tr>
+<tr><td>sprint backlog: plan, execute with k attempts, review</td><td>sprint_manager.py · /sprint</td></tr>
+<tr><td>a person approves every workspace write</td><td>/apply · /discard</td></tr>
+<tr><td>per-task budgets and stop conditions: /code and sprint stories end STOPPED_BUDGET at a cap</td><td>task_context.BudgetMeter · code_agent.py · /sprint execute</td></tr>
+</table>
+</details>
+<details data-lane="L3">
+<summary>L3 Evidence · 8 node(s) [V]3 [I]2 [B]3</summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L3.claims_match</td><td>osiris_cli/claims.py:match</td><td>tests/test_claims.py</td><td></td><td>74497bb883baba9b9b081503f26848d7b9c6536093cda385296eb5329dfb1241</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L3.claims_register</td><td>osiris_cli/claims.py:REGISTER</td><td>tests/test_claims.py</td><td></td><td>1617a9cfdf5545e0295f65a8625f4c55336360a51eb9889556a322e2637bdaec</td></tr>
+<tr><td><span class="st st-I">[I]</span></td><td>L3.contracts_auth_extract</td><td>osiris_cli/contracts_validator.py:extract_auth_token</td><td>-</td><td>no test_path declared</td><td>-</td></tr>
+<tr><td><span class="st st-I">[I]</span></td><td>L3.contracts_auth_verify</td><td>osiris_cli/contracts_validator.py:verify_auth_headers</td><td>-</td><td>no test_path declared</td><td>-</td></tr>
+<tr><td><span class="st st-B">[B]</span></td><td>L3.contracts_files</td><td>osiris_cli/contracts_validator.py:CONTRACT_FILES</td><td>tests/test_contracts_and_s26_cartographer.py</td><td>failing receipt for tests/test_contracts_and_s26_cartographer.py: exit_code=1 failed=1 errors=0</td><td>-</td></tr>
+<tr><td><span class="st st-B">[B]</span></td><td>L3.contracts_load</td><td>osiris_cli/contracts_validator.py:load_contract</td><td>tests/test_contracts_and_s26_cartographer.py</td><td>failing receipt for tests/test_contracts_and_s26_cartographer.py: exit_code=1 failed=1 errors=0</td><td>-</td></tr>
+<tr><td><span class="st st-B">[B]</span></td><td>L3.contracts_validate</td><td>osiris_cli/contracts_validator.py:validate_contract</td><td>tests/test_contracts_and_s26_cartographer.py</td><td>failing receipt for tests/test_contracts_and_s26_cartographer.py: exit_code=1 failed=1 errors=0</td><td>-</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L3.knowledge</td><td>osiris_cli/knowledge.py:Knowledge</td><td>tests/test_knowledge_notes.py</td><td></td><td>98bb206e24559fc4aa64585edf7dde92d7828c9185e0f6e6ea0db513ee20d6ad</td></tr>
+</table>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>claims register: verdicts answered by code before any model</td><td>osiris_cli/claims.py · /legit</td></tr>
+<tr><td>a named experiment&#39;s recorded verdict, stated by code first</td><td>knowledge.Knowledge.on_record</td></tr>
+<tr><td>notes from your docs, cited by file</td><td>osiris_cli/knowledge.py</td></tr>
+<tr><td>facts you asked OSIRIS to keep</td><td>/remember · /forget</td></tr>
+<tr><td>research lab: sources, concept map, hypotheses</td><td>research.py · /lab</td></tr>
+<tr><td>a provenance record for each claim made in a reply</td><td>osiris_cli/claim_provenance.py · /provenance</td></tr>
+</table>
+</details>
+<details data-lane="L4">
+<summary>L4 Propose · 6 node(s) [V]6</summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L4.code_agent</td><td>osiris_cli/code_agent.py:CodeAgent</td><td>tests/test_code_agent.py</td><td></td><td>c723ca2c4182a8c1a88eae3f689b830d948ea07bfaeb600ed20e699f79004966</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L4.evidence_router</td><td>osiris_cli/evidence_router.py:rank_models</td><td>tests/test_routing_and_codebase_visibility.py</td><td></td><td>f077a7a7795c22cd52f270e2975368d21ca2089dfe2860ac0f7727673ca731e1</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L4.mentor</td><td>osiris_cli/living.py:OllamaMentor</td><td>tests/test_living.py</td><td></td><td>ab35249deb7d38093ff1c90466cd0947a082785a8a67fda346f8dab38a097f26</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.runtime.chat_client</td><td>osiris_cli/runtime/_clients.py:ChatClient</td><td>tests/test_runtime_agent.py</td><td></td><td>0d90803035b5f09e82a62a5b1547148726a084f53f96f18f444b6fd29ea67ad8</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.runtime.chat_middleware</td><td>osiris_cli/runtime/_middleware.py:ChatMiddleware</td><td>tests/test_runtime_middleware.py</td><td></td><td>cd16468129d5c4f9229c040607b06dee3bf481af0040d21d11fadaf94e7148ca</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.runtime.provider_chat_client</td><td>osiris_cli/runtime/_clients.py:ProviderChatClient</td><td>tests/test_runtime_clients.py</td><td></td><td>e01fc869a20920b0115265bb8528980167d02c75ec6b2c9ec1fa1974641e6fab</td></tr>
+</table>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>Architect: intent → spec</td><td>Ollama · osiris_termux_console.CHAT_MODEL</td></tr>
+<tr><td>draft proposer: spec → candidate code (unpromoted assistant)</td><td>osiris_termux_console._synthesize</td></tr>
+<tr><td>mentor voice, warmed at start-up, fast voice for long messages</td><td>living.OllamaMentor</td></tr>
+<tr><td>experiment brief, simulator first</td><td>/experiment</td></tr>
+<tr><td>tool loop: confined reads, writes proposed for /apply, commands approved one by one</td><td>osiris_cli/code_agent.py · /code</td></tr>
+<tr><td>baseline, alternative and conservative candidates side by side</td><td>osiris_cli/multi_candidate.py · /candidates · /propose</td></tr>
+<tr><td>evidence-weighted role &amp; cross-family critic model router</td><td>osiris_cli/evidence_router.py · /models · /route</td></tr>
+<tr><td>polyglot AST, dependency blast-radius &amp; multi-repo codebase map</td><td>osiris_cli/codebase_visibility.py · /codebase · /repo</td></tr>
+</table>
+</details>
+<details data-lane="L5">
+<summary>L5 Verify · 9 node(s) [V]9</summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L5.ast_firewall</td><td>osiris_cli/orchestration/ast_firewall.py:scan</td><td>tests/test_wave1_gates.py</td><td></td><td>99be6e90e70fe25e22172e9fa17f909541b180e9beca254f6171a9df88dff789</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L5.payload_gate</td><td>payload_gate.py:check_payload</td><td>tests/test_production_synth_and_r0_r4.py</td><td></td><td>87fddd211b5c2cf0d24ad314a241edf08113092ccd7b51062abe1bdc0269f7fa</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L5.probes_safe_path</td><td>osiris_cli/probes.py:safe_path</td><td>tests/test_probes.py</td><td></td><td>e2f583d8be245fc413954ba84d5b8c1c94333c3ea6d270a5d0623db16753b262</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.exec_kernel.mint_grant</td><td>osiris_cli/exec_kernel.py:mint_grant</td><td>tests/test_exec_kernel.py</td><td></td><td>50ba8b31270593f4f7a509da7d73fed9bb1ec07dd9e9e717b23216f1ee0f4a24</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.exec_kernel.run</td><td>osiris_cli/exec_kernel.py:run</td><td>tests/test_exec_kernel.py</td><td></td><td>d237ef5e216fc1778c6388685248635ab4351a1e358a89982b2ee335daa50396</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.exec_kernel.verify_grant</td><td>osiris_cli/exec_kernel.py:verify_grant</td><td>tests/test_exec_kernel.py</td><td></td><td>ed8e8069924a5f191261e7f0371dcef4b1c58ea5b75ce9e6a50591ba103e86f3</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.runtime.function_middleware</td><td>osiris_cli/runtime/_middleware.py:FunctionMiddleware</td><td>tests/test_runtime_middleware.py</td><td></td><td>29fce0066a49a33fc266a9a333158afba028039c58bd4ed9a18083479b434d48</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.runtime.function_tool</td><td>osiris_cli/runtime/_tools.py:FunctionTool</td><td>tests/test_runtime_tools.py</td><td></td><td>c98f55c5f8cac15abd30adbc01b621c37a7cff992c3b4c78f6f2f15696640279</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.runtime.make_exec_tool</td><td>osiris_cli/runtime/_governance.py:make_exec_tool</td><td>tests/test_runtime_governance.py</td><td></td><td>3a1aab6cfe779deac1b142c165de6fd3dbf0bd17f30f93aed68adbf42bdd822f</td></tr>
+</table>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>sandboxed test run after a static AST check</td><td>osiris_termux_console._run_sandboxed_test · /why</td></tr>
+<tr><td>placeholder gate rejects stub code</td><td>payload_gate.py</td></tr>
+<tr><td>one deny-by-default AST firewall for every verifier (exec*, spawn*, subprocess, aliases)</td><td>osiris_cli/orchestration/ast_firewall.py</td></tr>
+<tr><td>proposal tests really run in a temp workspace through the execution kernel; 0 collected, assert-True-only or never-imports-the-target fails</td><td>orchestration/agents.VerificationAgent</td></tr>
+<tr><td>a governed write needs an owner-signed grant for its exact digest and a PASS test run</td><td>orchestration/controller.authorize_execution · grants.authorize</td></tr>
+<tr><td>AST contract extractor + independent L5 critic (isolated from candidate code)</td><td>osiris_cli/production_synth.py</td></tr>
+<tr><td>physics checks: bounds and unit sanity</td><td>osiris_cli/physics_checks.py · /physics</td></tr>
+<tr><td>read-only probes: trainer, git, ledger, system, evidence</td><td>osiris_cli/probes.py</td></tr>
+</table>
+</details>
+<details data-lane="L6">
+<summary>L6 Benchmark · 2 node(s) [V]2</summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L6.bench_ledger</td><td>protege.py:load_ledger</td><td>tests/test_audit_remediation.py</td><td></td><td>a4915f5dc1a849919d4fc9b7874cedf75f784c06ee355da5b470e3e47f70cce9</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L6.prepost_split</td><td>osiris_cli/prepost.py:split</td><td>tests/test_prepost.py</td><td></td><td>bc158660ab4bc55459d623535e31f00b107eef846338461b6f4cbc788f17b354</td></tr>
+</table>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>bench ledger with hashed artifacts</td><td>protege.py · /bench · /mentors</td></tr>
+<tr><td>paired pre/post scoring of the core on held-out exchanges</td><td>osiris_cli/prepost.py</td></tr>
+<tr><td>embedding retrieval on SciFact: nDCG@10 against the model card, evidence capsules</td><td>osiris_cli/retrieval · /retrieval</td></tr>
+<tr><td>calibration: stated confidence against measured correctness</td><td>osiris_cli/calibration.py · /mentors · /bench calibration</td></tr>
+</table>
+</details>
+<details data-lane="L7">
+<summary>L7 Promote · 3 node(s) [V]3</summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L7.quarantine</td><td>osiris_cli/quarantine.py:QuarantineQueue</td><td>tests/test_wave2_capabilities.py</td><td></td><td>f243395661360f7eb5b1051c106f8eebc5af21eb5c27ac7dfacae41bebef1df2</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L7.speak_bpb</td><td>osiris_cli/living.py:SPEAK_BPB</td><td>tests/test_promotion_gate.py</td><td></td><td>879931bf25e7090561d74d9baeaeb2584b3db03296cabb1fdb5cda644a5a1f24</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L7.speaking_gate</td><td>osiris_cli/living.py:Osiris.gate</td><td>tests/test_living.py</td><td></td><td>31beee9a1777edd70ce0d185dab694f459bc3d7e388e7b66e421f955e2a34379</td></tr>
+</table>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>speaking gate: the core answers only after earning it on held-out text</td><td>living.Osiris.gate</td></tr>
+<tr><td>/apply fails closed and can be blocked persistently</td><td>osiris_termux_console._apply_pending_write</td></tr>
+<tr><td>gap drafts do nothing until activated</td><td>gaps.py · /gaps</td></tr>
+<tr><td>a quarantine queue for inconclusive candidates</td><td>osiris_cli/quarantine.py · /quarantine</td></tr>
+</table>
+</details>
+<details data-lane="L8">
+<summary>L8 Ledger · 4 node(s) [V]4</summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L8.genome_ledger</td><td>genome_ledger.py:GenomeLedger</td><td>tests/test_genome_ledger_locks.py</td><td></td><td>6f623cc471f268d76229a05eab929d0c950bd7601d201713a9956b664fc095cb</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L8.genome_ledger_verify</td><td>genome_ledger.py:GenomeLedger.verify</td><td>tests/test_genome_ledger_supersession.py</td><td></td><td>b7ace422a76c1c7a9e28ad7d5e4aba8f0c235d4838e4dfddfc4a186e07779f71</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>L8.run_record_resolve</td><td>run_record.py:resolve</td><td>tests/test_run_record_resolve.py</td><td></td><td>12ff9ecf09450be954fb3f5b778d3155b15ab660b33044778b5d94d2deb453f9</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>seam.exec_kernel.exec_journal_append</td><td>osiris_cli/exec_kernel.py:ExecJournal.append</td><td>tests/test_exec_kernel.py</td><td></td><td>0bfaf51950b7e1c773dc4e76f6c7ec3fb9f3e723ac373e9680444dc7c808ff10</td></tr>
+</table>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>genome ledger: dnalang hash chain</td><td>genome_ledger.py · ~/.osiris/genome_ledger.jsonl</td></tr>
+<tr><td>write-once run records with artifact hashes</td><td>run_record.py · /runs</td></tr>
+<tr><td>failure-pattern clustering across the ledgers</td><td>osiris_cli/failure_clustering.py · /clusters</td></tr>
+</table>
+</details>
+<details data-lane="SEAM">
+<summary>SEAM · 0 node(s) </summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+</table>
+</details>
+<details data-lane="SUBSTRATE">
+<summary>SUBSTRATE · 7 node(s) [V]6 [B]1</summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>substrate.node_alpha</td><td>osiris_cli/key_sync.py:describe_alpha_device</td><td>tests/test_arch_substrate_topology.py</td><td></td><td>c2ed481ae13a8fa33270525cf10be8512fd642ca3eb58acaaa3d8a7971e3b511</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>substrate.node_beta</td><td>osiris_hardware_mesh.py:HardwareMeshDetector.detect</td><td>tests/test_arch_substrate_topology.py</td><td></td><td>00452597c994a265f8cb62b20cf1e8d4897455de2d22018493fe9907616bf1c8</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>substrate.tunnel.8022</td><td>osiris_cli/sync_bridge.py:DualNodeSyncBridge.check_ssh_listener</td><td>tests/test_github_and_sync_bridges.py</td><td></td><td>d8787c8269c0eff0854d237ce76c0cfa4d67bcd6f01fce55a492951d97c78947</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>substrate.tunnel.8080</td><td>osiris_cli/edge_provisioner.py:discover_edge_topology</td><td>tests/test_edge_provisioning_and_e0_e3.py</td><td></td><td>1d07e82254bd93eba28d351ef765f2be744e0ce2d41b09119a754ea6de35bcb8</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>substrate.tunnel.8765</td><td>osiris_cli/ide_api.py:serve</td><td>tests/test_ide_api.py</td><td></td><td>74bbb8c4fea2d46fb933a2b7c6d8df525c93422453e477c19c62d0d9f8e1246b</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>substrate.tunnel.8788</td><td>osiris_cli/execution_capsule.py:dispatch_capsule_cli</td><td>tests/test_rc1_rfc8785_and_capsule.py</td><td></td><td>44bbf963eb40f9a56f84a2f75d4ec4301d069557ccd46672e5ce7ae0da1adb84</td></tr>
+<tr><td><span class="st st-B">[B]</span></td><td>substrate.tunnel.8790</td><td>osiris_cli/mobile_cli_worker.py:create_server</td><td>tests/test_mobile_cli_worker.py</td><td>failing receipt for tests/test_mobile_cli_worker.py: exit_code=1 failed=1 errors=0</td><td>-</td></tr>
+</table>
+</details>
+<details data-lane="SYNC">
+<summary>SYNC · 10 node(s) [V]5 [U]5</summary>
+<table>
+<tr><th>status</th><th>node</th><th>source:symbol</th><th>test</th><th>reasons</th><th>evidence_sha256</th></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>sync.S1</td><td>osiris_cli/vaultmind_gate.py:KeyStorageAttestation</td><td>tests/test_vaultmind_pqc_pipeline.py</td><td></td><td>58c15b4fa2462712de7790c87efed245457337d28219e22ae0d84a9559a1f0d5</td></tr>
+<tr><td><span class="st st-U">[U]</span></td><td>sync.S2</td><td>-</td><td>-</td><td>no in-repo source_path and no test_path: nothing checkable</td><td>-</td></tr>
+<tr><td><span class="st st-U">[U]</span></td><td>sync.S3</td><td>-</td><td>-</td><td>no in-repo source_path and no test_path: nothing checkable</td><td>-</td></tr>
+<tr><td><span class="st st-U">[U]</span></td><td>sync.S4</td><td>-</td><td>-</td><td>no in-repo source_path and no test_path: nothing checkable</td><td>-</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>sync.S5</td><td>osiris_cli/quarantine.py:QuarantineQueue</td><td>tests/test_wave2_capabilities.py</td><td></td><td>52a6ce31000c33ca1a28b264f3b35a8a515ebfdeffc8f6da0e32aac8a6b63236</td></tr>
+<tr><td><span class="st st-U">[U]</span></td><td>sync.S6</td><td>-</td><td>-</td><td>no in-repo source_path and no test_path: nothing checkable</td><td>-</td></tr>
+<tr><td><span class="st st-U">[U]</span></td><td>sync.S7</td><td>-</td><td>-</td><td>no in-repo source_path and no test_path: nothing checkable</td><td>-</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>sync.S8</td><td>osiris_cli/sync/cli.py:FORBIDDEN_SECRET_PATTERNS</td><td>tests/test_sync_cli.py</td><td></td><td>2f3e9da8ea9d608ebcf06a998539bd07b36fc97408c86d981222f2d4db765a7a</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>sync.S9</td><td>payload_gate.py:check_payload</td><td>tests/test_production_synth_and_r0_r4.py</td><td></td><td>db8c06ac3610d5043ad46c2d49f451c90425c80a48c3b2a05acb5f7ad1457f94</td></tr>
+<tr><td><span class="st st-V">[V]</span></td><td>sync.governance_pin</td><td>osiris_cli/sync/cli.py:run_sync_command</td><td>tests/test_sync_cli.py</td><td></td><td>8970ed220abcf94f402a5a921535364bb3bb1b9fa1aede3470f4b8959e72c84d</td></tr>
+</table>
+</details>
+<details>
+<summary>Subsystems</summary>
+<h3>Physics research</h3>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>bounds checks on a claimed number</td><td>/physics</td></tr>
+<tr><td>claim verdicts with their evidence</td><td>/legit</td></tr>
+<tr><td>abstracts ranked as evidence candidates for a claim (no verdict)</td><td>/retrieval query</td></tr>
+<tr><td>formal model builder (variables, units, symmetries)</td><td>osiris_cli/physics_model.py · /physics model</td></tr>
+<tr><td>prediction against the standard-theory value</td><td>osiris_cli/physics_model.py · /physics compare · /physics refs</td></tr>
+</table>
+<h3>Quantum research</h3>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>simulator-first experiment brief</td><td>/experiment</td></tr>
+<tr><td>ledger row written before any IBM submission</td><td>dnalang-core backends/ibm.py</td></tr>
+<tr><td>Aer ground truth for decoupling search</td><td>bridge/noise.py</td></tr>
+<tr><td>a hardware-readiness gate in OSIRIS (resource model, noise sensitivity sweep)</td><td>osiris_cli/quantum_readiness.py · /readiness · /experiment readiness</td></tr>
+</table>
+<h3>Edge provisioning &amp; administration</h3>
+<table>
+<tr><th>as built</th><th>where</th></tr>
+<tr><td>multi-substrate discovery + UEFI-FFU vs MTP USB state guard</td><td>osiris_cli/edge_provisioner.py · /provision status</td></tr>
+<tr><td>declarative dna::}{::lang regulatory &amp; rule edge runtime (64-step budget)</td><td>osiris_cli/dnalang/edge_organism.py · /provision simulate</td></tr>
+<tr><td>verifiable LF-clean .ppkg / Termux bundle stager + dnalang Ledger</td><td>osiris_cli/edge_provisioner.py · /provision stage|verify</td></tr>
+</table>
+</details>
+<details>
+<summary>Seam audit (0 finding(s))</summary>
+<p>no seam findings</p>
+</details>
+<details>
+<summary>Test receipts (37)</summary>
+<table>
+<tr><th>test</th><th>collected</th><th>passed</th><th>failed</th><th>exit</th><th>receipt_sha256</th></tr>
+<tr><td>tests/test_arch_substrate_topology.py</td><td>8</td><td>8</td><td>0</td><td>0</td><td>e5fc766ebae3e415425fc14fb28597f394d1e6a55bf19909c0bcf48d6be1632f</td></tr>
+<tr><td>tests/test_audit_remediation.py</td><td>8</td><td>8</td><td>0</td><td>0</td><td>45c317b8d0a264bfed899e01b19934f554c8c2c8ca2c34b63a3d282800947c72</td></tr>
+<tr><td>tests/test_checkpoint2_security_hardening.py</td><td>43</td><td>43</td><td>0</td><td>0</td><td>af8bb3a6fead2bcbf472596c354dfe164fc23cc50a6f3943b6be80bf40223b41</td></tr>
+<tr><td>tests/test_claims.py</td><td>146</td><td>146</td><td>0</td><td>0</td><td>3eba1840984a09222be295c3b55c28cf3b6095d95465e6c62b75ee13ebc2b984</td></tr>
+<tr><td>tests/test_code_agent.py</td><td>32</td><td>32</td><td>0</td><td>0</td><td>b14cc22404912bea5c29b0e1f2cd811340ad12f4ee97e7ce9f0e87482866c2b0</td></tr>
+<tr><td>tests/test_contracts_and_s26_cartographer.py</td><td>3</td><td>2</td><td>1</td><td>1</td><td>eff318dc86d8103af89aebe05187ab05d90e1f890648c4987724194108df465d</td></tr>
+<tr><td>tests/test_edge_provisioning_and_e0_e3.py</td><td>9</td><td>9</td><td>0</td><td>0</td><td>a79be474e49158dfcc78c03eb846696c2272783a7b82e0e3df3f89f07be4ec28</td></tr>
+<tr><td>tests/test_exec_kernel.py</td><td>21</td><td>21</td><td>0</td><td>0</td><td>ba09ca61bd17122fbe89399741f4e9ebb49ae1290a47e3540645f177b6ddf683</td></tr>
+<tr><td>tests/test_genome_ledger_locks.py</td><td>3</td><td>3</td><td>0</td><td>0</td><td>19260a8ff386041fb26d4b84a36284fd86513ec620984e3a9ee853ccae4e4eec</td></tr>
+<tr><td>tests/test_genome_ledger_supersession.py</td><td>14</td><td>13</td><td>0</td><td>0</td><td>2dc01df75479bc7460e9bd9c6dd1779cae39273a7182615e0df8edba957a4bb2</td></tr>
+<tr><td>tests/test_github_and_sync_bridges.py</td><td>10</td><td>10</td><td>0</td><td>0</td><td>ee4be7f71f4f03cb5038d2c399a6c7cc5378485be623dcad2a47fccff2859ae9</td></tr>
+<tr><td>tests/test_ide_api.py</td><td>41</td><td>40</td><td>0</td><td>0</td><td>418277f68d6c4734be72eae3222b03a66f4874e6fd5293f11a4e0e56d2bc4d59</td></tr>
+<tr><td>tests/test_intent_risk.py</td><td>54</td><td>54</td><td>0</td><td>0</td><td>80599545f1788a4a24d8854d1ad4ef8a3fdf88b66f31d05d0d0c24d40879c8d0</td></tr>
+<tr><td>tests/test_knowledge_notes.py</td><td>5</td><td>5</td><td>0</td><td>0</td><td>91bb773e41fcd762f4fecf36009908b8635564255c31974acc3c365453e42545</td></tr>
+<tr><td>tests/test_living.py</td><td>47</td><td>47</td><td>0</td><td>0</td><td>9993ce5a8d586251d895dd60f0bc54b887063ba117f896c20898c061ac7107c4</td></tr>
+<tr><td>tests/test_mobile_cli_worker.py</td><td>2</td><td>1</td><td>1</td><td>1</td><td>c2cda8db80d3b162c699e03d4334caa80318b145d6c2ee641863597665ed0891</td></tr>
+<tr><td>tests/test_paste_learning.py</td><td>14</td><td>14</td><td>0</td><td>0</td><td>71be4206b1a183a2fdf2d2cd99d6c1d0941f4f28a4554192985501e6f2a5eac9</td></tr>
+<tr><td>tests/test_prepost.py</td><td>6</td><td>6</td><td>0</td><td>0</td><td>3eddf136fa2ebe90535edbf215b070d17e2f3f74b18bae4c9efd3cbeab3a28fd</td></tr>
+<tr><td>tests/test_probes.py</td><td>9</td><td>9</td><td>0</td><td>0</td><td>e0ed30362c6e66d497b13f53e8abd0f57230e8d6e03d2f368bcbc0bb58be73e1</td></tr>
+<tr><td>tests/test_production_synth_and_r0_r4.py</td><td>15</td><td>15</td><td>0</td><td>0</td><td>ab65dfb1cb41a99ec06578112facf8c0818c73e76e52f34c77cece081ff7facd</td></tr>
+<tr><td>tests/test_promotion_gate.py</td><td>39</td><td>39</td><td>0</td><td>0</td><td>a908542d93ea16097bdac4dda9a30af7898ebc10028215936cf52035af519d9d</td></tr>
+<tr><td>tests/test_rc1_rfc8785_and_capsule.py</td><td>9</td><td>9</td><td>0</td><td>0</td><td>95d828c22adf689ad1521d53e480cfa8eeced2dee5aec8caca6bfaf5103a2f0a</td></tr>
+<tr><td>tests/test_routing_and_codebase_visibility.py</td><td>4</td><td>4</td><td>0</td><td>0</td><td>23bed8ffca0d011ac992a5e752eefeeb124f2a56e0387dd6fb8f57950df7662d</td></tr>
+<tr><td>tests/test_run_record_resolve.py</td><td>4</td><td>4</td><td>0</td><td>0</td><td>7390e6a95f6c3fb236b1c2d3a4d6196bf690967c0ae3e4d3fbc9e5a0d3783027</td></tr>
+<tr><td>tests/test_runtime_agent.py</td><td>16</td><td>16</td><td>0</td><td>0</td><td>3b81278764868bb6e8e437e1b949d70efa87e26263b427ac8a8de4cbe5767897</td></tr>
+<tr><td>tests/test_runtime_clients.py</td><td>13</td><td>13</td><td>0</td><td>0</td><td>a2da095604b074c76d636783cf52c34849089476183064f74095428fb6dabb91</td></tr>
+<tr><td>tests/test_runtime_governance.py</td><td>36</td><td>36</td><td>0</td><td>0</td><td>0edceb1e6ad7d297f581d76ac7bb0e6174033857de0fa9d7ff62670afd6fbf2e</td></tr>
+<tr><td>tests/test_runtime_middleware.py</td><td>10</td><td>10</td><td>0</td><td>0</td><td>e4a3727e94d5357c163bdc2c47f4ce6ec08a7c8ebdaa3b1bc8b36a68faa9931e</td></tr>
+<tr><td>tests/test_runtime_tools.py</td><td>13</td><td>13</td><td>0</td><td>0</td><td>105c50b422311dd2c41ed06ecc5ffa78ecfd955a5e2a4db0e8883ee1675f1f09</td></tr>
+<tr><td>tests/test_runtime_workflows.py</td><td>20</td><td>20</td><td>0</td><td>0</td><td>c16189b1b1bf79d23baaa2bde11717e7db17a595f16fac4c754785a147c24d5a</td></tr>
+<tr><td>tests/test_sync_cli.py</td><td>5</td><td>3</td><td>0</td><td>0</td><td>542c57ccf6209e7ee24553e81b04958cd06d758d59dd184a7302d8134a814084</td></tr>
+<tr><td>tests/test_task_budgets.py</td><td>41</td><td>41</td><td>0</td><td>0</td><td>9205f8f90f011b700f2a80970fcf40c617c47fb0c5a011b08e0daf3650b17b24</td></tr>
+<tr><td>tests/test_task_context.py</td><td>41</td><td>41</td><td>0</td><td>0</td><td>4c5cf76c493865ba2b496f239625158341955bc637cce3af2e444e1d63f32b4f</td></tr>
+<tr><td>tests/test_typeahead_capture.py</td><td>6</td><td>6</td><td>0</td><td>0</td><td>41f74ea5dec2c7d6828a058889a23cdd6826c0efa1912874fca71bb7b55163df</td></tr>
+<tr><td>tests/test_vaultmind_pqc_pipeline.py</td><td>5</td><td>5</td><td>0</td><td>0</td><td>6d9d98e4d0266233d9451a8c83ec8f34120f52ceb5e7e8d84bf8c41e6a9d5069</td></tr>
+<tr><td>tests/test_wave1_gates.py</td><td>31</td><td>31</td><td>0</td><td>0</td><td>60a28a74c5474c0f653e8d0c3efbff8867c96025399ea5b120de02a011d8a8a8</td></tr>
+<tr><td>tests/test_wave2_capabilities.py</td><td>11</td><td>11</td><td>0</td><td>0</td><td>f786854113ae52625f80e8069021a5aa97d20759ace45a97eb9b8a3dde675a60</td></tr>
+</table>
+</details>
+<details>
+<summary>Substrate snapshot</summary>
+<pre class="mono">{
+  &quot;checklist_audit&quot;: [
+    {
+      &quot;external_module&quot;: &quot;&quot;,
+      &quot;id&quot;: &quot;S1&quot;,
+      &quot;in_repo&quot;: true,
+      &quot;source_exists&quot;: true,
+      &quot;source_path&quot;: &quot;osiris_cli/vaultmind_gate.py&quot;,
+      &quot;symbol&quot;: &quot;KeyStorageAttestation&quot;,
+      &quot;symbol_exists&quot;: true,
+      &quot;test_exists&quot;: true,
+      &quot;test_path&quot;: &quot;tests/test_vaultmind_pqc_pipeline.py&quot;,
+      &quot;title&quot;: &quot;Truthful key security level&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;osiris_governance.alpha_beta_sync&quot;,
+      &quot;id&quot;: &quot;S2&quot;,
+      &quot;in_repo&quot;: false,
+      &quot;source_exists&quot;: false,
+      &quot;source_path&quot;: &quot;&quot;,
+      &quot;symbol&quot;: &quot;&quot;,
+      &quot;symbol_exists&quot;: false,
+      &quot;test_exists&quot;: false,
+      &quot;test_path&quot;: &quot;&quot;,
+      &quot;title&quot;: &quot;Mutual authentication&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;osiris_governance.alpha_beta_sync&quot;,
+      &quot;id&quot;: &quot;S3&quot;,
+      &quot;in_repo&quot;: false,
+      &quot;source_exists&quot;: false,
+      &quot;source_path&quot;: &quot;&quot;,
+      &quot;symbol&quot;: &quot;&quot;,
+      &quot;symbol_exists&quot;: false,
+      &quot;test_exists&quot;: false,
+      &quot;test_path&quot;: &quot;&quot;,
+      &quot;title&quot;: &quot;Chain-tip replay defense&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;osiris_governance.alpha_beta_sync&quot;,
+      &quot;id&quot;: &quot;S4&quot;,
+      &quot;in_repo&quot;: false,
+      &quot;source_exists&quot;: false,
+      &quot;source_path&quot;: &quot;&quot;,
+      &quot;symbol&quot;: &quot;&quot;,
+      &quot;symbol_exists&quot;: false,
+      &quot;test_exists&quot;: false,
+      &quot;test_path&quot;: &quot;&quot;,
+      &quot;title&quot;: &quot;Decimal-string timestamp_ns / monotonic_nonce&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;&quot;,
+      &quot;id&quot;: &quot;S5&quot;,
+      &quot;in_repo&quot;: true,
+      &quot;source_exists&quot;: true,
+      &quot;source_path&quot;: &quot;osiris_cli/quarantine.py&quot;,
+      &quot;symbol&quot;: &quot;QuarantineQueue&quot;,
+      &quot;symbol_exists&quot;: true,
+      &quot;test_exists&quot;: true,
+      &quot;test_path&quot;: &quot;tests/test_wave2_capabilities.py&quot;,
+      &quot;title&quot;: &quot;Conflict quarantine&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;osiris_governance.alpha_beta_sync_store&quot;,
+      &quot;id&quot;: &quot;S6&quot;,
+      &quot;in_repo&quot;: false,
+      &quot;source_exists&quot;: false,
+      &quot;source_path&quot;: &quot;&quot;,
+      &quot;symbol&quot;: &quot;&quot;,
+      &quot;symbol_exists&quot;: false,
+      &quot;test_exists&quot;: false,
+      &quot;test_path&quot;: &quot;&quot;,
+      &quot;title&quot;: &quot;Quarantine prefix staging ($OSIRIS_HOME/.quarantine/&lt;sha256_prefix&gt;/)&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;osiris_governance.alpha_beta_sync&quot;,
+      &quot;id&quot;: &quot;S7&quot;,
+      &quot;in_repo&quot;: false,
+      &quot;source_exists&quot;: false,
+      &quot;source_path&quot;: &quot;&quot;,
+      &quot;symbol&quot;: &quot;&quot;,
+      &quot;symbol_exists&quot;: false,
+      &quot;test_exists&quot;: false,
+      &quot;test_path&quot;: &quot;&quot;,
+      &quot;title&quot;: &quot;Cert-preserving rollback&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;&quot;,
+      &quot;id&quot;: &quot;S8&quot;,
+      &quot;in_repo&quot;: true,
+      &quot;s8_secret_coverage&quot;: {
+        &quot;all_required_filenames_covered&quot;: true,
+        &quot;db_uris_covered&quot;: false,
+        &quot;gaps&quot;: [
+          &quot;FORBIDDEN_SECRET_PATTERNS matches filenames only and does not screen DB URIs (postgres://, postgresql://, mysql://, mongodb://, redis://)&quot;
+        ],
+        &quot;pattern_count&quot;: 18,
+        &quot;patterns_found&quot;: true,
+        &quot;required_patterns&quot;: {
+          &quot;*.key&quot;: true,
+          &quot;*.pem&quot;: true,
+          &quot;*apikey*.json&quot;: true,
+          &quot;.env*&quot;: true,
+          &quot;.env.*&quot;: true
+        }
+      },
+      &quot;source_exists&quot;: true,
+      &quot;source_path&quot;: &quot;osiris_cli/sync/cli.py&quot;,
+      &quot;symbol&quot;: &quot;FORBIDDEN_SECRET_PATTERNS&quot;,
+      &quot;symbol_exists&quot;: true,
+      &quot;test_exists&quot;: true,
+      &quot;test_path&quot;: &quot;tests/test_sync_cli.py&quot;,
+      &quot;title&quot;: &quot;Default-deny secret exclusion&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;&quot;,
+      &quot;id&quot;: &quot;S9&quot;,
+      &quot;in_repo&quot;: true,
+      &quot;source_exists&quot;: true,
+      &quot;source_path&quot;: &quot;payload_gate.py&quot;,
+      &quot;symbol&quot;: &quot;check_payload&quot;,
+      &quot;symbol_exists&quot;: true,
+      &quot;test_exists&quot;: true,
+      &quot;test_path&quot;: &quot;tests/test_production_synth_and_r0_r4.py&quot;,
+      &quot;title&quot;: &quot;Pre-promotion RFC 8785 + SYS-025 AST check&quot;
+    }
+  ],
+  &quot;governance_pin&quot;: {
+    &quot;commit&quot;: &quot;91412450699f7d632382fa9b335a2fac8b540187&quot;,
+    &quot;module&quot;: &quot;osiris_governance.alpha_beta_sync&quot;,
+    &quot;package&quot;: &quot;osiris-governance&quot;,
+    &quot;protocol&quot;: &quot;osiris.sync.v1&quot;,
+    &quot;short&quot;: &quot;91412450&quot;,
+    &quot;store_module&quot;: &quot;osiris_governance.alpha_beta_sync_store&quot;
+  },
+  &quot;installed_governance&quot;: {
+    &quot;commit&quot;: &quot;78b1fbe481df98ec14ae92ca73c7feb43d372714&quot;,
+    &quot;installed&quot;: true,
+    &quot;matches_pin&quot;: false,
+    &quot;mismatch_reasons&quot;: [
+      &quot;installed commit 78b1fbe4 != pinned 91412450&quot;,
+      &quot;missing module osiris_governance.alpha_beta_sync&quot;,
+      &quot;missing store module osiris_governance.alpha_beta_sync_store&quot;
+    ],
+    &quot;module_available&quot;: false,
+    &quot;package&quot;: &quot;osiris-governance&quot;,
+    &quot;pinned_commit&quot;: &quot;91412450699f7d632382fa9b335a2fac8b540187&quot;,
+    &quot;pinned_short&quot;: &quot;91412450&quot;,
+    &quot;short&quot;: &quot;78b1fbe4&quot;,
+    &quot;store_module_available&quot;: false,
+    &quot;version&quot;: &quot;0.2.0&quot;
+  },
+  &quot;loopback_tunnels&quot;: [
+    {
+      &quot;allowed&quot;: true,
+      &quot;direction&quot;: &quot;forward&quot;,
+      &quot;host&quot;: &quot;127.0.0.1&quot;,
+      &quot;port&quot;: 8022,
+      &quot;scope&quot;: &quot;adb_forward_loopback&quot;,
+      &quot;service&quot;: &quot;Termux sshd&quot;,
+      &quot;source_path&quot;: &quot;osiris_cli/sync_bridge.py&quot;,
+      &quot;symbol&quot;: &quot;DualNodeSyncBridge.check_ssh_listener&quot;
+    },
+    {
+      &quot;allowed&quot;: true,
+      &quot;direction&quot;: &quot;forward&quot;,
+      &quot;host&quot;: &quot;127.0.0.1&quot;,
+      &quot;port&quot;: 8080,
+      &quot;scope&quot;: &quot;adb_forward_loopback&quot;,
+      &quot;service&quot;: &quot;Node Alpha edge bridge&quot;,
+      &quot;source_path&quot;: &quot;osiris_cli/edge_provisioner.py&quot;,
+      &quot;symbol&quot;: &quot;discover_edge_topology&quot;
+    },
+    {
+      &quot;allowed&quot;: true,
+      &quot;direction&quot;: &quot;reverse&quot;,
+      &quot;host&quot;: &quot;127.0.0.1&quot;,
+      &quot;port&quot;: 8788,
+      &quot;scope&quot;: &quot;adb_reverse_loopback&quot;,
+      &quot;service&quot;: &quot;OSIRIS capsule bridge&quot;,
+      &quot;source_path&quot;: &quot;osiris_cli/execution_capsule.py&quot;,
+      &quot;symbol&quot;: &quot;dispatch_capsule_cli&quot;
+    },
+    {
+      &quot;allowed&quot;: true,
+      &quot;direction&quot;: &quot;reverse&quot;,
+      &quot;host&quot;: &quot;127.0.0.1&quot;,
+      &quot;port&quot;: 8790,
+      &quot;scope&quot;: &quot;adb_reverse_loopback&quot;,
+      &quot;service&quot;: &quot;OSIRIS mobile CLI worker&quot;,
+      &quot;source_path&quot;: &quot;osiris_cli/mobile_cli_worker.py&quot;,
+      &quot;symbol&quot;: &quot;create_server&quot;
+    },
+    {
+      &quot;allowed&quot;: false,
+      &quot;direction&quot;: &quot;none&quot;,
+      &quot;host&quot;: &quot;127.0.0.1&quot;,
+      &quot;port&quot;: 8765,
+      &quot;scope&quot;: &quot;handset_local_only&quot;,
+      &quot;service&quot;: &quot;OSIRIS IDE API&quot;,
+      &quot;source_path&quot;: &quot;osiris_cli/ide_api.py&quot;,
+      &quot;symbol&quot;: &quot;serve&quot;
+    }
+  ],
+  &quot;node_alpha&quot;: {
+    &quot;android_release&quot;: &quot;17&quot;,
+    &quot;device_class_id&quot;: &quot;node_alpha_fold8&quot;,
+    &quot;model&quot;: &quot;SM-F971U1&quot;,
+    &quot;runtime&quot;: &quot;termux&quot;,
+    &quot;sdk&quot;: 37,
+    &quot;stable_device_id&quot;: null,
+    &quot;trust_model&quot;: &quot;ed25519_key_binding_only&quot;
+  },
+  &quot;node_beta&quot;: {
+    &quot;arch&quot;: &quot;x86_64&quot;,
+    &quot;cpu_cores&quot;: 24,
+    &quot;gpu_model&quot;: &quot;NVIDIA GeForce RTX 5070 Ti Laptop GPU&quot;,
+    &quot;gpu_observable&quot;: true,
+    &quot;gpu_source&quot;: &quot;nvidia-smi&quot;,
+    &quot;gpu_vram_mib&quot;: 12227,
+    &quot;host_os_available_ram_gib&quot;: {
+      &quot;observable&quot;: false,
+      &quot;source&quot;: &quot;unobservable_from_wsl_guest: Windows host OS available RAM is hidden from inside WSL; pass host_os_available_ram_gib explicitly&quot;,
+      &quot;value_gib&quot;: null
+    },
+    &quot;is_wsl&quot;: true,
+    &quot;mem_available_gib&quot;: 9.066,
+    &quot;osiris_process_budget_gib&quot;: {
+      &quot;observable&quot;: false,
+      &quot;source&quot;: &quot;unbounded: RLIMIT_AS is RLIM_INFINITY and osiris_hardware_mesh.py defines no process RAM cap&quot;,
+      &quot;value_gib&quot;: null
+    },
+    &quot;physical_host_ram_gib&quot;: {
+      &quot;observable&quot;: false,
+      &quot;source&quot;: &quot;unobservable_from_wsl_guest: physical host RAM is hidden from inside WSL; pass physical_host_ram_gib explicitly&quot;,
+      &quot;value_gib&quot;: null
+    },
+    &quot;probed&quot;: true,
+    &quot;wsl_visible_ram_gib&quot;: {
+      &quot;mem_available_gib&quot;: 9.066,
+      &quot;observable&quot;: true,
+      &quot;source&quot;: &quot;/proc/meminfo:MemTotal&quot;,
+      &quot;value_gib&quot;: 13.647
+    }
+  },
+  &quot;pyproject_pin&quot;: {
+    &quot;commit&quot;: &quot;91412450699f7d632382fa9b335a2fac8b540187&quot;,
+    &quot;found&quot;: true,
+    &quot;line&quot;: 91,
+    &quot;matches_governance_pin&quot;: true,
+    &quot;package&quot;: &quot;osiris-governance&quot;,
+    &quot;raw_spec&quot;: &quot;\&quot;osiris-governance @ git+https://github.com/quantum-osiris/osiris-governance.git@91412450699f7d632382fa9b335a2fac8b540187\&quot;,  # 0.2.0 + osiris.sync.v1 durable store&quot;,
+    &quot;short&quot;: &quot;91412450&quot;,
+    &quot;source_path&quot;: &quot;pyproject.toml&quot;
+  },
+  &quot;snapshot_sha256&quot;: &quot;ebcbdb6cc237c94af883dcf957b49c45657b5190ac05be5a36e0e64c821bb725&quot;,
+  &quot;sync_security_checklist&quot;: [
+    {
+      &quot;external_module&quot;: &quot;&quot;,
+      &quot;id&quot;: &quot;S1&quot;,
+      &quot;requirement&quot;: &quot;Report Android KeyInfo.getSecurityLevel() honestly; software-backed APP_PRIVATE_SOFTWARE_ED25519 keys must always assert hardware_backed=false.&quot;,
+      &quot;source_path&quot;: &quot;osiris_cli/vaultmind_gate.py&quot;,
+      &quot;symbol&quot;: &quot;KeyStorageAttestation&quot;,
+      &quot;test_path&quot;: &quot;tests/test_vaultmind_pqc_pipeline.py&quot;,
+      &quot;title&quot;: &quot;Truthful key security level&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;osiris_governance.alpha_beta_sync&quot;,
+      &quot;id&quot;: &quot;S2&quot;,
+      &quot;requirement&quot;: &quot;Require mutual cryptographic peer authentication between Node Alpha and Node Beta for osiris.sync.v1 transfers.&quot;,
+      &quot;source_path&quot;: &quot;&quot;,
+      &quot;symbol&quot;: &quot;&quot;,
+      &quot;test_path&quot;: &quot;&quot;,
+      &quot;title&quot;: &quot;Mutual authentication&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;osiris_governance.alpha_beta_sync&quot;,
+      &quot;id&quot;: &quot;S3&quot;,
+      &quot;requirement&quot;: &quot;Bind osiris.sync.v1 sync envelopes to the verified ledger chain tip so replayed or truncated sequences fail closed.&quot;,
+      &quot;source_path&quot;: &quot;&quot;,
+      &quot;symbol&quot;: &quot;&quot;,
+      &quot;test_path&quot;: &quot;&quot;,
+      &quot;title&quot;: &quot;Chain-tip replay defense&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;osiris_governance.alpha_beta_sync&quot;,
+      &quot;id&quot;: &quot;S4&quot;,
+      &quot;requirement&quot;: &quot;Encode high-precision timestamp_ns and monotonic_nonce as decimal strings to preserve IEEE-754 / RFC 8785 integer precision across substrates.&quot;,
+      &quot;source_path&quot;: &quot;&quot;,
+      &quot;symbol&quot;: &quot;&quot;,
+      &quot;test_path&quot;: &quot;&quot;,
+      &quot;title&quot;: &quot;Decimal-string timestamp_ns / monotonic_nonce&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;&quot;,
+      &quot;id&quot;: &quot;S5&quot;,
+      &quot;requirement&quot;: &quot;Isolate inconclusive or conflicting sync/promotion candidates in a fail-closed quarantine queue requiring explicit human operator resolution.&quot;,
+      &quot;source_path&quot;: &quot;osiris_cli/quarantine.py&quot;,
+      &quot;symbol&quot;: &quot;QuarantineQueue&quot;,
+      &quot;test_path&quot;: &quot;tests/test_wave2_capabilities.py&quot;,
+      &quot;title&quot;: &quot;Conflict quarantine&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;osiris_governance.alpha_beta_sync_store&quot;,
+      &quot;id&quot;: &quot;S6&quot;,
+      &quot;requirement&quot;: &quot;Stage incoming cross-substrate bundles under $OSIRIS_HOME/.quarantine/&lt;sha256_prefix&gt;/ before manifest and AST inspection.&quot;,
+      &quot;source_path&quot;: &quot;&quot;,
+      &quot;symbol&quot;: &quot;&quot;,
+      &quot;test_path&quot;: &quot;&quot;,
+      &quot;title&quot;: &quot;Quarantine prefix staging ($OSIRIS_HOME/.quarantine/&lt;sha256_prefix&gt;/)&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;osiris_governance.alpha_beta_sync&quot;,
+      &quot;id&quot;: &quot;S7&quot;,
+      &quot;requirement&quot;: &quot;Support rollback to a prior verified revision without stripping or invalidating enrolled node certificates and key bindings.&quot;,
+      &quot;source_path&quot;: &quot;&quot;,
+      &quot;symbol&quot;: &quot;&quot;,
+      &quot;test_path&quot;: &quot;&quot;,
+      &quot;title&quot;: &quot;Cert-preserving rollback&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;&quot;,
+      &quot;id&quot;: &quot;S8&quot;,
+      &quot;requirement&quot;: &quot;Refuse reading, hashing, or staging secret-matching files (.env*, *apikey*.json, *.pem, *.key) and database connection URIs.&quot;,
+      &quot;source_path&quot;: &quot;osiris_cli/sync/cli.py&quot;,
+      &quot;symbol&quot;: &quot;FORBIDDEN_SECRET_PATTERNS&quot;,
+      &quot;test_path&quot;: &quot;tests/test_sync_cli.py&quot;,
+      &quot;title&quot;: &quot;Default-deny secret exclusion&quot;
+    },
+    {
+      &quot;external_module&quot;: &quot;&quot;,
+      &quot;id&quot;: &quot;S9&quot;,
+      &quot;requirement&quot;: &quot;Require RFC 8785 canonical digest verification and SYS-025 fail-closed AST / placeholder rejection before promoting cross-node payloads.&quot;,
+      &quot;source_path&quot;: &quot;payload_gate.py&quot;,
+      &quot;symbol&quot;: &quot;check_payload&quot;,
+      &quot;test_path&quot;: &quot;tests/test_production_synth_and_r0_r4.py&quot;,
+      &quot;title&quot;: &quot;Pre-promotion RFC 8785 + SYS-025 AST check&quot;
+    }
+  ]
+}</pre>
+</details>
+<script type="application/json" id="osiris-manifest">{"claims_registered": 57, "commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "control_wording": "Deterministic Artifact Binding: RFC 8785 canonical JSON (JCS) serialized to UTF-8 bytes and hashed with SHA-256", "layers": [{"built": [{"what": "hash-chained exchange log", "where": "osiris_cli/living.py · ~/.osiris/living/exchanges.jsonl"}, {"what": "governed intake: records every exchange; learns only from eligible material you explicitly approve", "where": "osiris_cli/paste_learning.py · osiris_cli/living.py · osiris_cli/osiris_repl.py"}, {"what": "a paste is one message, however the terminal splits it", "where": "bracketed paste · living.keys_typed"}, {"what": "keys typed while a command prints are held, not echoed into its output", "where": "living.TypeAhead · osiris_repl.dispatch_capturing"}, {"what": "long pastes go to the model as a bounded excerpt", "where": "living.Osiris.excerpt"}, {"what": "what changed since the last session", "where": "session_state.py"}, {"what": "a run ID per task carrying its permissions and budget, recorded before the task starts", "where": "osiris_cli/task_context.py · ~/.osiris/tasks/task_runs.jsonl"}], "key": "L0", "missing": [], "name": "Intake"}, {"built": [{"what": "intent classifier: code rules, no model", "where": "intent_router.py · /intent"}, {"what": "intent card of fixed next steps", "where": "osiris_termux_console._route"}, {"what": "greetings and thanks answered by code, instantly", "where": "living.Osiris._small_talk_reply"}, {"what": "risk tier and cost of a wrong answer per request: code rules, no model", "where": "intent_router.assess · intent card"}], "key": "L1", "missing": [], "name": "Intent"}, {"built": [{"what": "next best action from fixed rules over real state", "where": "osiris_termux_console._next_best · /home"}, {"what": "sprint backlog: plan, execute with k attempts, review", "where": "sprint_manager.py · /sprint"}, {"what": "a person approves every workspace write", "where": "/apply · /discard"}, {"what": "per-task budgets and stop conditions: /code and sprint stories end STOPPED_BUDGET at a cap", "where": "task_context.BudgetMeter · code_agent.py · /sprint execute"}], "key": "L2", "missing": [], "name": "Orchestrate"}, {"built": [{"what": "claims register: verdicts answered by code before any model", "where": "osiris_cli/claims.py · /legit"}, {"what": "a named experiment's recorded verdict, stated by code first", "where": "knowledge.Knowledge.on_record"}, {"what": "notes from your docs, cited by file", "where": "osiris_cli/knowledge.py"}, {"what": "facts you asked OSIRIS to keep", "where": "/remember · /forget"}, {"what": "research lab: sources, concept map, hypotheses", "where": "research.py · /lab"}, {"what": "a provenance record for each claim made in a reply", "where": "osiris_cli/claim_provenance.py · /provenance"}], "key": "L3", "missing": [], "name": "Evidence"}, {"built": [{"what": "Architect: intent → spec", "where": "Ollama · osiris_termux_console.CHAT_MODEL"}, {"what": "draft proposer: spec → candidate code (unpromoted assistant)", "where": "osiris_termux_console._synthesize"}, {"what": "mentor voice, warmed at start-up, fast voice for long messages", "where": "living.OllamaMentor"}, {"what": "experiment brief, simulator first", "where": "/experiment"}, {"what": "tool loop: confined reads, writes proposed for /apply, commands approved one by one", "where": "osiris_cli/code_agent.py · /code"}, {"what": "baseline, alternative and conservative candidates side by side", "where": "osiris_cli/multi_candidate.py · /candidates · /propose"}, {"what": "evidence-weighted role & cross-family critic model router", "where": "osiris_cli/evidence_router.py · /models · /route"}, {"what": "polyglot AST, dependency blast-radius & multi-repo codebase map", "where": "osiris_cli/codebase_visibility.py · /codebase · /repo"}], "key": "L4", "missing": [], "name": "Propose"}, {"built": [{"what": "sandboxed test run after a static AST check", "where": "osiris_termux_console._run_sandboxed_test · /why"}, {"what": "placeholder gate rejects stub code", "where": "payload_gate.py"}, {"what": "one deny-by-default AST firewall for every verifier (exec*, spawn*, subprocess, aliases)", "where": "osiris_cli/orchestration/ast_firewall.py"}, {"what": "proposal tests really run in a temp workspace through the execution kernel; 0 collected, assert-True-only or never-imports-the-target fails", "where": "orchestration/agents.VerificationAgent"}, {"what": "a governed write needs an owner-signed grant for its exact digest and a PASS test run", "where": "orchestration/controller.authorize_execution · grants.authorize"}, {"what": "AST contract extractor + independent L5 critic (isolated from candidate code)", "where": "osiris_cli/production_synth.py"}, {"what": "physics checks: bounds and unit sanity", "where": "osiris_cli/physics_checks.py · /physics"}, {"what": "read-only probes: trainer, git, ledger, system, evidence", "where": "osiris_cli/probes.py"}], "key": "L5", "missing": [], "name": "Verify"}, {"built": [{"what": "bench ledger with hashed artifacts", "where": "protege.py · /bench · /mentors"}, {"what": "paired pre/post scoring of the core on held-out exchanges", "where": "osiris_cli/prepost.py"}, {"what": "embedding retrieval on SciFact: nDCG@10 against the model card, evidence capsules", "where": "osiris_cli/retrieval · /retrieval"}, {"what": "calibration: stated confidence against measured correctness", "where": "osiris_cli/calibration.py · /mentors · /bench calibration"}], "key": "L6", "missing": [], "name": "Benchmark"}, {"built": [{"what": "speaking gate: the core answers only after earning it on held-out text", "where": "living.Osiris.gate"}, {"what": "/apply fails closed and can be blocked persistently", "where": "osiris_termux_console._apply_pending_write"}, {"what": "gap drafts do nothing until activated", "where": "gaps.py · /gaps"}, {"what": "a quarantine queue for inconclusive candidates", "where": "osiris_cli/quarantine.py · /quarantine"}], "key": "L7", "missing": [], "name": "Promote"}, {"built": [{"what": "genome ledger: dnalang hash chain", "where": "genome_ledger.py · ~/.osiris/genome_ledger.jsonl"}, {"what": "write-once run records with artifact hashes", "where": "run_record.py · /runs"}, {"what": "failure-pattern clustering across the ledgers", "where": "osiris_cli/failure_clustering.py · /clusters"}], "key": "L8", "missing": [], "name": "Ledger"}], "manifest_sha256": "3c26b2db51d6b3bc10369b3b639e0b2cd105ed09249cb58dfde4370ce36a3300", "node_count": 61, "nodes": [{"built_count": 7, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "9993ce5a8d586251d895dd60f0bc54b887063ba117f896c20898c061ac7107c4", "source_git_state": "clean", "source_sha256": "f22c2fa6f53a15dd374e262c4ff987c467cf20b7309152522f7fdea59c0a5f60", "symbol_defined": true, "test_file_sha256": "dc555b2d7c64b006bc5d17ac942353b5028cc37534e7daad07bd1e6119cd97f0", "test_git_state": "clean"}, "evidence_sha256": "62f2da867f7970c0085b76068d4ede123656193d5b2d26c638338739559882e2", "layer": "L0", "layer_name": "Intake", "node_id": "L0.keys_typed", "source_path": "osiris_cli/living.py", "status": "V", "status_reasons": [], "symbol": "keys_typed", "test_path": "tests/test_living.py", "title": "a paste is one message, however the terminal splits it", "trust_zone": "L0 Untrusted Intake"}, {"built_count": 7, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "71be4206b1a183a2fdf2d2cd99d6c1d0941f4f28a4554192985501e6f2a5eac9", "source_git_state": "clean", "source_sha256": "88d9fbb3c24ec446a89f3e1ac88bc356c872804d956ac773886320870abe5273", "symbol_defined": true, "test_file_sha256": "45cbdf35ec022ce7eb4807cb974a73d53b182f5a6093a8708adb13b1d829c786", "test_git_state": "clean"}, "evidence_sha256": "cd429ed63c38f8ec86ab63642cd098d9141d803966c80286d112aada3a33c3f3", "layer": "L0", "layer_name": "Intake", "node_id": "L0.paste_learning", "source_path": "osiris_cli/paste_learning.py", "status": "V", "status_reasons": [], "symbol": "assess_security", "test_path": "tests/test_paste_learning.py", "title": "governed intake: pasted text is screened before any learning", "trust_zone": "L0 Untrusted Intake"}, {"built_count": 7, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "4c5cf76c493865ba2b496f239625158341955bc637cce3af2e444e1d63f32b4f", "source_git_state": "clean", "source_sha256": "68f517425d6aeec6802df381be4c40efccf622326f683901c6354273398c83d8", "symbol_defined": true, "test_file_sha256": "90319fe02edb1c67479415b386b3c8b395a970e38d0fea1fb580a47f7ba13ba5", "test_git_state": "clean"}, "evidence_sha256": "bfc23740be97e558d08da645ea9c735028e2aa984d4dfa7aa0cd60d802f84a0e", "layer": "L0", "layer_name": "Intake", "node_id": "L0.task_context", "source_path": "osiris_cli/task_context.py", "status": "V", "status_reasons": [], "symbol": "new_context", "test_path": "tests/test_task_context.py", "title": "a run ID per task with permissions and budget, recorded before it starts", "trust_zone": "L0 Untrusted Intake"}, {"built_count": 7, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "41f74ea5dec2c7d6828a058889a23cdd6826c0efa1912874fca71bb7b55163df", "source_git_state": "clean", "source_sha256": "f22c2fa6f53a15dd374e262c4ff987c467cf20b7309152522f7fdea59c0a5f60", "symbol_defined": true, "test_file_sha256": "dc6b318b77598e8c7a4ec146abc767f9af61561190f98d25897192c525a9acb0", "test_git_state": "clean"}, "evidence_sha256": "e904e93ee279ee733b78c4f1fa3c37946d639adb1b92f0f5598b85a109a2cd84", "layer": "L0", "layer_name": "Intake", "node_id": "L0.typeahead", "source_path": "osiris_cli/living.py", "status": "V", "status_reasons": [], "symbol": "TypeAhead", "test_path": "tests/test_typeahead_capture.py", "title": "keys typed while a command prints are held, not echoed", "trust_zone": "L0 Untrusted Intake"}, {"built_count": 4, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "80599545f1788a4a24d8854d1ad4ef8a3fdf88b66f31d05d0d0c24d40879c8d0", "source_git_state": "clean", "source_sha256": "47cc97b61469292662faced0b4f3fba81a0ad8884ee1a7f5cf634eb07cdc98ef", "symbol_defined": true, "test_file_sha256": "34dfda8a43160ea5db03b83794fb83415f4bcc2a65db6dd2c53dfeed1d3f1de4", "test_git_state": "clean"}, "evidence_sha256": "53853d2be44d63abd91fb461c2b185be8be6dea9454b9dffb73af4d49a787127", "layer": "L1", "layer_name": "Intent", "node_id": "L1.intent_classify", "source_path": "intent_router.py", "status": "V", "status_reasons": [], "symbol": "classify", "test_path": "tests/test_intent_risk.py", "title": "intent classifier: code rules, no model", "trust_zone": "L1 Deterministic Routing"}, {"built_count": 4, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "80599545f1788a4a24d8854d1ad4ef8a3fdf88b66f31d05d0d0c24d40879c8d0", "source_git_state": "clean", "source_sha256": "47cc97b61469292662faced0b4f3fba81a0ad8884ee1a7f5cf634eb07cdc98ef", "symbol_defined": true, "test_file_sha256": "34dfda8a43160ea5db03b83794fb83415f4bcc2a65db6dd2c53dfeed1d3f1de4", "test_git_state": "clean"}, "evidence_sha256": "4fb799eb1694d6bd5830231ebabcd5775190bfe70c917b2ade4bcc83dc7b985f", "layer": "L1", "layer_name": "Intent", "node_id": "L1.risk_assess", "source_path": "intent_router.py", "status": "V", "status_reasons": [], "symbol": "assess", "test_path": "tests/test_intent_risk.py", "title": "risk tier per request: code rules, no model", "trust_zone": "L1 Deterministic Routing"}, {"built_count": 4, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "9205f8f90f011b700f2a80970fcf40c617c47fb0c5a011b08e0daf3650b17b24", "source_git_state": "clean", "source_sha256": "68f517425d6aeec6802df381be4c40efccf622326f683901c6354273398c83d8", "symbol_defined": true, "test_file_sha256": "832c47686b827ae757850051721d30872d40a6096756e5e3a32d08393fe4f8b4", "test_git_state": "clean"}, "evidence_sha256": "6d130528cdaebccdd732040d3565917732b2ef4f2383ca087daa24f277fec994", "layer": "L2", "layer_name": "Orchestrate", "node_id": "L2.budget_meter", "source_path": "osiris_cli/task_context.py", "status": "V", "status_reasons": [], "symbol": "BudgetMeter", "test_path": "tests/test_task_budgets.py", "title": "per-task budgets end runs STOPPED_BUDGET at a cap", "trust_zone": "L2 Governed Orchestration"}, {"built_count": 4, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "9205f8f90f011b700f2a80970fcf40c617c47fb0c5a011b08e0daf3650b17b24", "source_git_state": "clean", "source_sha256": "baf999980dac6dfe878fffe19aaacd0ede0721b7afcd9492d2f08157a939f23c", "symbol_defined": true, "test_file_sha256": "832c47686b827ae757850051721d30872d40a6096756e5e3a32d08393fe4f8b4", "test_git_state": "clean"}, "evidence_sha256": "3c752a5144fac0d43e4053e999a4a0ed26fceaef5a6645009afe37adc2370e31", "layer": "L2", "layer_name": "Orchestrate", "node_id": "L2.sprint_backlog", "source_path": "sprint_manager.py", "status": "V", "status_reasons": [], "symbol": "add_story", "test_path": "tests/test_task_budgets.py", "title": "sprint backlog stories", "trust_zone": "L2 Governed Orchestration"}, {"built_count": 6, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "3eba1840984a09222be295c3b55c28cf3b6095d95465e6c62b75ee13ebc2b984", "source_git_state": "clean", "source_sha256": "ebc742d297772d93f4328dc7dac7038a2b04c09544037d0cd174fc44bde92751", "symbol_defined": true, "test_file_sha256": "3e595f3506990e43b5916576593e57f1b2ee1e308ca12d203fafc58d05742e56", "test_git_state": "clean"}, "evidence_sha256": "74497bb883baba9b9b081503f26848d7b9c6536093cda385296eb5329dfb1241", "layer": "L3", "layer_name": "Evidence", "node_id": "L3.claims_match", "source_path": "osiris_cli/claims.py", "status": "V", "status_reasons": [], "symbol": "match", "test_path": "tests/test_claims.py", "title": "a registered claim in a message is matched by code", "trust_zone": "L3 Evidence Firewall"}, {"built_count": 6, "claims_registered": 57, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "3eba1840984a09222be295c3b55c28cf3b6095d95465e6c62b75ee13ebc2b984", "source_git_state": "clean", "source_sha256": "ebc742d297772d93f4328dc7dac7038a2b04c09544037d0cd174fc44bde92751", "symbol_defined": true, "test_file_sha256": "3e595f3506990e43b5916576593e57f1b2ee1e308ca12d203fafc58d05742e56", "test_git_state": "clean"}, "evidence_sha256": "1617a9cfdf5545e0295f65a8625f4c55336360a51eb9889556a322e2637bdaec", "layer": "L3", "layer_name": "Evidence", "node_id": "L3.claims_register", "source_path": "osiris_cli/claims.py", "status": "V", "status_reasons": [], "symbol": "REGISTER", "test_path": "tests/test_claims.py", "title": "claims register: verdicts answered by code before any model", "trust_zone": "L3 Evidence Firewall"}, {"built_count": 6, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": null, "source_git_state": "clean", "source_sha256": "8261280fba8dcd6ced4b2f0fdb2fd433130278a29d0651a7dcc8b15d6d9a5022", "symbol_defined": true, "test_file_sha256": null, "test_git_state": "unknown"}, "evidence_sha256": null, "layer": "L3", "layer_name": "Evidence", "node_id": "L3.contracts_auth_extract", "note": "no test file in tests/ references this symbol", "source_path": "osiris_cli/contracts_validator.py", "status": "I", "status_reasons": ["no test_path declared"], "symbol": "extract_auth_token", "test_path": "", "title": "credential header extraction (X-OSIRIS-Token / X-Session-Token / Bearer)", "trust_zone": "L3 Evidence Firewall"}, {"built_count": 6, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": null, "source_git_state": "clean", "source_sha256": "8261280fba8dcd6ced4b2f0fdb2fd433130278a29d0651a7dcc8b15d6d9a5022", "symbol_defined": true, "test_file_sha256": null, "test_git_state": "unknown"}, "evidence_sha256": null, "layer": "L3", "layer_name": "Evidence", "node_id": "L3.contracts_auth_verify", "note": "no test file in tests/ references this symbol", "source_path": "osiris_cli/contracts_validator.py", "status": "I", "status_reasons": ["no test_path declared"], "symbol": "verify_auth_headers", "test_path": "", "title": "constant-time verification of the recognised auth headers", "trust_zone": "L3 Evidence Firewall"}, {"built_count": 6, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "eff318dc86d8103af89aebe05187ab05d90e1f890648c4987724194108df465d", "source_git_state": "clean", "source_sha256": "8261280fba8dcd6ced4b2f0fdb2fd433130278a29d0651a7dcc8b15d6d9a5022", "symbol_defined": true, "test_file_sha256": "6281e8d55e000b317518aa08b1846580997ab476e72db05a7fe45e5a7a7cca3f", "test_git_state": "clean"}, "evidence_sha256": null, "exercised_via": "validate_contract", "layer": "L3", "layer_name": "Evidence", "node_id": "L3.contracts_files", "source_path": "osiris_cli/contracts_validator.py", "status": "B", "status_reasons": ["failing receipt for tests/test_contracts_and_s26_cartographer.py: exit_code=1 failed=1 errors=0"], "symbol": "CONTRACT_FILES", "test_path": "tests/test_contracts_and_s26_cartographer.py", "title": "registry of canonical contract files", "trust_zone": "L3 Evidence Firewall"}, {"built_count": 6, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "eff318dc86d8103af89aebe05187ab05d90e1f890648c4987724194108df465d", "source_git_state": "clean", "source_sha256": "8261280fba8dcd6ced4b2f0fdb2fd433130278a29d0651a7dcc8b15d6d9a5022", "symbol_defined": true, "test_file_sha256": "6281e8d55e000b317518aa08b1846580997ab476e72db05a7fe45e5a7a7cca3f", "test_git_state": "clean"}, "evidence_sha256": null, "exercised_via": "validate_contract", "layer": "L3", "layer_name": "Evidence", "node_id": "L3.contracts_load", "source_path": "osiris_cli/contracts_validator.py", "status": "B", "status_reasons": ["failing receipt for tests/test_contracts_and_s26_cartographer.py: exit_code=1 failed=1 errors=0"], "symbol": "load_contract", "test_path": "tests/test_contracts_and_s26_cartographer.py", "title": "canonical contract schemas loaded from contracts/*_v1.json", "trust_zone": "L3 Evidence Firewall"}, {"built_count": 6, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "eff318dc86d8103af89aebe05187ab05d90e1f890648c4987724194108df465d", "source_git_state": "clean", "source_sha256": "8261280fba8dcd6ced4b2f0fdb2fd433130278a29d0651a7dcc8b15d6d9a5022", "symbol_defined": true, "test_file_sha256": "6281e8d55e000b317518aa08b1846580997ab476e72db05a7fe45e5a7a7cca3f", "test_git_state": "clean"}, "evidence_sha256": null, "layer": "L3", "layer_name": "Evidence", "node_id": "L3.contracts_validate", "source_path": "osiris_cli/contracts_validator.py", "status": "B", "status_reasons": ["failing receipt for tests/test_contracts_and_s26_cartographer.py: exit_code=1 failed=1 errors=0"], "symbol": "validate_contract", "test_path": "tests/test_contracts_and_s26_cartographer.py", "title": "fail-closed payload validation against the canonical contracts", "trust_zone": "L3 Evidence Firewall"}, {"built_count": 6, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "91bb773e41fcd762f4fecf36009908b8635564255c31974acc3c365453e42545", "source_git_state": "clean", "source_sha256": "571baaccdd2fb289707d21159bb9999ada0335d8150ac483b9eed6690d447ca2", "symbol_defined": true, "test_file_sha256": "ae19f47aa626daa3b5701cc1ac55f39bb19e6c93ccd6303288299d7dc706d393", "test_git_state": "clean"}, "evidence_sha256": "98bb206e24559fc4aa64585edf7dde92d7828c9185e0f6e6ea0db513ee20d6ad", "layer": "L3", "layer_name": "Evidence", "node_id": "L3.knowledge", "source_path": "osiris_cli/knowledge.py", "status": "V", "status_reasons": [], "symbol": "Knowledge", "test_path": "tests/test_knowledge_notes.py", "title": "notes from your docs, cited by file", "trust_zone": "L3 Evidence Firewall"}, {"built_count": 8, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "b14cc22404912bea5c29b0e1f2cd811340ad12f4ee97e7ce9f0e87482866c2b0", "source_git_state": "clean", "source_sha256": "6b52b4340ae891fa80765c20833f7a89b7a873f09e7fa97a55d41a3214828f98", "symbol_defined": true, "test_file_sha256": "5c99924abe7f854d96beb777655ca26183be111bc51a00bd664bf3342b3fae5f", "test_git_state": "clean"}, "evidence_sha256": "c723ca2c4182a8c1a88eae3f689b830d948ea07bfaeb600ed20e699f79004966", "layer": "L4", "layer_name": "Propose", "node_id": "L4.code_agent", "source_path": "osiris_cli/code_agent.py", "status": "V", "status_reasons": [], "symbol": "CodeAgent", "test_path": "tests/test_code_agent.py", "title": "tool loop: confined reads, writes proposed for /apply", "trust_zone": "L4 Unpromoted Proposal"}, {"built_count": 8, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "23bed8ffca0d011ac992a5e752eefeeb124f2a56e0387dd6fb8f57950df7662d", "source_git_state": "clean", "source_sha256": "bee4366001402c157486dcdc00529c70dfa0499e2fb4a81109a0a59a49e131dd", "symbol_defined": true, "test_file_sha256": "a39e0f304e8a8c24253c62ff099ff24c62d4c8c78d749dfb213e12b91df5093a", "test_git_state": "clean"}, "evidence_sha256": "f077a7a7795c22cd52f270e2975368d21ca2089dfe2860ac0f7727673ca731e1", "layer": "L4", "layer_name": "Propose", "node_id": "L4.evidence_router", "source_path": "osiris_cli/evidence_router.py", "status": "V", "status_reasons": [], "symbol": "rank_models", "test_path": "tests/test_routing_and_codebase_visibility.py", "title": "evidence-weighted role & cross-family critic model router", "trust_zone": "L4 Unpromoted Proposal"}, {"built_count": 8, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "9993ce5a8d586251d895dd60f0bc54b887063ba117f896c20898c061ac7107c4", "source_git_state": "clean", "source_sha256": "f22c2fa6f53a15dd374e262c4ff987c467cf20b7309152522f7fdea59c0a5f60", "symbol_defined": true, "test_file_sha256": "dc555b2d7c64b006bc5d17ac942353b5028cc37534e7daad07bd1e6119cd97f0", "test_git_state": "clean"}, "evidence_sha256": "ab35249deb7d38093ff1c90466cd0947a082785a8a67fda346f8dab38a097f26", "layer": "L4", "layer_name": "Propose", "node_id": "L4.mentor", "source_path": "osiris_cli/living.py", "status": "V", "status_reasons": [], "symbol": "OllamaMentor", "test_path": "tests/test_living.py", "title": "mentor voice (unpromoted assistant)", "trust_zone": "L4 Unpromoted Proposal"}, {"built_count": 8, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "60a28a74c5474c0f653e8d0c3efbff8867c96025399ea5b120de02a011d8a8a8", "source_git_state": "clean", "source_sha256": "690abb9726b3f98cbbae06fea7502e5f1949e1beb363ee5637a03c385e442dc9", "symbol_defined": true, "test_file_sha256": "5d5a96717da00954b467df3dca7b2e8c144053413a12783665b6cbfee1d4c701", "test_git_state": "clean"}, "evidence_sha256": "99be6e90e70fe25e22172e9fa17f909541b180e9beca254f6171a9df88dff789", "layer": "L5", "layer_name": "Verify", "node_id": "L5.ast_firewall", "source_path": "osiris_cli/orchestration/ast_firewall.py", "status": "V", "status_reasons": [], "symbol": "scan", "test_path": "tests/test_wave1_gates.py", "title": "deny-by-default AST firewall for every verifier", "trust_zone": "L5 Verification Sandbox"}, {"built_count": 8, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "ab65dfb1cb41a99ec06578112facf8c0818c73e76e52f34c77cece081ff7facd", "source_git_state": "clean", "source_sha256": "a7e45de69814cc2cd63b56d33db748eb49c5665d84dcfc5c252a7439db50e835", "symbol_defined": true, "test_file_sha256": "7700e54cad0f7759e42914963145577fb10015bf811febff7e87cffdec8c8caa", "test_git_state": "clean"}, "evidence_sha256": "87fddd211b5c2cf0d24ad314a241edf08113092ccd7b51062abe1bdc0269f7fa", "layer": "L5", "layer_name": "Verify", "node_id": "L5.payload_gate", "source_path": "payload_gate.py", "status": "V", "status_reasons": [], "symbol": "check_payload", "test_path": "tests/test_production_synth_and_r0_r4.py", "title": "placeholder gate rejects stub code", "trust_zone": "L5 Verification Sandbox"}, {"built_count": 8, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "e0ed30362c6e66d497b13f53e8abd0f57230e8d6e03d2f368bcbc0bb58be73e1", "source_git_state": "clean", "source_sha256": "4b9a3e717ef90fd65b5df65bbeb4730d885275077c3907380b8baf68fbad62da", "symbol_defined": true, "test_file_sha256": "0c03c6c4084db1a4b5528a42f806afd59171c4f15aa496ac4a23df549c71a672", "test_git_state": "clean"}, "evidence_sha256": "e2f583d8be245fc413954ba84d5b8c1c94333c3ea6d270a5d0623db16753b262", "layer": "L5", "layer_name": "Verify", "node_id": "L5.probes_safe_path", "source_path": "osiris_cli/probes.py", "status": "V", "status_reasons": [], "symbol": "safe_path", "test_path": "tests/test_probes.py", "title": "read-only probes confine paths", "trust_zone": "L5 Verification Sandbox"}, {"built_count": 4, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "45c317b8d0a264bfed899e01b19934f554c8c2c8ca2c34b63a3d282800947c72", "source_git_state": "clean", "source_sha256": "8aec07eab954dea80847882bbf1a08d8f282cc20a5a0df9291290924984c90c6", "symbol_defined": true, "test_file_sha256": "9e95682a4077b510d651ab9647ca10a048fb395ab1f2649ef2c6ef34d627ea5e", "test_git_state": "clean"}, "evidence_sha256": "a4915f5dc1a849919d4fc9b7874cedf75f784c06ee355da5b470e3e47f70cce9", "layer": "L6", "layer_name": "Benchmark", "node_id": "L6.bench_ledger", "source_path": "protege.py", "status": "V", "status_reasons": [], "symbol": "load_ledger", "test_path": "tests/test_audit_remediation.py", "title": "bench ledger with hashed artifacts", "trust_zone": "L6 Benchmark Measurement"}, {"built_count": 4, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "3eddf136fa2ebe90535edbf215b070d17e2f3f74b18bae4c9efd3cbeab3a28fd", "source_git_state": "clean", "source_sha256": "dbc1632d54994aa07e577f22d3f55692ac8a09915ed3ced448ebbc74ccd1e36f", "symbol_defined": true, "test_file_sha256": "9f25090dd453bec0cd1fd0913074c21c1e9a7bd60fc4c60a552d79f5bc341c6d", "test_git_state": "clean"}, "evidence_sha256": "bc158660ab4bc55459d623535e31f00b107eef846338461b6f4cbc788f17b354", "layer": "L6", "layer_name": "Benchmark", "node_id": "L6.prepost_split", "source_path": "osiris_cli/prepost.py", "status": "V", "status_reasons": [], "symbol": "split", "test_path": "tests/test_prepost.py", "title": "paired pre/post scoring on held-out exchanges", "trust_zone": "L6 Benchmark Measurement"}, {"built_count": 4, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "f786854113ae52625f80e8069021a5aa97d20759ace45a97eb9b8a3dde675a60", "source_git_state": "clean", "source_sha256": "60dcad6874f48a266f1ce9d16ca9e1150877b16bfc96eebda54dbb7a8d0b9120", "symbol_defined": true, "test_file_sha256": "3c09f7976f3bd28a68d4a4edf6d999f1362a46bd49e0f8ee4e335059fd932f14", "test_git_state": "clean"}, "evidence_sha256": "f243395661360f7eb5b1051c106f8eebc5af21eb5c27ac7dfacae41bebef1df2", "layer": "L7", "layer_name": "Promote", "node_id": "L7.quarantine", "source_path": "osiris_cli/quarantine.py", "status": "V", "status_reasons": [], "symbol": "QuarantineQueue", "test_path": "tests/test_wave2_capabilities.py", "title": "a quarantine queue for inconclusive candidates", "trust_zone": "L7 Promotion Gate"}, {"built_count": 4, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "a908542d93ea16097bdac4dda9a30af7898ebc10028215936cf52035af519d9d", "source_git_state": "clean", "source_sha256": "f22c2fa6f53a15dd374e262c4ff987c467cf20b7309152522f7fdea59c0a5f60", "symbol_defined": true, "test_file_sha256": "74a6b5555037cbe425e4e7b199171b38dcfd50cec5f0bf56ae92783011ee2023", "test_git_state": "clean"}, "evidence_sha256": "879931bf25e7090561d74d9baeaeb2584b3db03296cabb1fdb5cda644a5a1f24", "layer": "L7", "layer_name": "Promote", "node_id": "L7.speak_bpb", "source_path": "osiris_cli/living.py", "status": "V", "status_reasons": [], "symbol": "SPEAK_BPB", "test_path": "tests/test_promotion_gate.py", "title": "SPEAK_BPB: the bits/byte threshold of the speaking gate", "trust_zone": "L7 Promotion Gate"}, {"built_count": 4, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "9993ce5a8d586251d895dd60f0bc54b887063ba117f896c20898c061ac7107c4", "source_git_state": "clean", "source_sha256": "f22c2fa6f53a15dd374e262c4ff987c467cf20b7309152522f7fdea59c0a5f60", "symbol_defined": true, "test_file_sha256": "dc555b2d7c64b006bc5d17ac942353b5028cc37534e7daad07bd1e6119cd97f0", "test_git_state": "clean"}, "evidence_sha256": "31beee9a1777edd70ce0d185dab694f459bc3d7e388e7b66e421f955e2a34379", "gate_symbol": "SPEAK_BPB", "gate_value": 2.0, "layer": "L7", "layer_name": "Promote", "node_id": "L7.speaking_gate", "source_path": "osiris_cli/living.py", "status": "V", "status_reasons": [], "symbol": "Osiris.gate", "test_path": "tests/test_living.py", "title": "speaking gate: the core answers only after earning it on held-out text", "trust_zone": "L7 Promotion Gate"}, {"built_count": 3, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "19260a8ff386041fb26d4b84a36284fd86513ec620984e3a9ee853ccae4e4eec", "source_git_state": "clean", "source_sha256": "fbb3d6733f15c336eac8549b91b2f2297225b80391a6948c9f9711e40e36f4a0", "symbol_defined": true, "test_file_sha256": "4d5b92ef8477f47a81c666ef903e38d255e2764b5c23f445bf26272938cd5cf0", "test_git_state": "clean"}, "evidence_sha256": "6f623cc471f268d76229a05eab929d0c950bd7601d201713a9956b664fc095cb", "layer": "L8", "layer_name": "Ledger", "node_id": "L8.genome_ledger", "source_path": "genome_ledger.py", "status": "V", "status_reasons": [], "symbol": "GenomeLedger", "test_path": "tests/test_genome_ledger_locks.py", "title": "genome ledger: dnalang hash chain", "trust_zone": "L8 Append-only Ledger"}, {"built_count": 3, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "2dc01df75479bc7460e9bd9c6dd1779cae39273a7182615e0df8edba957a4bb2", "source_git_state": "clean", "source_sha256": "fbb3d6733f15c336eac8549b91b2f2297225b80391a6948c9f9711e40e36f4a0", "symbol_defined": true, "test_file_sha256": "701e4a5ce36001a7591cf12047cc8e248c45e032abfa821730d3837283676494", "test_git_state": "clean"}, "evidence_sha256": "b7ace422a76c1c7a9e28ad7d5e4aba8f0c235d4838e4dfddfc4a186e07779f71", "layer": "L8", "layer_name": "Ledger", "node_id": "L8.genome_ledger_verify", "source_path": "genome_ledger.py", "status": "V", "status_reasons": [], "symbol": "GenomeLedger.verify", "test_path": "tests/test_genome_ledger_supersession.py", "title": "genome ledger hash-chain verification", "trust_zone": "L8 Append-only Ledger"}, {"built_count": 3, "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "7390e6a95f6c3fb236b1c2d3a4d6196bf690967c0ae3e4d3fbc9e5a0d3783027", "source_git_state": "clean", "source_sha256": "7a8e5abd31e15ce19334dcc6b6383b55c11bbb83727e26dea98799c654d3d7cf", "symbol_defined": true, "test_file_sha256": "11dd753779a5a88eaf2ae60d4cf474b2876f36199a331c905456ba4519496e41", "test_git_state": "clean"}, "evidence_sha256": "12ff9ecf09450be954fb3f5b778d3155b15ab660b33044778b5d94d2deb453f9", "layer": "L8", "layer_name": "Ledger", "node_id": "L8.run_record_resolve", "source_path": "run_record.py", "status": "V", "status_reasons": [], "symbol": "resolve", "test_path": "tests/test_run_record_resolve.py", "title": "write-once run records, resolved by id", "trust_zone": "L8 Append-only Ledger"}, {"contract": {"authorization_context": "exec_policy.classify on the parsed argv; caller-supplied origin and root cannot be overridden by the JSON, but a cwd in the JSON does replace the caller's cwd", "evidence_emitted": "None: writes no receipt and spawns nothing", "failure_behavior": "Fail-closed FORBIDDEN/DENY verdict for malformed JSON, a non-object payload, a tool_name other than Bash, a bad argv, a missing command, multiline or NUL command strings, and malformed shell syntax; an exception raised by classify itself is not caught", "input_schema": "classify_json_payload(raw_json: str, *, origin='claude_code', cwd=None, root=None); payload object with optional tool_name ('Bash'), cwd, tool_input.cwd, and argv list or tool_input.command / command string", "output_schema": "dict: tier, decision, reasons, normalized_argv, policy_sha256, origin", "resource_budget": "None (no process is started)", "trust_boundary_crossed": "external hook stdin JSON (untrusted) -> L1 exec_policy classification (no spawn)"}, "contract_sha256": "f036589e413b91f7802a643543340c220a11b57fccd6bf78fb1a3c227791cee4", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "af8bb3a6fead2bcbf472596c354dfe164fc23cc50a6f3943b6be80bf40223b41", "source_git_state": "clean", "source_sha256": "a108dda3364359843defcdddef69726764d4f00e41f44bd7215e1df418269a65", "symbol_defined": true, "test_file_sha256": "40ec83b154ae0512472c6a3e02e7004dcf9459131ddfd2034412acf9842e65ca", "test_git_state": "clean"}, "evidence_sha256": "a872b1b0c600f513db0f0da898fac52ba190a77d147a51467fb479b780301c1d", "kind": "exec", "layer": "L1", "node_id": "seam.exec_kernel.classify_json_payload", "shell_false_required": false, "source_path": "osiris_cli/exec_kernel.py", "status": "V", "status_reasons": [], "symbol": "classify_json_payload", "test_path": "tests/test_checkpoint2_security_hardening.py", "title": "Hook payload classifier (never spawns)"}, {"contract": {"authorization_context": "None: any in-process caller may append; the file is created with mode 0o600", "evidence_emitted": "The journal line itself at $OSIRIS_EXEC_JOURNAL or $OSIRIS_HOME/exec_journal.jsonl (default ~/.osiris); ExecJournal.verify recomputes the chain", "failure_behavior": "ValueError for floats in the body (canon-1); I/O and JSON errors on the last line propagate; writes are serialized by a thread lock and an fcntl file lock and fsynced", "input_schema": "ExecJournal(path=None -> default_journal_path()).append(body: dict without floats)", "output_schema": "the entry hash (hex str); appends one JSONL line {canon_version 'exec-canon-1', seq, prev, body, hash = sha256(prev + canon-1(body))}", "resource_budget": "None", "trust_boundary_crossed": "in-process -> filesystem ledger (exec journal)"}, "contract_sha256": "2cd5c8b74017961015303708c1a78e09ab80e458f7bd2a76694beb0c27b63590", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "ba09ca61bd17122fbe89399741f4e9ebb49ae1290a47e3540645f177b6ddf683", "source_git_state": "clean", "source_sha256": "a108dda3364359843defcdddef69726764d4f00e41f44bd7215e1df418269a65", "symbol_defined": true, "test_file_sha256": "a8a3e45ff4bd8cc2844f9931c239453a22bf9778f6601f2d4408bccbd39775bc", "test_git_state": "clean"}, "evidence_sha256": "0bfaf51950b7e1c773dc4e76f6c7ec3fb9f3e723ac373e9680444dc7c808ff10", "kind": "exec", "layer": "L8", "node_id": "seam.exec_kernel.exec_journal_append", "shell_false_required": false, "source_path": "osiris_cli/exec_kernel.py", "status": "V", "status_reasons": [], "symbol": "ExecJournal.append", "test_path": "tests/test_exec_kernel.py", "title": "Hash-chained exec receipt journal append"}, {"contract": {"authorization_context": "Binds the grant to sha256 of canon-1 JSON of argv, cwd, sorted env keys and the exec policy sha256; mint_grant itself checks nothing. Inside run it is called only after classification and any ASK approval", "evidence_emitted": "None directly; run records the grant_id in its receipt", "failure_behavior": "Propagates exec_policy.load_policy errors; no fallback TTL", "input_schema": "mint_grant(argv: Sequence[str], cwd: str, env_keys: Sequence[str], sha: str)", "output_schema": "ExecutionGrant(grant_id 'grant-' + 12 hex, digest, expires_ms)", "resource_budget": "Expiry = now + grant_ttl_s from the exec policy", "trust_boundary_crossed": "none"}, "contract_sha256": "12203e29e0e7e22f77ec38430a9aa1e100e7384e0949f877b71bf525f51d4e2a", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "ba09ca61bd17122fbe89399741f4e9ebb49ae1290a47e3540645f177b6ddf683", "source_git_state": "clean", "source_sha256": "a108dda3364359843defcdddef69726764d4f00e41f44bd7215e1df418269a65", "symbol_defined": true, "test_file_sha256": "a8a3e45ff4bd8cc2844f9931c239453a22bf9778f6601f2d4408bccbd39775bc", "test_git_state": "clean"}, "evidence_sha256": "50ba8b31270593f4f7a509da7d73fed9bb1ec07dd9e9e717b23216f1ee0f4a24", "kind": "exec", "layer": "L5", "node_id": "seam.exec_kernel.mint_grant", "shell_false_required": true, "source_path": "osiris_cli/exec_kernel.py", "status": "V", "status_reasons": [], "symbol": "mint_grant", "test_path": "tests/test_exec_kernel.py", "title": "Execution grant minting"}, {"contract": {"authorization_context": "exec_policy.classify decides tier and ALLOW / ASK / DENY; ASK needs confirm() to return a truthy value (bool(confirm(...)); None or an exception declines); a VERIFY-tier ASK from an agent origin is asked once per program per session; a grant bound to argv, cwd, env key set and policy sha256 is minted and verified before the spawn", "evidence_emitted": "Exactly one hash-chained exec-receipt per call on every return path (origin, decision, tier, reasons, argv, cwd, grant_id, policy_sha256, env_keys, exit_code, timed_out, duration_ms, artifact_sha256); an output.jsonl artifact with its sha256 unless the argv is credential-bearing, in which case output is withheld", "failure_behavior": "PolicyError, setup failure, artifact setup failure, grant mismatch and spawn OSError each return decision ERROR with a receipt; DENY and ASK_DECLINED return without spawning; timeout kills the process group (SIGTERM, then SIGKILL after kill_grace_s) and returns TIMEOUT, or ERROR if processes survive. Not guarded: exceptions from journal.append, from mint_grant, or from the load_policy call after the spawn propagate without a receipt", "input_schema": "run(req: CommandRequest(argv tuple, cwd, origin, skill, timeout_s, root), confirm: Optional[(prompt, Classification) -> bool], journal: ExecJournal, stream=None, artifacts_dir=None)", "output_schema": "CommandResult(exit_code, stdout_view, stderr_view, truncated, duration_s, timed_out, artifact_path, artifact_sha256, grant_id, receipt_id, decision in ALLOW | ASK_APPROVED | ASK_DECLINED | DENY | TIMEOUT | ERROR, reasons, stdout/stderr/combined sha256, combined_bytes, combined_tail, artifact_truncated)", "resource_budget": "time_limit(req.timeout_s): min(requested, substrate interactive horizon); output views keep head_chars/tail_chars from the exec policy; the artifact is capped at artifact_max_bytes; scrubbed environment; stdin is DEVNULL; new session", "trust_boundary_crossed": "in-process caller (human / model / skill origin) -> OS child process (shell=False, scrubbed env)"}, "contract_sha256": "84fcbe6caaf64a2c7a032695dd78d4fa7caee6f0d8edaf414f69bdbed99f4e34", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "ba09ca61bd17122fbe89399741f4e9ebb49ae1290a47e3540645f177b6ddf683", "source_git_state": "clean", "source_sha256": "a108dda3364359843defcdddef69726764d4f00e41f44bd7215e1df418269a65", "symbol_defined": true, "test_file_sha256": "a8a3e45ff4bd8cc2844f9931c239453a22bf9778f6601f2d4408bccbd39775bc", "test_git_state": "clean"}, "evidence_sha256": "d237ef5e216fc1778c6388685248635ab4351a1e358a89982b2ee335daa50396", "kind": "exec", "layer": "L5", "node_id": "seam.exec_kernel.run", "shell_false_required": true, "source_path": "osiris_cli/exec_kernel.py", "status": "V", "status_reasons": [], "symbol": "run", "test_path": "tests/test_exec_kernel.py", "title": "Execution kernel: the only subprocess spawn (shell=False)"}, {"contract": {"authorization_context": "True only if the grant is unexpired and hmac.compare_digest matches its digest to the digest of exactly this argv, cwd, env key set and policy sha256. verify_grant does not track reuse; single use holds because run mints and verifies one grant per call", "evidence_emitted": "None directly; a False result makes run write an ERROR receipt", "failure_behavior": "Returns False on expiry or mismatch; run then refuses to spawn", "input_schema": "verify_grant(grant: ExecutionGrant, argv: Sequence[str], cwd: str, env_keys: Sequence[str], sha: str)", "output_schema": "bool", "resource_budget": "None beyond the grant expiry", "trust_boundary_crossed": "none"}, "contract_sha256": "9ed6d26473eae62b7b0f60a8337bc99c28005b95d05f7e7f81ca90357873762f", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "ba09ca61bd17122fbe89399741f4e9ebb49ae1290a47e3540645f177b6ddf683", "source_git_state": "clean", "source_sha256": "a108dda3364359843defcdddef69726764d4f00e41f44bd7215e1df418269a65", "symbol_defined": true, "test_file_sha256": "a8a3e45ff4bd8cc2844f9931c239453a22bf9778f6601f2d4408bccbd39775bc", "test_git_state": "clean"}, "evidence_sha256": "ed8e8069924a5f191261e7f0371dcef4b1c58ea5b75ce9e6a50591ba103e86f3", "kind": "exec", "layer": "L5", "node_id": "seam.exec_kernel.verify_grant", "shell_false_required": true, "source_path": "osiris_cli/exec_kernel.py", "status": "V", "status_reasons": [], "symbol": "verify_grant", "test_path": "tests/test_exec_kernel.py", "title": "Execution grant verification before spawn"}, {"contract": {"authorization_context": "Base: none. Governance: IntentGateMiddleware refuses runs at the runtime policy's blocked_risk_tiers and needs an approval handler answering exactly True at grant_required_risk_tiers; RunRecordMiddleware applies task_context.require against the operator-set permissions of GovernanceConfig", "evidence_emitted": "Base: none. Governance: RunRecordMiddleware writes task_open before and task_close after every run to tasks/task_runs.jsonl (usage, telemetry summary, provenance, refusal counts); EvidenceFirewallMiddleware writes result.governance['evidence'] (decision, findings) from orchestration.evidence_firewall.check_report", "failure_behavior": "The agent pipeline absorbs MiddlewareTermination (keeps context.result, else the termination's result). MiddlewareFailure propagates. RunRecordMiddleware raises MiddlewareFailure when the context is invalid, task_open cannot be written, or task_close cannot be written; other governance middleware raise MiddlewareFailure when RunRecordMiddleware metadata is missing", "input_schema": "async process(context: AgentContext, call_next); context carries agent, messages (List[Message]), run (RunState), session, options, stream, metadata", "output_schema": "None; context.result is the AgentResponse after call_next and may be replaced before returning", "resource_budget": "Base: none. Governance: RunRecordMiddleware mints the BudgetMeter from the risk tier's caps via task_context.budget_for, which only lowers caps given in GovernanceConfig.budget", "trust_boundary_crossed": "L0 Intake (user/operator messages) -> L1 Intent gate -> L2 governed run"}, "contract_sha256": "2bc4956da4006e33649a469ffdc55598854bfb5c62e8d123d6bdc5f9e4b29dd4", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "e4a3727e94d5357c163bdc2c47f4ce6ec08a7c8ebdaa3b1bc8b36a68faa9931e", "source_git_state": "clean", "source_sha256": "040d5cf4a9a14fcf6bc0f3dc760aeb8d7b92a333a3225e8b2868bae36518aa78", "symbol_defined": true, "test_file_sha256": "5c65322120d34f82edf47dd1748d73e4c525bb48d72731202c971cbb506c6435", "test_git_state": "clean"}, "evidence_sha256": "8ada0612b98cdd6e6caef25032afb2d2d0552fffc5774f958547bd5b4ea0a08c", "kind": "agent_middleware", "layer": "L2", "node_id": "seam.runtime.agent_middleware", "shell_false_required": false, "source_path": "osiris_cli/runtime/_middleware.py", "status": "V", "status_reasons": [], "symbol": "AgentMiddleware", "test_path": "tests/test_runtime_middleware.py", "title": "Agent middleware hook around a whole run"}, {"contract": {"authorization_context": "None: the protocol makes no authorization decision", "evidence_emitted": "None directly; the ChatResponse model_id, usage and finish_reason are what ProvenanceChatMiddleware and BudgetChatMiddleware record", "failure_behavior": "Subclasses must implement get_response (ABC). ChatClientError is the declared failure type by convention; the base class does not enforce it", "input_schema": "abstract async get_response(messages: Sequence[Message], *, tools: Sequence[FunctionTool] = (), options: Optional[Mapping] = None); get_streaming_response with the same arguments", "output_schema": "ChatResponse; the default get_streaming_response yields one ChatResponseUpdate per message of the whole response. provider_name and model_id attributes feed telemetry and provenance", "resource_budget": "None in the protocol; budgets are applied by the chat middleware around it", "trust_boundary_crossed": "L2 governed run -> L4 Unpromoted Proposal (model output is untrusted)"}, "contract_sha256": "72ab4ab2a1e4d0c8c677d6388cb5e394dcd0a7e896fe02fddba477e23ad09c51", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "3b81278764868bb6e8e437e1b949d70efa87e26263b427ac8a8de4cbe5767897", "source_git_state": "clean", "source_sha256": "8c2f92142d85cbc7e7dad6fcfda504d6c6fae36cac96807c72072c59b93b22f5", "symbol_defined": true, "test_file_sha256": "3f27b2bdfc240b1e8677ace290c302aaa357d439fbc9c492cd5df1ca7c1e1d3c", "test_git_state": "clean"}, "evidence_sha256": "0d90803035b5f09e82a62a5b1547148726a084f53f96f18f444b6fd29ea67ad8", "kind": "chat_client", "layer": "L4", "node_id": "seam.runtime.chat_client", "shell_false_required": false, "source_path": "osiris_cli/runtime/_clients.py", "status": "V", "status_reasons": [], "symbol": "ChatClient", "test_path": "tests/test_runtime_agent.py", "title": "Abstract chat-client protocol (the runtime's view of a model)"}, {"contract": {"authorization_context": "None: neither the base nor the governance chat middleware (BudgetChatMiddleware, ProvenanceChatMiddleware) makes an authorization decision", "evidence_emitted": "Base: none. Governance: ProvenanceChatMiddleware notes requested_model, actual_model, prompt_sha256, response_sha256, tools_offered and model_mismatch in run.governance['provenance'], copied into task_close usage", "failure_behavior": "The chat pipeline absorbs MiddlewareTermination, so the model call is skipped and the termination result (possibly None) is used; MiddlewareFailure propagates", "input_schema": "async process(context: ChatContext, call_next); context carries client (ChatClient), messages (list), run (RunState), options, tools (offered FunctionTools), session, metadata", "output_schema": "None; context.result is the ChatResponse after call_next", "resource_budget": "Base: none. Governance: BudgetChatMiddleware calls BudgetMeter.begin_step before each model call (stopping the run when the step cap is hit) and charge_tokens with the reported total token count after it", "trust_boundary_crossed": "L2 governed run -> L4 model call (output is an Unpromoted Proposal)"}, "contract_sha256": "23a6b1b144bf62bcf4c9ec62b72344cc3f1bc05f6e2a047992e504863fb69455", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "e4a3727e94d5357c163bdc2c47f4ce6ec08a7c8ebdaa3b1bc8b36a68faa9931e", "source_git_state": "clean", "source_sha256": "040d5cf4a9a14fcf6bc0f3dc760aeb8d7b92a333a3225e8b2868bae36518aa78", "symbol_defined": true, "test_file_sha256": "5c65322120d34f82edf47dd1748d73e4c525bb48d72731202c971cbb506c6435", "test_git_state": "clean"}, "evidence_sha256": "cd16468129d5c4f9229c040607b06dee3bf481af0040d21d11fadaf94e7148ca", "kind": "chat_middleware", "layer": "L4", "node_id": "seam.runtime.chat_middleware", "shell_false_required": false, "source_path": "osiris_cli/runtime/_middleware.py", "status": "V", "status_reasons": [], "symbol": "ChatMiddleware", "test_path": "tests/test_runtime_middleware.py", "title": "Chat middleware hook around every model call"}, {"contract": {"authorization_context": "The abstract base decides nothing. The governance instance ToolPolicyMiddleware (_governance.py), always innermost, checks effects against the run's operator-set permissions, workspace confinement and credential-name patterns for path arguments, governance_scope for write targets, the SYS-025 AST firewall for code arguments, and requires an approval handler answering exactly True for always_require or write tools", "evidence_emitted": "Base: none. Governance: run.governance notes 'tool_calls' (tool, call_id, arguments_sha256), 'refusals' and 'grants'; counts go into the task_close usage of $OSIRIS_HOME/tasks/task_runs.jsonl; TelemetryFunctionMiddleware records spans", "failure_behavior": "The function pipeline lets MiddlewareTermination propagate: the tool loop marks the batch stopped and records the termination result (else a PolicyRefusal). MiddlewareFailure propagates to the caller of Agent.run. Any other exception becomes a function result 'Error: Function failed.' (exception text only with include_detailed_errors). MiddlewarePipeline raises TypeError for objects that are not function middleware", "input_schema": "async process(context: FunctionInvocationContext, call_next: () -> Awaitable[None]); context carries function (the FunctionTool), arguments (dict, already schema-validated by the agent loop, replaceable before call_next), run (RunState shared with the agent and chat pipelines), call_id, session, metadata", "output_schema": "None; the tool's value is context.result after call_next. Middleware may set context.result (e.g. a PolicyRefusal) instead of calling call_next", "resource_budget": "Base: none. Governance: ToolPolicyMiddleware calls BudgetMeter.begin_tool_call per call and ends the run (STOPPED_BUDGET via MiddlewareTermination) when the cap is hit; the agent loop's InvocationConfig (max_function_calls, max_consecutive_errors) applies on top", "trust_boundary_crossed": "L4 Unpromoted Proposal (model-chosen tool call) -> L5 Verify (tool policy) -> tool execution"}, "contract_sha256": "3ddc142c7d4659a57ae19b86c7d3210fc7fcdf29cbceb85fc51e20593e4272be", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "e4a3727e94d5357c163bdc2c47f4ce6ec08a7c8ebdaa3b1bc8b36a68faa9931e", "source_git_state": "clean", "source_sha256": "040d5cf4a9a14fcf6bc0f3dc760aeb8d7b92a333a3225e8b2868bae36518aa78", "symbol_defined": true, "test_file_sha256": "5c65322120d34f82edf47dd1748d73e4c525bb48d72731202c971cbb506c6435", "test_git_state": "clean"}, "evidence_sha256": "29fce0066a49a33fc266a9a333158afba028039c58bd4ed9a18083479b434d48", "kind": "function_middleware", "layer": "L5", "node_id": "seam.runtime.function_middleware", "shell_false_required": false, "source_path": "osiris_cli/runtime/_middleware.py", "status": "V", "status_reasons": [], "symbol": "FunctionMiddleware", "test_path": "tests/test_runtime_middleware.py", "title": "Function middleware hook around every tool call"}, {"contract": {"authorization_context": "FunctionTool authorizes nothing itself: it declares effects, approval_mode and path/write/code parameters that ToolPolicyMiddleware enforces", "evidence_emitted": "None directly; the agent loop turns the value into a function_result Content", "failure_behavior": "ToolError at declaration for a bad name, missing description, unknown effects, path/write/code params that are not string parameters, or write_params without the 'write' effect; TypeError for type hints with no exact JSON schema; ToolArgumentError for schema-invalid arguments, raised before the function runs", "input_schema": "FunctionTool(func, *, name, description, approval_mode ('never_require'|'always_require'), effects (subset of none/read/write/exec/network/hardware), path_params, write_params, code_params, parameters); the JSON schema comes from type hints (schema_from_signature) and is checked by schema_guard; invoke(arguments: Mapping)", "output_schema": "invoke returns the function's value (sync functions run in a worker thread); spec is a tool_shim.ToolSpec(name, description, parameters)", "resource_budget": "None in FunctionTool; the agent loop's InvocationConfig (max_iterations default 10, max_function_calls, max_duration_seconds, max_consecutive_errors default 3) bounds calls", "trust_boundary_crossed": "L4 Unpromoted Proposal (model arguments) -> L5 schema validation -> in-process Python callable"}, "contract_sha256": "b3ec4f897bef770718faf7652abe3b8d9853a867912f9f8ac3cb5e88201979ce", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "105c50b422311dd2c41ed06ecc5ffa78ecfd955a5e2a4db0e8883ee1675f1f09", "source_git_state": "clean", "source_sha256": "30ecad26a7cc724aeac578af644be0e165ccfc2a5083532ca8ca3d044c7f0d89", "symbol_defined": true, "test_file_sha256": "b5c98cfc1d4f66a850ffe2549a374371768d661b43de02576a89d5d8439c56af", "test_git_state": "clean"}, "evidence_sha256": "c98f55c5f8cac15abd30adbc01b621c37a7cff992c3b4c78f6f2f15696640279", "kind": "tool", "layer": "L5", "node_id": "seam.runtime.function_tool", "shell_false_required": false, "source_path": "osiris_cli/runtime/_tools.py", "status": "V", "status_reasons": [], "symbol": "FunctionTool", "test_path": "tests/test_runtime_tools.py", "title": "Typed function exposed to the model as a tool"}, {"contract": {"authorization_context": "runtime_policy.json (schema osiris.runtime-policy.v1: governance_required, blocked_risk_tiers, grant_required_risk_tiers, credential_name_patterns) plus the operator-set GovernanceConfig permissions; Agent(governance=False) raises GovernanceRequiredError while governance_required is true, and a prebuilt stack passed to Agent is rebuilt from its config", "evidence_emitted": "None at build time; the middleware it returns write the task ledger, provenance and evidence-firewall records at run time", "failure_behavior": "build() raises GovernancePolicyError when the policy cannot be read, has the wrong schema, a mistyped key, or unknown risk tiers (fail-closed: no stack, no agent)", "input_schema": "GovernanceStack.build(config: Optional[GovernanceConfig]) (default GovernanceConfig()); reads the runtime policy from config.policy_path or osiris_cli/policy/runtime_policy.json", "output_schema": "GovernanceStack(agent=[RunRecord, TelemetryAgent, IntentGate, EvidenceFirewall], chat=[TelemetryChat, BudgetChat, ProvenanceChat], function_outer=[TelemetryFunction], function_inner=[ToolPolicy], config, policy)", "resource_budget": "None at build time; GovernanceConfig.budget is passed to the task context, where budget_for only lowers the risk tier's caps", "trust_boundary_crossed": "none"}, "contract_sha256": "78af317fd2deafc79607510c4e4944d705efc290353a9f44daa6d660b9bc3902", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "0edceb1e6ad7d297f581d76ac7bb0e6174033857de0fa9d7ff62670afd6fbf2e", "source_git_state": "clean", "source_sha256": "bda19f9a0c231d71c13f7d26c7dd5e36755415dea630c8381b149da5f7015abc", "symbol_defined": true, "test_file_sha256": "ea623530da798e8d63cd191cfe4011e3b52c36451b33023bca1c80b4e95ae4ca", "test_git_state": "clean"}, "evidence_sha256": "53c118f647c396615067f2dd1701ad742460f2b898dc254c482c4a41f880102d", "kind": "governance", "layer": "L2", "node_id": "seam.runtime.governance_stack", "shell_false_required": false, "source_path": "osiris_cli/runtime/_governance.py", "status": "V", "status_reasons": [], "symbol": "GovernanceStack", "test_path": "tests/test_runtime_governance.py", "title": "Governance stack installed first on every agent"}, {"contract": {"authorization_context": "effects=('exec',): ToolPolicyMiddleware refuses it unless the run has run_commands; exec_policy classifies each argv (ALLOW / ASK / DENY) with origin 'model'; ASK goes to config.approval_handler via ask_approval (exactly True approves; no handler declines)", "evidence_emitted": "One exec-receipt per call in the hash-chained exec journal (journal_path, else exec_kernel.default_journal_path()), written by exec_kernel.run; receipt_id returned", "failure_behavior": "ValueError for a malformed argv (becomes a function error result in the agent loop); DENY and declined ASK never spawn; every other outcome is reported in 'decision'", "input_schema": "make_exec_tool(config: GovernanceConfig, *, journal_path=None, timeout_s=None) -> FunctionTool 'run_command'(argv: List[str]); argv must be a non-empty list of non-empty strings; cwd and root are config.root()", "output_schema": "dict: decision, exit_code, stdout (view), stderr (view), timed_out, receipt_id, reasons", "resource_budget": "timeout_s passed as CommandRequest.timeout_s; exec_kernel.time_limit clamps it to the substrate interactive horizon; the tool call also counts against BudgetMeter tool calls", "trust_boundary_crossed": "L4 Unpromoted Proposal (model-chosen argv) -> L5 exec_policy -> OS child process (shell=False)"}, "contract_sha256": "ef245e09090087974e842581655d3be753b9d708bd26a6abe8a1f5e2c23a5ad1", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "0edceb1e6ad7d297f581d76ac7bb0e6174033857de0fa9d7ff62670afd6fbf2e", "source_git_state": "clean", "source_sha256": "bda19f9a0c231d71c13f7d26c7dd5e36755415dea630c8381b149da5f7015abc", "symbol_defined": true, "test_file_sha256": "ea623530da798e8d63cd191cfe4011e3b52c36451b33023bca1c80b4e95ae4ca", "test_git_state": "clean"}, "evidence_sha256": "3a1aab6cfe779deac1b142c165de6fd3dbf0bd17f30f93aed68adbf42bdd822f", "kind": "exec", "layer": "L5", "node_id": "seam.runtime.make_exec_tool", "shell_false_required": true, "source_path": "osiris_cli/runtime/_governance.py", "status": "V", "status_reasons": [], "symbol": "make_exec_tool", "test_path": "tests/test_runtime_governance.py", "title": "run_command tool routed through exec_policy and exec_kernel"}, {"contract": {"authorization_context": "None in the client; it reads no credentials. Any provider credentials are the provider object's concern", "evidence_emitted": "None directly; the returned model_id and token usage feed provenance and budget middleware", "failure_behavior": "Raises ChatClientError when the provider response has an error or is not successful, when tool calls are malformed (ToolCallError from tool_shim.normalize), or when a stream fails or ends with an unmapped finish reason; ValueError for an unknown flavor", "input_schema": "ProviderChatClient(provider, *, model=None, flavor=None ('ollama'|'openai', inferred from the provider class name), temperature=0.2, max_tokens=1024, timeout=60.0); get_response(messages, tools, options) translated by to_request into a ProviderRequest with tool_shim.wire_tools", "output_schema": "ChatResponse with one assistant Message (text plus function calls normalized by tool_shim.normalize), model_id (provider's reported model, else the requested one), finish_reason, UsageDetails, response_id; streaming yields text-only ChatResponseUpdates", "resource_budget": "timeout (default 60.0 s), max_tokens (default 1024) and temperature are passed in the ProviderRequest; enforcing them is up to the provider. Blocking provider calls run in a worker thread", "trust_boundary_crossed": "L2 governed run -> model provider process (local Ollama or OpenAI-compatible server) -> L4 Unpromoted Proposal"}, "contract_sha256": "9610340829204270d6e41c29ca7c19e9a025fe15c0195d0180c18e15a7aaabf4", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "a2da095604b074c76d636783cf52c34849089476183064f74095428fb6dabb91", "source_git_state": "clean", "source_sha256": "8c2f92142d85cbc7e7dad6fcfda504d6c6fae36cac96807c72072c59b93b22f5", "symbol_defined": true, "test_file_sha256": "4f011b060bdea24a2eb6e5c11bb22e91b8168306cd7237b2f4d3b66bf54193bb", "test_git_state": "clean"}, "evidence_sha256": "e01fc869a20920b0115265bb8528980167d02c75ec6b2c9ec1fa1974641e6fab", "kind": "chat_client", "layer": "L4", "node_id": "seam.runtime.provider_chat_client", "shell_false_required": false, "source_path": "osiris_cli/runtime/_clients.py", "status": "V", "status_reasons": [], "symbol": "ProviderChatClient", "test_path": "tests/test_runtime_clients.py", "title": "Chat client wrapping an osiris_cli.providers provider"}, {"contract": {"authorization_context": "None at build time; the governance object is stored and handed to Workflow. A run given a GovernanceConfig applies the intent gate (blocked / grant-required risk tiers) in _Governor.open; hand-built workflows without governance run without a task record", "evidence_emitted": "None at build time. Governed runs write a 'workflow' task_open/task_close to tasks/task_runs.jsonl and pass text outputs through the evidence firewall", "failure_behavior": "build() raises WorkflowError for a missing start executor, an executor with no handler, executors unreachable from the start, or two fan-in groups on one target; TypeError for items that are neither Executor nor Agent; ValueError when max_supersteps is not a positive int. No build-time check that edge message types match handlers", "input_schema": "WorkflowBuilder(name='workflow', start_executor=None, max_supersteps=100, checkpoint_storage=None, governance=None); executors are Executor instances or Agents (wrapped in AgentExecutor); edges via add_edge, add_fan_out_edges, add_fan_in_edges, add_switch_case_edge_group, add_chain", "output_schema": "build() -> Workflow (executors, start id, edges, max_supersteps, checkpoint storage, governance)", "resource_budget": "max_supersteps (default DEFAULT_MAX_SUPERSTEPS = 100) caps supersteps per run; a governed run charges one BudgetMeter step per superstep", "trust_boundary_crossed": "none"}, "contract_sha256": "290d947feb73a32510e4135d68a898c55c1e8364f39e2644569392c01951dd45", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "c16189b1b1bf79d23baaa2bde11717e7db17a595f16fac4c754785a147c24d5a", "source_git_state": "clean", "source_sha256": "cf3052afed03169bbd26aa0257f5538bca9b0baa4b9968184e745ae2fc02ba6d", "symbol_defined": true, "test_file_sha256": "1ba336a9553a72100a55e704406e0ac1284429b282a4892fc7106b77de8161e7", "test_git_state": "clean"}, "evidence_sha256": "aa5af39bd9098be9280c3c8adad7938cca4b9ffe1027007fbbec1b2530c5aeb9", "kind": "workflow", "layer": "L2", "node_id": "seam.runtime.workflow_builder", "shell_false_required": false, "source_path": "osiris_cli/runtime/_workflows.py", "status": "V", "status_reasons": [], "symbol": "WorkflowBuilder", "test_path": "tests/test_runtime_workflows.py", "title": "Workflow graph builder"}, {"device_class_id": "node_alpha_fold8", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "e5fc766ebae3e415425fc14fb28597f394d1e6a55bf19909c0bcf48d6be1632f", "source_git_state": "clean", "source_sha256": "17a7673abfb1fabdfdc5a1cca71b1bb926494498ed79609e40dd4fdfc742916a", "symbol_defined": true, "test_file_sha256": "53c52447626a981b0fbba943bd3bb14c89bef283361de00e305237e93af5b5f0", "test_git_state": "untracked"}, "evidence_sha256": "c2ed481ae13a8fa33270525cf10be8512fd642ca3eb58acaaa3d8a7971e3b511", "layer": "SUBSTRATE", "node_id": "substrate.node_alpha", "source_path": "osiris_cli/key_sync.py", "status": "V", "status_reasons": [], "substrate_role": "mobile_edge_alpha", "symbol": "describe_alpha_device", "test_path": "tests/test_arch_substrate_topology.py", "title": "Node Alpha handset descriptor (SM-F971U1 / Termux, separate stable_device_id)"}, {"evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "e5fc766ebae3e415425fc14fb28597f394d1e6a55bf19909c0bcf48d6be1632f", "source_git_state": "clean", "source_sha256": "9e4f3489e9a7553e6868370604e3a4a14efb9db7240354b043bedadea4e7188a", "symbol_defined": true, "test_file_sha256": "53c52447626a981b0fbba943bd3bb14c89bef283361de00e305237e93af5b5f0", "test_git_state": "untracked"}, "evidence_sha256": "00452597c994a265f8cb62b20cf1e8d4897455de2d22018493fe9907616bf1c8", "layer": "SUBSTRATE", "node_id": "substrate.node_beta", "source_path": "osiris_hardware_mesh.py", "status": "V", "status_reasons": [], "substrate_role": "workstation_beta", "symbol": "HardwareMeshDetector.detect", "test_path": "tests/test_arch_substrate_topology.py", "title": "Node Beta workstation / WSL2 4-tier RAM and GPU substrate"}, {"allowed": true, "direction": "forward", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "ee4be7f71f4f03cb5038d2c399a6c7cc5378485be623dcad2a47fccff2859ae9", "source_git_state": "clean", "source_sha256": "ac32a29fef5841572330617db6786cdbb6cc0a96409bbcc5770707fcee4a5a4e", "symbol_defined": true, "test_file_sha256": "17ba713404a0f515f19ff16a857d6636d39b1a9200fb3163af2230031b659291", "test_git_state": "clean"}, "evidence_sha256": "d8787c8269c0eff0854d237ce76c0cfa4d67bcd6f01fce55a492951d97c78947", "host": "127.0.0.1", "layer": "SUBSTRATE", "node_id": "substrate.tunnel.8022", "port": 8022, "scope": "adb_forward_loopback", "source_path": "osiris_cli/sync_bridge.py", "status": "V", "status_reasons": [], "symbol": "DualNodeSyncBridge.check_ssh_listener", "test_path": "tests/test_github_and_sync_bridges.py", "title": "Loopback tunnel forward 127.0.0.1:8022 (Termux sshd)"}, {"allowed": true, "direction": "forward", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "a79be474e49158dfcc78c03eb846696c2272783a7b82e0e3df3f89f07be4ec28", "source_git_state": "clean", "source_sha256": "c92be850bca7c8d8f97866de079d0e1732722f5753f82dbc7b531b47e1ac6d2d", "symbol_defined": true, "test_file_sha256": "4b5e8fcd7ec6ef86604d0a0b66a56e95a0d359d91e8c3c3f0f218db72e30e847", "test_git_state": "clean"}, "evidence_sha256": "1d07e82254bd93eba28d351ef765f2be744e0ce2d41b09119a754ea6de35bcb8", "host": "127.0.0.1", "layer": "SUBSTRATE", "node_id": "substrate.tunnel.8080", "port": 8080, "scope": "adb_forward_loopback", "source_path": "osiris_cli/edge_provisioner.py", "status": "V", "status_reasons": [], "symbol": "discover_edge_topology", "test_path": "tests/test_edge_provisioning_and_e0_e3.py", "title": "Loopback tunnel forward 127.0.0.1:8080 (Node Alpha edge bridge)"}, {"allowed": false, "direction": "none", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "418277f68d6c4734be72eae3222b03a66f4874e6fd5293f11a4e0e56d2bc4d59", "source_git_state": "clean", "source_sha256": "f70c361a9fa4b9d589446ccccb831374ca9d16950cad197dfeaefa6d82a128f3", "symbol_defined": true, "test_file_sha256": "5780a0a1849c1769dd8df55d77c204339db1c2870676a60ca300c76281e01fc5", "test_git_state": "clean"}, "evidence_sha256": "74bbb8c4fea2d46fb933a2b7c6d8df525c93422453e477c19c62d0d9f8e1246b", "host": "127.0.0.1", "layer": "SUBSTRATE", "node_id": "substrate.tunnel.8765", "port": 8765, "scope": "handset_local_only", "source_path": "osiris_cli/ide_api.py", "status": "V", "status_reasons": [], "symbol": "serve", "test_path": "tests/test_ide_api.py", "title": "Loopback tunnel none 127.0.0.1:8765 (OSIRIS IDE API)"}, {"allowed": true, "direction": "reverse", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "95d828c22adf689ad1521d53e480cfa8eeced2dee5aec8caca6bfaf5103a2f0a", "source_git_state": "clean", "source_sha256": "ed4b48ac2ed5575baae296dc6a86def23e6c721a60f9a6b59b5daa75825c4ddb", "symbol_defined": true, "test_file_sha256": "a63c812cdc1ca7773ea95aee77646b701f7433fa57f173179e51bf576f4f20ba", "test_git_state": "clean"}, "evidence_sha256": "44bbf963eb40f9a56f84a2f75d4ec4301d069557ccd46672e5ce7ae0da1adb84", "host": "127.0.0.1", "layer": "SUBSTRATE", "node_id": "substrate.tunnel.8788", "port": 8788, "scope": "adb_reverse_loopback", "source_path": "osiris_cli/execution_capsule.py", "status": "V", "status_reasons": [], "symbol": "dispatch_capsule_cli", "test_path": "tests/test_rc1_rfc8785_and_capsule.py", "title": "Loopback tunnel reverse 127.0.0.1:8788 (OSIRIS capsule bridge)"}, {"allowed": true, "direction": "reverse", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "c2cda8db80d3b162c699e03d4334caa80318b145d6c2ee641863597665ed0891", "source_git_state": "clean", "source_sha256": "e935a9cf3fa7a9cc57b6bebd6563bf875c679b827626d15f136cd6ad7c072733", "symbol_defined": true, "test_file_sha256": "d464a496e96e31cd4c108920e51d9ed108552f0d9d80a59a8c07fc23cb10e259", "test_git_state": "clean"}, "evidence_sha256": null, "host": "127.0.0.1", "layer": "SUBSTRATE", "node_id": "substrate.tunnel.8790", "port": 8790, "scope": "adb_reverse_loopback", "source_path": "osiris_cli/mobile_cli_worker.py", "status": "B", "status_reasons": ["failing receipt for tests/test_mobile_cli_worker.py: exit_code=1 failed=1 errors=0"], "symbol": "create_server", "test_path": "tests/test_mobile_cli_worker.py", "title": "Loopback tunnel reverse 127.0.0.1:8790 (OSIRIS mobile CLI worker)"}, {"checklist_id": "S1", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "6d9d98e4d0266233d9451a8c83ec8f34120f52ceb5e7e8d84bf8c41e6a9d5069", "source_git_state": "clean", "source_sha256": "d1f2de7cd71f1eba7d1b3eec0a984a3304e11e6368bc1bdbd8f50f0fec5ef355", "symbol_defined": true, "test_file_sha256": "653c6d890d9898b014042b799f6625afce6944a27f84342b7a78e639f4f5d3c2", "test_git_state": "clean"}, "evidence_sha256": "58c15b4fa2462712de7790c87efed245457337d28219e22ae0d84a9559a1f0d5", "layer": "SYNC", "node_id": "sync.S1", "requirement": "Report Android KeyInfo.getSecurityLevel() honestly; software-backed APP_PRIVATE_SOFTWARE_ED25519 keys must always assert hardware_backed=false.", "source_path": "osiris_cli/vaultmind_gate.py", "status": "V", "status_reasons": [], "symbol": "KeyStorageAttestation", "test_path": "tests/test_vaultmind_pqc_pipeline.py", "title": "S1: Truthful key security level"}, {"checklist_id": "S2", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": null, "source_git_state": "unknown", "source_sha256": null, "symbol_defined": false, "test_file_sha256": null, "test_git_state": "unknown"}, "evidence_sha256": null, "external_module": "osiris_governance.alpha_beta_sync", "layer": "SYNC", "node_id": "sync.S2", "requirement": "Require mutual cryptographic peer authentication between Node Alpha and Node Beta for osiris.sync.v1 transfers.", "source_path": "", "status": "U", "status_reasons": ["no in-repo source_path and no test_path: nothing checkable"], "symbol": "", "test_path": "", "title": "S2: Mutual authentication"}, {"checklist_id": "S3", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": null, "source_git_state": "unknown", "source_sha256": null, "symbol_defined": false, "test_file_sha256": null, "test_git_state": "unknown"}, "evidence_sha256": null, "external_module": "osiris_governance.alpha_beta_sync", "layer": "SYNC", "node_id": "sync.S3", "requirement": "Bind osiris.sync.v1 sync envelopes to the verified ledger chain tip so replayed or truncated sequences fail closed.", "source_path": "", "status": "U", "status_reasons": ["no in-repo source_path and no test_path: nothing checkable"], "symbol": "", "test_path": "", "title": "S3: Chain-tip replay defense"}, {"checklist_id": "S4", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": null, "source_git_state": "unknown", "source_sha256": null, "symbol_defined": false, "test_file_sha256": null, "test_git_state": "unknown"}, "evidence_sha256": null, "external_module": "osiris_governance.alpha_beta_sync", "layer": "SYNC", "node_id": "sync.S4", "requirement": "Encode high-precision timestamp_ns and monotonic_nonce as decimal strings to preserve IEEE-754 / RFC 8785 integer precision across substrates.", "source_path": "", "status": "U", "status_reasons": ["no in-repo source_path and no test_path: nothing checkable"], "symbol": "", "test_path": "", "title": "S4: Decimal-string timestamp_ns / monotonic_nonce"}, {"checklist_id": "S5", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "f786854113ae52625f80e8069021a5aa97d20759ace45a97eb9b8a3dde675a60", "source_git_state": "clean", "source_sha256": "60dcad6874f48a266f1ce9d16ca9e1150877b16bfc96eebda54dbb7a8d0b9120", "symbol_defined": true, "test_file_sha256": "3c09f7976f3bd28a68d4a4edf6d999f1362a46bd49e0f8ee4e335059fd932f14", "test_git_state": "clean"}, "evidence_sha256": "52a6ce31000c33ca1a28b264f3b35a8a515ebfdeffc8f6da0e32aac8a6b63236", "layer": "SYNC", "node_id": "sync.S5", "requirement": "Isolate inconclusive or conflicting sync/promotion candidates in a fail-closed quarantine queue requiring explicit human operator resolution.", "source_path": "osiris_cli/quarantine.py", "status": "V", "status_reasons": [], "symbol": "QuarantineQueue", "test_path": "tests/test_wave2_capabilities.py", "title": "S5: Conflict quarantine"}, {"checklist_id": "S6", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": null, "source_git_state": "unknown", "source_sha256": null, "symbol_defined": false, "test_file_sha256": null, "test_git_state": "unknown"}, "evidence_sha256": null, "external_module": "osiris_governance.alpha_beta_sync_store", "layer": "SYNC", "node_id": "sync.S6", "requirement": "Stage incoming cross-substrate bundles under $OSIRIS_HOME/.quarantine/\u003csha256_prefix>/ before manifest and AST inspection.", "source_path": "", "status": "U", "status_reasons": ["no in-repo source_path and no test_path: nothing checkable"], "symbol": "", "test_path": "", "title": "S6: Quarantine prefix staging ($OSIRIS_HOME/.quarantine/\u003csha256_prefix>/)"}, {"checklist_id": "S7", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": null, "source_git_state": "unknown", "source_sha256": null, "symbol_defined": false, "test_file_sha256": null, "test_git_state": "unknown"}, "evidence_sha256": null, "external_module": "osiris_governance.alpha_beta_sync", "layer": "SYNC", "node_id": "sync.S7", "requirement": "Support rollback to a prior verified revision without stripping or invalidating enrolled node certificates and key bindings.", "source_path": "", "status": "U", "status_reasons": ["no in-repo source_path and no test_path: nothing checkable"], "symbol": "", "test_path": "", "title": "S7: Cert-preserving rollback"}, {"checklist_id": "S8", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "542c57ccf6209e7ee24553e81b04958cd06d758d59dd184a7302d8134a814084", "source_git_state": "clean", "source_sha256": "dc85396100ada8e8a9654a36633aa95da3a9ed55e9e059d7fb7e32181dda00fa", "symbol_defined": true, "test_file_sha256": "299e84d3ce7af89580685c1e07ef24e9edbed11b7137f03d058865f270946f74", "test_git_state": "clean"}, "evidence_sha256": "2f3e9da8ea9d608ebcf06a998539bd07b36fc97408c86d981222f2d4db765a7a", "layer": "SYNC", "node_id": "sync.S8", "requirement": "Refuse reading, hashing, or staging secret-matching files (.env*, *apikey*.json, *.pem, *.key) and database connection URIs.", "source_path": "osiris_cli/sync/cli.py", "status": "V", "status_reasons": [], "symbol": "FORBIDDEN_SECRET_PATTERNS", "test_path": "tests/test_sync_cli.py", "title": "S8: Default-deny secret exclusion"}, {"checklist_id": "S9", "evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "ab65dfb1cb41a99ec06578112facf8c0818c73e76e52f34c77cece081ff7facd", "source_git_state": "clean", "source_sha256": "a7e45de69814cc2cd63b56d33db748eb49c5665d84dcfc5c252a7439db50e835", "symbol_defined": true, "test_file_sha256": "7700e54cad0f7759e42914963145577fb10015bf811febff7e87cffdec8c8caa", "test_git_state": "clean"}, "evidence_sha256": "db8c06ac3610d5043ad46c2d49f451c90425c80a48c3b2a05acb5f7ad1457f94", "layer": "SYNC", "node_id": "sync.S9", "requirement": "Require RFC 8785 canonical digest verification and SYS-025 fail-closed AST / placeholder rejection before promoting cross-node payloads.", "source_path": "payload_gate.py", "status": "V", "status_reasons": [], "symbol": "check_payload", "test_path": "tests/test_production_synth_and_r0_r4.py", "title": "S9: Pre-promotion RFC 8785 + SYS-025 AST check"}, {"evidence": {"commit_sha": "0ec969d4bb3c396035ddfef5dba6a7509623c4d7", "receipt_sha256": "542c57ccf6209e7ee24553e81b04958cd06d758d59dd184a7302d8134a814084", "source_git_state": "clean", "source_sha256": "dc85396100ada8e8a9654a36633aa95da3a9ed55e9e059d7fb7e32181dda00fa", "symbol_defined": true, "test_file_sha256": "299e84d3ce7af89580685c1e07ef24e9edbed11b7137f03d058865f270946f74", "test_git_state": "clean"}, "evidence_sha256": "8970ed220abcf94f402a5a921535364bb3bb1b9fa1aede3470f4b8959e72c84d", "governance_pin": {"commit": "91412450699f7d632382fa9b335a2fac8b540187", "module": "osiris_governance.alpha_beta_sync", "package": "osiris-governance", "protocol": "osiris.sync.v1", "short": "91412450", "store_module": "osiris_governance.alpha_beta_sync_store"}, "layer": "SYNC", "node_id": "sync.governance_pin", "pyproject_pin": {"commit": "91412450699f7d632382fa9b335a2fac8b540187", "found": true, "line": 91, "matches_governance_pin": true, "package": "osiris-governance", "raw_spec": "\"osiris-governance @ git+https://github.com/quantum-osiris/osiris-governance.git@91412450699f7d632382fa9b335a2fac8b540187\",  # 0.2.0 + osiris.sync.v1 durable store", "short": "91412450", "source_path": "pyproject.toml"}, "source_path": "osiris_cli/sync/cli.py", "status": "V", "status_reasons": [], "symbol": "run_sync_command", "test_path": "tests/test_sync_cli.py", "title": "osiris-governance pin (91412450) for osiris.sync.v1"}], "principle": "proposal → test → critique → benchmark → audit → promote / quarantine / reject → ledger", "receipts": {"tests/test_arch_substrate_topology.py": {"collected": 8, "exit_code": 0, "failed": 0, "passed": 8, "receipt_sha256": "e5fc766ebae3e415425fc14fb28597f394d1e6a55bf19909c0bcf48d6be1632f"}, "tests/test_audit_remediation.py": {"collected": 8, "exit_code": 0, "failed": 0, "passed": 8, "receipt_sha256": "45c317b8d0a264bfed899e01b19934f554c8c2c8ca2c34b63a3d282800947c72"}, "tests/test_checkpoint2_security_hardening.py": {"collected": 43, "exit_code": 0, "failed": 0, "passed": 43, "receipt_sha256": "af8bb3a6fead2bcbf472596c354dfe164fc23cc50a6f3943b6be80bf40223b41"}, "tests/test_claims.py": {"collected": 146, "exit_code": 0, "failed": 0, "passed": 146, "receipt_sha256": "3eba1840984a09222be295c3b55c28cf3b6095d95465e6c62b75ee13ebc2b984"}, "tests/test_code_agent.py": {"collected": 32, "exit_code": 0, "failed": 0, "passed": 32, "receipt_sha256": "b14cc22404912bea5c29b0e1f2cd811340ad12f4ee97e7ce9f0e87482866c2b0"}, "tests/test_contracts_and_s26_cartographer.py": {"collected": 3, "exit_code": 1, "failed": 1, "passed": 2, "receipt_sha256": "eff318dc86d8103af89aebe05187ab05d90e1f890648c4987724194108df465d"}, "tests/test_edge_provisioning_and_e0_e3.py": {"collected": 9, "exit_code": 0, "failed": 0, "passed": 9, "receipt_sha256": "a79be474e49158dfcc78c03eb846696c2272783a7b82e0e3df3f89f07be4ec28"}, "tests/test_exec_kernel.py": {"collected": 21, "exit_code": 0, "failed": 0, "passed": 21, "receipt_sha256": "ba09ca61bd17122fbe89399741f4e9ebb49ae1290a47e3540645f177b6ddf683"}, "tests/test_genome_ledger_locks.py": {"collected": 3, "exit_code": 0, "failed": 0, "passed": 3, "receipt_sha256": "19260a8ff386041fb26d4b84a36284fd86513ec620984e3a9ee853ccae4e4eec"}, "tests/test_genome_ledger_supersession.py": {"collected": 14, "exit_code": 0, "failed": 0, "passed": 13, "receipt_sha256": "2dc01df75479bc7460e9bd9c6dd1779cae39273a7182615e0df8edba957a4bb2"}, "tests/test_github_and_sync_bridges.py": {"collected": 10, "exit_code": 0, "failed": 0, "passed": 10, "receipt_sha256": "ee4be7f71f4f03cb5038d2c399a6c7cc5378485be623dcad2a47fccff2859ae9"}, "tests/test_ide_api.py": {"collected": 41, "exit_code": 0, "failed": 0, "passed": 40, "receipt_sha256": "418277f68d6c4734be72eae3222b03a66f4874e6fd5293f11a4e0e56d2bc4d59"}, "tests/test_intent_risk.py": {"collected": 54, "exit_code": 0, "failed": 0, "passed": 54, "receipt_sha256": "80599545f1788a4a24d8854d1ad4ef8a3fdf88b66f31d05d0d0c24d40879c8d0"}, "tests/test_knowledge_notes.py": {"collected": 5, "exit_code": 0, "failed": 0, "passed": 5, "receipt_sha256": "91bb773e41fcd762f4fecf36009908b8635564255c31974acc3c365453e42545"}, "tests/test_living.py": {"collected": 47, "exit_code": 0, "failed": 0, "passed": 47, "receipt_sha256": "9993ce5a8d586251d895dd60f0bc54b887063ba117f896c20898c061ac7107c4"}, "tests/test_mobile_cli_worker.py": {"collected": 2, "exit_code": 1, "failed": 1, "passed": 1, "receipt_sha256": "c2cda8db80d3b162c699e03d4334caa80318b145d6c2ee641863597665ed0891"}, "tests/test_paste_learning.py": {"collected": 14, "exit_code": 0, "failed": 0, "passed": 14, "receipt_sha256": "71be4206b1a183a2fdf2d2cd99d6c1d0941f4f28a4554192985501e6f2a5eac9"}, "tests/test_prepost.py": {"collected": 6, "exit_code": 0, "failed": 0, "passed": 6, "receipt_sha256": "3eddf136fa2ebe90535edbf215b070d17e2f3f74b18bae4c9efd3cbeab3a28fd"}, "tests/test_probes.py": {"collected": 9, "exit_code": 0, "failed": 0, "passed": 9, "receipt_sha256": "e0ed30362c6e66d497b13f53e8abd0f57230e8d6e03d2f368bcbc0bb58be73e1"}, "tests/test_production_synth_and_r0_r4.py": {"collected": 15, "exit_code": 0, "failed": 0, "passed": 15, "receipt_sha256": "ab65dfb1cb41a99ec06578112facf8c0818c73e76e52f34c77cece081ff7facd"}, "tests/test_promotion_gate.py": {"collected": 39, "exit_code": 0, "failed": 0, "passed": 39, "receipt_sha256": "a908542d93ea16097bdac4dda9a30af7898ebc10028215936cf52035af519d9d"}, "tests/test_rc1_rfc8785_and_capsule.py": {"collected": 9, "exit_code": 0, "failed": 0, "passed": 9, "receipt_sha256": "95d828c22adf689ad1521d53e480cfa8eeced2dee5aec8caca6bfaf5103a2f0a"}, "tests/test_routing_and_codebase_visibility.py": {"collected": 4, "exit_code": 0, "failed": 0, "passed": 4, "receipt_sha256": "23bed8ffca0d011ac992a5e752eefeeb124f2a56e0387dd6fb8f57950df7662d"}, "tests/test_run_record_resolve.py": {"collected": 4, "exit_code": 0, "failed": 0, "passed": 4, "receipt_sha256": "7390e6a95f6c3fb236b1c2d3a4d6196bf690967c0ae3e4d3fbc9e5a0d3783027"}, "tests/test_runtime_agent.py": {"collected": 16, "exit_code": 0, "failed": 0, "passed": 16, "receipt_sha256": "3b81278764868bb6e8e437e1b949d70efa87e26263b427ac8a8de4cbe5767897"}, "tests/test_runtime_clients.py": {"collected": 13, "exit_code": 0, "failed": 0, "passed": 13, "receipt_sha256": "a2da095604b074c76d636783cf52c34849089476183064f74095428fb6dabb91"}, "tests/test_runtime_governance.py": {"collected": 36, "exit_code": 0, "failed": 0, "passed": 36, "receipt_sha256": "0edceb1e6ad7d297f581d76ac7bb0e6174033857de0fa9d7ff62670afd6fbf2e"}, "tests/test_runtime_middleware.py": {"collected": 10, "exit_code": 0, "failed": 0, "passed": 10, "receipt_sha256": "e4a3727e94d5357c163bdc2c47f4ce6ec08a7c8ebdaa3b1bc8b36a68faa9931e"}, "tests/test_runtime_tools.py": {"collected": 13, "exit_code": 0, "failed": 0, "passed": 13, "receipt_sha256": "105c50b422311dd2c41ed06ecc5ffa78ecfd955a5e2a4db0e8883ee1675f1f09"}, "tests/test_runtime_workflows.py": {"collected": 20, "exit_code": 0, "failed": 0, "passed": 20, "receipt_sha256": "c16189b1b1bf79d23baaa2bde11717e7db17a595f16fac4c754785a147c24d5a"}, "tests/test_sync_cli.py": {"collected": 5, "exit_code": 0, "failed": 0, "passed": 3, "receipt_sha256": "542c57ccf6209e7ee24553e81b04958cd06d758d59dd184a7302d8134a814084"}, "tests/test_task_budgets.py": {"collected": 41, "exit_code": 0, "failed": 0, "passed": 41, "receipt_sha256": "9205f8f90f011b700f2a80970fcf40c617c47fb0c5a011b08e0daf3650b17b24"}, "tests/test_task_context.py": {"collected": 41, "exit_code": 0, "failed": 0, "passed": 41, "receipt_sha256": "4c5cf76c493865ba2b496f239625158341955bc637cce3af2e444e1d63f32b4f"}, "tests/test_typeahead_capture.py": {"collected": 6, "exit_code": 0, "failed": 0, "passed": 6, "receipt_sha256": "41f74ea5dec2c7d6828a058889a23cdd6826c0efa1912874fca71bb7b55163df"}, "tests/test_vaultmind_pqc_pipeline.py": {"collected": 5, "exit_code": 0, "failed": 0, "passed": 5, "receipt_sha256": "6d9d98e4d0266233d9451a8c83ec8f34120f52ceb5e7e8d84bf8c41e6a9d5069"}, "tests/test_wave1_gates.py": {"collected": 31, "exit_code": 0, "failed": 0, "passed": 31, "receipt_sha256": "60a28a74c5474c0f653e8d0c3efbff8867c96025399ea5b120de02a011d8a8a8"}, "tests/test_wave2_capabilities.py": {"collected": 11, "exit_code": 0, "failed": 0, "passed": 11, "receipt_sha256": "f786854113ae52625f80e8069021a5aa97d20759ace45a97eb9b8a3dde675a60"}}, "schema": "osiris.architecture_manifest.v1", "seam_audit": [], "status_counts": {"B": 4, "I": 2, "P": 0, "U": 5, "V": 50}, "status_legend": {"B": "Broken: the bound test receipt is failing, or a declared path is unsafe or secret-pattern", "I": "Implemented, not verified: source and symbol exist, but the receipt / commit binding is missing or stale", "P": "Proposed / not built: the declared source file or symbol does not exist", "U": "Unknown: malformed node spec, or no in-repo source and nothing checkable", "V": "Verified: source and symbol exist, a passing receipt (collected > 0) is bound to the current test-file bytes and to a commit at which the source file is clean"}, "substrate": {"checklist_audit": [{"external_module": "", "id": "S1", "in_repo": true, "source_exists": true, "source_path": "osiris_cli/vaultmind_gate.py", "symbol": "KeyStorageAttestation", "symbol_exists": true, "test_exists": true, "test_path": "tests/test_vaultmind_pqc_pipeline.py", "title": "Truthful key security level"}, {"external_module": "osiris_governance.alpha_beta_sync", "id": "S2", "in_repo": false, "source_exists": false, "source_path": "", "symbol": "", "symbol_exists": false, "test_exists": false, "test_path": "", "title": "Mutual authentication"}, {"external_module": "osiris_governance.alpha_beta_sync", "id": "S3", "in_repo": false, "source_exists": false, "source_path": "", "symbol": "", "symbol_exists": false, "test_exists": false, "test_path": "", "title": "Chain-tip replay defense"}, {"external_module": "osiris_governance.alpha_beta_sync", "id": "S4", "in_repo": false, "source_exists": false, "source_path": "", "symbol": "", "symbol_exists": false, "test_exists": false, "test_path": "", "title": "Decimal-string timestamp_ns / monotonic_nonce"}, {"external_module": "", "id": "S5", "in_repo": true, "source_exists": true, "source_path": "osiris_cli/quarantine.py", "symbol": "QuarantineQueue", "symbol_exists": true, "test_exists": true, "test_path": "tests/test_wave2_capabilities.py", "title": "Conflict quarantine"}, {"external_module": "osiris_governance.alpha_beta_sync_store", "id": "S6", "in_repo": false, "source_exists": false, "source_path": "", "symbol": "", "symbol_exists": false, "test_exists": false, "test_path": "", "title": "Quarantine prefix staging ($OSIRIS_HOME/.quarantine/\u003csha256_prefix>/)"}, {"external_module": "osiris_governance.alpha_beta_sync", "id": "S7", "in_repo": false, "source_exists": false, "source_path": "", "symbol": "", "symbol_exists": false, "test_exists": false, "test_path": "", "title": "Cert-preserving rollback"}, {"external_module": "", "id": "S8", "in_repo": true, "s8_secret_coverage": {"all_required_filenames_covered": true, "db_uris_covered": false, "gaps": ["FORBIDDEN_SECRET_PATTERNS matches filenames only and does not screen DB URIs (postgres://, postgresql://, mysql://, mongodb://, redis://)"], "pattern_count": 18, "patterns_found": true, "required_patterns": {"*.key": true, "*.pem": true, "*apikey*.json": true, ".env*": true, ".env.*": true}}, "source_exists": true, "source_path": "osiris_cli/sync/cli.py", "symbol": "FORBIDDEN_SECRET_PATTERNS", "symbol_exists": true, "test_exists": true, "test_path": "tests/test_sync_cli.py", "title": "Default-deny secret exclusion"}, {"external_module": "", "id": "S9", "in_repo": true, "source_exists": true, "source_path": "payload_gate.py", "symbol": "check_payload", "symbol_exists": true, "test_exists": true, "test_path": "tests/test_production_synth_and_r0_r4.py", "title": "Pre-promotion RFC 8785 + SYS-025 AST check"}], "governance_pin": {"commit": "91412450699f7d632382fa9b335a2fac8b540187", "module": "osiris_governance.alpha_beta_sync", "package": "osiris-governance", "protocol": "osiris.sync.v1", "short": "91412450", "store_module": "osiris_governance.alpha_beta_sync_store"}, "installed_governance": {"commit": "78b1fbe481df98ec14ae92ca73c7feb43d372714", "installed": true, "matches_pin": false, "mismatch_reasons": ["installed commit 78b1fbe4 != pinned 91412450", "missing module osiris_governance.alpha_beta_sync", "missing store module osiris_governance.alpha_beta_sync_store"], "module_available": false, "package": "osiris-governance", "pinned_commit": "91412450699f7d632382fa9b335a2fac8b540187", "pinned_short": "91412450", "short": "78b1fbe4", "store_module_available": false, "version": "0.2.0"}, "loopback_tunnels": [{"allowed": true, "direction": "forward", "host": "127.0.0.1", "port": 8022, "scope": "adb_forward_loopback", "service": "Termux sshd", "source_path": "osiris_cli/sync_bridge.py", "symbol": "DualNodeSyncBridge.check_ssh_listener"}, {"allowed": true, "direction": "forward", "host": "127.0.0.1", "port": 8080, "scope": "adb_forward_loopback", "service": "Node Alpha edge bridge", "source_path": "osiris_cli/edge_provisioner.py", "symbol": "discover_edge_topology"}, {"allowed": true, "direction": "reverse", "host": "127.0.0.1", "port": 8788, "scope": "adb_reverse_loopback", "service": "OSIRIS capsule bridge", "source_path": "osiris_cli/execution_capsule.py", "symbol": "dispatch_capsule_cli"}, {"allowed": true, "direction": "reverse", "host": "127.0.0.1", "port": 8790, "scope": "adb_reverse_loopback", "service": "OSIRIS mobile CLI worker", "source_path": "osiris_cli/mobile_cli_worker.py", "symbol": "create_server"}, {"allowed": false, "direction": "none", "host": "127.0.0.1", "port": 8765, "scope": "handset_local_only", "service": "OSIRIS IDE API", "source_path": "osiris_cli/ide_api.py", "symbol": "serve"}], "node_alpha": {"android_release": "17", "device_class_id": "node_alpha_fold8", "model": "SM-F971U1", "runtime": "termux", "sdk": 37, "stable_device_id": null, "trust_model": "ed25519_key_binding_only"}, "node_beta": {"arch": "x86_64", "cpu_cores": 24, "gpu_model": "NVIDIA GeForce RTX 5070 Ti Laptop GPU", "gpu_observable": true, "gpu_source": "nvidia-smi", "gpu_vram_mib": 12227, "host_os_available_ram_gib": {"observable": false, "source": "unobservable_from_wsl_guest: Windows host OS available RAM is hidden from inside WSL; pass host_os_available_ram_gib explicitly", "value_gib": null}, "is_wsl": true, "mem_available_gib": 9.066, "osiris_process_budget_gib": {"observable": false, "source": "unbounded: RLIMIT_AS is RLIM_INFINITY and osiris_hardware_mesh.py defines no process RAM cap", "value_gib": null}, "physical_host_ram_gib": {"observable": false, "source": "unobservable_from_wsl_guest: physical host RAM is hidden from inside WSL; pass physical_host_ram_gib explicitly", "value_gib": null}, "probed": true, "wsl_visible_ram_gib": {"mem_available_gib": 9.066, "observable": true, "source": "/proc/meminfo:MemTotal", "value_gib": 13.647}}, "pyproject_pin": {"commit": "91412450699f7d632382fa9b335a2fac8b540187", "found": true, "line": 91, "matches_governance_pin": true, "package": "osiris-governance", "raw_spec": "\"osiris-governance @ git+https://github.com/quantum-osiris/osiris-governance.git@91412450699f7d632382fa9b335a2fac8b540187\",  # 0.2.0 + osiris.sync.v1 durable store", "short": "91412450", "source_path": "pyproject.toml"}, "snapshot_sha256": "ebcbdb6cc237c94af883dcf957b49c45657b5190ac05be5a36e0e64c821bb725", "sync_security_checklist": [{"external_module": "", "id": "S1", "requirement": "Report Android KeyInfo.getSecurityLevel() honestly; software-backed APP_PRIVATE_SOFTWARE_ED25519 keys must always assert hardware_backed=false.", "source_path": "osiris_cli/vaultmind_gate.py", "symbol": "KeyStorageAttestation", "test_path": "tests/test_vaultmind_pqc_pipeline.py", "title": "Truthful key security level"}, {"external_module": "osiris_governance.alpha_beta_sync", "id": "S2", "requirement": "Require mutual cryptographic peer authentication between Node Alpha and Node Beta for osiris.sync.v1 transfers.", "source_path": "", "symbol": "", "test_path": "", "title": "Mutual authentication"}, {"external_module": "osiris_governance.alpha_beta_sync", "id": "S3", "requirement": "Bind osiris.sync.v1 sync envelopes to the verified ledger chain tip so replayed or truncated sequences fail closed.", "source_path": "", "symbol": "", "test_path": "", "title": "Chain-tip replay defense"}, {"external_module": "osiris_governance.alpha_beta_sync", "id": "S4", "requirement": "Encode high-precision timestamp_ns and monotonic_nonce as decimal strings to preserve IEEE-754 / RFC 8785 integer precision across substrates.", "source_path": "", "symbol": "", "test_path": "", "title": "Decimal-string timestamp_ns / monotonic_nonce"}, {"external_module": "", "id": "S5", "requirement": "Isolate inconclusive or conflicting sync/promotion candidates in a fail-closed quarantine queue requiring explicit human operator resolution.", "source_path": "osiris_cli/quarantine.py", "symbol": "QuarantineQueue", "test_path": "tests/test_wave2_capabilities.py", "title": "Conflict quarantine"}, {"external_module": "osiris_governance.alpha_beta_sync_store", "id": "S6", "requirement": "Stage incoming cross-substrate bundles under $OSIRIS_HOME/.quarantine/\u003csha256_prefix>/ before manifest and AST inspection.", "source_path": "", "symbol": "", "test_path": "", "title": "Quarantine prefix staging ($OSIRIS_HOME/.quarantine/\u003csha256_prefix>/)"}, {"external_module": "osiris_governance.alpha_beta_sync", "id": "S7", "requirement": "Support rollback to a prior verified revision without stripping or invalidating enrolled node certificates and key bindings.", "source_path": "", "symbol": "", "test_path": "", "title": "Cert-preserving rollback"}, {"external_module": "", "id": "S8", "requirement": "Refuse reading, hashing, or staging secret-matching files (.env*, *apikey*.json, *.pem, *.key) and database connection URIs.", "source_path": "osiris_cli/sync/cli.py", "symbol": "FORBIDDEN_SECRET_PATTERNS", "test_path": "tests/test_sync_cli.py", "title": "Default-deny secret exclusion"}, {"external_module": "", "id": "S9", "requirement": "Require RFC 8785 canonical digest verification and SYS-025 fail-closed AST / placeholder rejection before promoting cross-node payloads.", "source_path": "payload_gate.py", "symbol": "check_payload", "test_path": "tests/test_production_synth_and_r0_r4.py", "title": "Pre-promotion RFC 8785 + SYS-025 AST check"}]}, "subsystems": [{"built": [{"what": "bounds checks on a claimed number", "where": "/physics"}, {"what": "claim verdicts with their evidence", "where": "/legit"}, {"what": "abstracts ranked as evidence candidates for a claim (no verdict)", "where": "/retrieval query"}, {"what": "formal model builder (variables, units, symmetries)", "where": "osiris_cli/physics_model.py · /physics model"}, {"what": "prediction against the standard-theory value", "where": "osiris_cli/physics_model.py · /physics compare · /physics refs"}], "missing": [], "name": "Physics research"}, {"built": [{"what": "simulator-first experiment brief", "where": "/experiment"}, {"what": "ledger row written before any IBM submission", "where": "dnalang-core backends/ibm.py"}, {"what": "Aer ground truth for decoupling search", "where": "bridge/noise.py"}, {"what": "a hardware-readiness gate in OSIRIS (resource model, noise sensitivity sweep)", "where": "osiris_cli/quantum_readiness.py · /readiness · /experiment readiness"}], "missing": [], "name": "Quantum research"}, {"built": [{"what": "multi-substrate discovery + UEFI-FFU vs MTP USB state guard", "where": "osiris_cli/edge_provisioner.py · /provision status"}, {"what": "declarative dna::}{::lang regulatory & rule edge runtime (64-step budget)", "where": "osiris_cli/dnalang/edge_organism.py · /provision simulate"}, {"what": "verifiable LF-clean .ppkg / Termux bundle stager + dnalang Ledger", "where": "osiris_cli/edge_provisioner.py · /provision stage|verify"}], "missing": [], "name": "Edge provisioning & administration"}], "trust_boundaries": [{"description": "raw intake crosses into routing only through the deterministic risk-tier rules", "from_layer": "L0", "from_zone": "L0 Untrusted Intake", "gate_defined": true, "gate_kind": "callable", "gate_line": 281, "gate_source": "intent_router.py", "gate_source_sha256": "47cc97b61469292662faced0b4f3fba81a0ad8884ee1a7f5cf634eb07cdc98ef", "gate_symbol": "assess", "gate_test_path": "tests/test_intent_risk.py", "gate_value": null, "id": "TB.L0_L1", "to_layer": "L1", "to_zone": "L1 Deterministic Routing"}, {"description": "an unpromoted proposal reaches verification only after the placeholder / stub gate", "from_layer": "L4", "from_zone": "L4 Unpromoted Proposal", "gate_defined": true, "gate_kind": "callable", "gate_line": 99, "gate_source": "payload_gate.py", "gate_source_sha256": "a7e45de69814cc2cd63b56d33db748eb49c5665d84dcfc5c252a7439db50e835", "gate_symbol": "check_payload", "gate_test_path": "tests/test_production_synth_and_r0_r4.py", "gate_value": null, "id": "TB.L4_L5", "to_layer": "L5", "to_zone": "L5 Verification Sandbox"}, {"description": "the core's own voice is promoted only at or below SPEAK_BPB bits/byte on held-out exchanges", "from_layer": "L4", "from_zone": "L4 Unpromoted Proposal", "gate_defined": true, "gate_kind": "constant", "gate_line": 48, "gate_params": {"GATE_WINDOW": 30, "HELDOUT_EVERY": 5}, "gate_source": "osiris_cli/living.py", "gate_source_sha256": "f22c2fa6f53a15dd374e262c4ff987c467cf20b7309152522f7fdea59c0a5f60", "gate_symbol": "SPEAK_BPB", "gate_test_path": "tests/test_promotion_gate.py", "gate_value": 2.0, "id": "TB.L4_L7", "to_layer": "L7", "to_zone": "L7 Promotion Gate"}, {"description": "a promotion decision is recorded only through the append-only genome ledger", "from_layer": "L7", "from_zone": "L7 Promotion Gate", "gate_defined": true, "gate_kind": "callable", "gate_line": 320, "gate_source": "genome_ledger.py", "gate_source_sha256": "fbb3d6733f15c336eac8549b91b2f2297225b80391a6948c9f9711e40e36f4a0", "gate_symbol": "GenomeLedger", "gate_test_path": "tests/test_genome_ledger_locks.py", "gate_value": null, "id": "TB.L7_L8", "to_layer": "L8", "to_zone": "L8 Append-only Ledger"}]}</script>
+</body>
+</html>
