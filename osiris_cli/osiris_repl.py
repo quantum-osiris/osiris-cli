@@ -2086,112 +2086,26 @@ def update_checkout(repo: str, run: Callable = subprocess.run) -> bool:
 
 
 def display_help() -> None:
-    """Displays comprehensive REPL command manifest."""
-    print("\n\033[1;37mAvailable OSIRIS Apex Commands:\033[0m")
-    print("  \033[1;36mConversation\033[0m")
-    print("    <any text>           Talk to OSIRIS (commands need a leading /)")
-    print("    /review              Review the last paste by section (local loopback Ollama only; coverage reported)")
-    print("    /osiris              OSIRIS's core: step, held-out score, speaking gate")
-    print("    /self <text>         Hear the core's own raw voice, even before it has earned it")
-    print("    /mentor [model]      Choose which local Ollama model speaks while the core learns")
-    print("                         (default qwen2.5:3b; OSIRIS_VOICE sets it, long pastes use qwen2.5:1.5b)")
-    print("    /remember <fact>     OSIRIS keeps this across sessions  (/forget <words> drops it)")
-    print("    /check [trainer|git|ledger|system|evidence] [path|m3c]   Run OSIRIS's read-only checks")
-    print("    /legit <text|ID|list> Is a claim legit? Verdicts from the claims register, with evidence")
-    print("    /gemini [--dry] <q>  Ask Gemini directly (advisory; redacted, budgeted, ledgered)")
-    print("    /code [--model M] <task>  Local model with tools: reads, proposed writes (/apply), approved commands")
-    print("    /physics <check> k=v  Physics bounds: thrust, rim, metric, chsh, efficiency, entropy, dd")
-    print("    /retrieval [status|load-scifact|build-index|run|evaluate|capsule|verify|query|unload]")
-    print("                         olmo3-embed-7b evidence retrieval over SciFact (ranks evidence; no verdicts)")
-    print("    /train [start H|stop|rescore|probe [freeze]] Overnight batch training (status by default)")
-    print()
-    print("  \033[1;36mCore Substrate\033[0m")
-    print("    /ignite              Verify edge substrate & trigger metamorphosis (gaps -> sprint stories)")
-    print("    /learn [N]           Initiate autopoietic ALife evolution (zero backprop)")
-    print("    /learn last          Review card for most recent pasted/unverified input")
-    print("    /learn last <dest>   Create pending proposal: notes [title], facts, or training")
-    print("    /learn confirm <id>  Confirm pending proposal to execute durable write")
-    print("    /learn cancel <id>   Cancel pending proposal without creating durable records")
-    print("    /learn status        Show learning states: ledger, proposals, notes, facts, queue")
-    print("    /unlearn <id>        Preview unlearn/tombstone (use --confirm to execute)")
-    print("    /dna \"<intent>\"      Synthesize .dna genome with Z3bra vectorizer & L0 AST firewall")
-    print("    /ledger              Verify SHA-256 evidence ledger & Merkle provenance")
-    print("    /status              Show substrate, node, mesh, and power status dashboard")
-    print("    /power               Show edge/desktop power governor and thermal metrics")
-    print("    /firewall            Show source firewall and anti-loop quarantine logs")
-    print()
-    print("  \033[1;36mSwarm & Cognitive Intelligence\033[0m")
-    print("    /swarm [N]           Run NCLM ALife swarm, mutate .dna genomes & stream telemetry")
-    print("    /mesh                Display 9-Agent Bayesian trust network & Shapley attribution")
-    print("    /introspect          Run recursive 3-axis self-awareness and CUSUM drift detection")
-    print("    /ollama              Show local Ollama status or query models")
-    print("    /chat <msg>          Direct conversation via local Ollama engine")
-    print()
-    print("  \033[1;36mHardware & Benchmarks\033[0m")
-    print("    /tetra1d             Run TETRA-1D SWAP_01 phase-lock & Strang compilation benchmark")
-    print("    /closure verify <d>  Verify claim pack closure.json and artifact SHA-256 hashes")
-    print("    /mutate              Execute autonomous W2 mutation & claim pack closure")
-    print("    /sim [ticks]         Step local ALife simulation (organism_sim)")
-    print("    /publish [file]      Deposit manuscript/PDF governed by OCCR ReleaseGate")
-    print("    /benchmark flywheel  Run Flywheel 2026 K8 tau-sweep with Merkle cryptographic proof")
-    print("    /benchmark llm       Run comparative benchmark: LivLM/NCLM vs standard LLMs (GPT/Claude)")
-    print("    /tournament          Run ELO matchup tournament vs competitor models")
-    print()
-    print("  \033[1;36mPhysics & Manufacturing\033[0m")
-    print("    /bridges             Execute CRSM physics bridges")
-    print("    /validate            Run adversarial bridge sensitivity validation")
-    print("    /forge [geometry]    Generate 3D lattice manifold mesh")
-    print()
-    print("  \033[1;36mConsole & Living Language Interaction\033[0m")
-    print("    /home                Display Living Language Council & Next Best Action card")
-    print("    /architecture        Pipeline layers L0-L8: what implements each, live state, what is not built")
-    print("    /architecture --export json|svg|html [--out PATH]  Verification-aware map (V/I/P/B/U)")
-    print("    /why                 Show diagnosis/logs of the last failed sandbox execution")
-    print("    /bench               Run or list benchmarks against installed mentors")
-    print("    /mentors             Display mentor models and scorecard comparison")
-    print("    /runs, /run show     Show hash-chained sprint runs and proposed candidates")
-    print("    /apply               Apply proposed candidate from the last sprint run")
-    print("    /discard             Discard current pending candidate")
-    print("    /gap, /gaps          Capture or list capability gaps in the genome")
-    print("    /experiment          Draft quantum/CRSM research experiment brief")
-    print("    /lab                 Access Research Lab: papers, hypotheses, concept map")
-    print("    /sources             List indexed research papers and citations")
-    print("    /hypotheses          List and evaluate current research hypotheses")
-    print("    /sprint              Manage and execute sprint backlog stories")
-    print("    /focus [text]        Inspect or update current active session focus")
-    print("    /suggest             Show next best actions and hotkey mapping")
-    print("    /ui [mode]           Set console interface mode (rich, plain, access)")
-    print("    /check               Verify ledger, runs, and bench suite integrity")
-    print("    /skills [list|audit] List or audit unified ./.agents/skills and ~/.agents/skills")
-    print("    /skill <name> [task] Hydrate and run a verified skill under EXEC_GATE + SYS-024")
-    print("    /gate [strict|auto]  Inspect or toggle EXEC_GATE (never alters SYS-026 Speaking Gate)")
-    print("    !<cmd> [args]        Run a bounded subprocess gated by EXEC_GATE with SHA-256 receipt")
-    print()
-    print("  \033[1;36mGitHub & Dual-Node Device Sync\033[0m")
-    print("    /pr [status|list|view <id>]  Inspect pull requests and GitHub repos (Read-only)")
-    print("    /sync [status|plan]          Dual-Node sync over Bluetooth PAN & Wireless ADB")
-    print()
-    print("  \033[1;36mSession\033[0m")
-    print("    /welcome             Guided tour: three read-only commands to start with (runs none)")
-    print("    /update              Upgrade osiris-cli from GitHub and restart REPL")
-    print("    /help                Display this command manifest")
-    print("    /exit, /quit         Terminate the sovereign REPL session")
-    print("    <any text>           Directly interact with the Non-Causal Living Language Model\n")
+    """The command manifest, generated from the authoritative registry (osiris_cli/command_registry.py)."""
+    from osiris_cli import command_registry
+    try:
+        width = os.get_terminal_size().columns
+    except OSError:
+        width = 100
+    print(command_registry.render_help(width=max(76, width)))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # DISPATCH & REPL LOOP
 # ═══════════════════════════════════════════════════════════════════════════════
 
+# Every command set below is derived from osiris_cli/command_registry.py, the one table that also
+# generates /help and docs/architecture/COMMANDS.md (S118 P0-01). Edit the registry, not these lines.
+from osiris_cli import command_registry as _command_registry
+
 # First words the Living Language Console owns; the rest of its commands are
 # tried after this REPL's own (see the end of dispatch_command).
-CONSOLE_COMMANDS = {
-    "/home", "/why", "/bench", "/mentors", "/run", "/runs", "/apply", "/discard", "/gap", "/gaps",
-    "/experiment", "/experiments", "/lab", "/sources", "/source", "/hypotheses", "/hypothesis",
-    "/organism", "/ui", "/sprint", "/reroute", "/focus", "/suggest", "/digest", "/ingest", "/facts",
-    "/plan", "/consensus", "/check", "/nclm", "/intent", "/ask", "/cancel", "/engage", "/tap",
-    "/map", "/trial", "/evolve", "/capabilities", "/discover", "/outcome",
-}
+CONSOLE_COMMANDS = set(_command_registry.names(route=["console"]))
 
 
 def execute_trio(rest: str) -> None:
@@ -2211,33 +2125,11 @@ def execute_trio(rest: str) -> None:
 
 # Commands this REPL handles itself (the command branches of dispatch_command); a test
 # keeps the set in step with the source.
-REPL_COMMANDS = {
-    "/quantinuum",
-    "/apply", "/architecture", "/benchmark", "/bridges", "/chat", "/check", "/clean", "/closure",
-    "/code", "/core", "/digest", "/discard", "/dna", "/edge", "/eval-audit", "/experiment", "/fast", "/firewall", "/forge",
-    "/forget", "/gate", "/gemini", "/help", "/ignite", "/ingest", "/intent", "/introspect", "/learn",
-    "/ledger", "/legit", "/mentor", "/mesh", "/mutate", "/nclm", "/ollama", "/osiris", "/physics",
-    "/power", "/pr", "/provision", "/publish", "/q", "/remember", "/review", "/retrieval", "/run", "/self", "/sim",
-    "/skill", "/skills", "/status", "/swarm", "/sync", "/tetra1d", "/tournament", "/train", "/trio", "/unlearn",
-    "/update", "/validate", "/voice", "/welcome",
-    "/calibration", "/candidates", "/clusters", "/plan-check", "/provenance", "/quarantine", "/readiness",
-    "/codebase", "/models", "/repo", "/route",
-}
+REPL_COMMANDS = set(_command_registry.repl_branch_names())
 # Safe to offer as a one-key [1]: they only read and print.
-READ_ONLY_COMMANDS = {
-    "/help", "/status", "/home", "/check", "/osiris", "/mentors", "/why", "/ledger",
-    "/architecture", "/lab", "/sources", "/hypotheses", "/gaps", "/runs", "/suggest", "/welcome",
-    "/power", "/firewall", "/ollama", "/facts", "/nclm", "/intent", "/skills",
-    "/calibration", "/candidates", "/clusters", "/provenance", "/readiness",
-    "/codebase", "/models", "/repo", "/route",
-}
+READ_ONLY_COMMANDS = set(_command_registry.names(risk=["READ_ONLY"]))
 # Commands that need words after them to do anything.
-NEEDS_ARGUMENT = {"/code": "/code explain osiris_cli/living.py", "/legit": "/legit list",
-                  "/eval-audit": "/eval-audit qkernel <run_dir>",
-                  "/remember": "/remember <fact>", "/forget": "/forget <words>",
-                  "/self": "/self <text>", "/chat": "/chat <message>", "/dna": '/dna "<intent>"',
-                  "/gemini": "/gemini <question>", "/physics": "/physics chsh",
-                  "/skill": "/skill osiris-preflight-check"}
+NEEDS_ARGUMENT = _command_registry.needs_argument()
 
 
 def bare_command(word: str) -> Optional[str]:
@@ -2261,6 +2153,27 @@ def offer_bare_command(word: str) -> None:
     else:
         print(f"    Type {name} to run it.")
     print("    To talk to OSIRIS instead, write a few more words.\n")
+
+
+def offer_command_sequence(unit) -> None:
+    """A multi-line input whose every line is a declared command (S118 P0-07). Before this, such input
+    went to the model as conversation. Nothing here runs it: each read-only line is offered as its
+    own key, which the operator must type; every other line must be typed in full."""
+    from osiris_cli import input_states
+    offer, rest = input_states.sequence_offer(unit)
+    print(f"\n[!] That was {len(unit.lines)} commands in one input -- none was run, and none was sent to "
+          f"the model.")
+    keys = {}
+    for i, line in enumerate(offer[:9], start=1):
+        keys[str(i)] = line
+        print(f"    [{i}] Run {line}  (read-only)")
+    for line in rest:
+        spec = _command_registry.lookup(line.split()[0])
+        print(f"        {line}  -- {spec.risk if spec else 'unknown'}: type it yourself to run it")
+    if keys and otc is not None:
+        otc._pending_suggestions.clear()
+        otc._pending_suggestions.update(keys)
+    print()
 
 
 def dispatch_capturing(state: OsirisReplState, line: str) -> None:
@@ -2342,6 +2255,15 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
     if not line_clean:
         return
 
+    # 0a. Several lines that are all declared commands (S118 P0-07): nothing runs and nothing goes to the
+    # model -- a paste or burst cannot run commands. Read-only lines are offered behind typed keys.
+    from osiris_cli import input_states
+    if "\n" in line_clean:
+        unit = input_states.classify(line_clean)
+        if unit.state == input_states.COMMAND_SEQUENCE:
+            offer_command_sequence(unit)
+            return
+
     # 0. Multi-line bracketed pastes starting with slash commands (e.g. `/apply\n...` from a
     # pasted terminal transcript) are passive content, never automatic slash-command execution.
     if _resolve_input_transport(line) == "bracketed_paste" and "\n" in line_clean:
@@ -2361,6 +2283,11 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         if target_cmd is None and otc._is_menu_letter(line_clean):
             target_cmd = next((c for k, _l, c in otc._home_letters() if k == key), None)
         if target_cmd is not None:
+            allowed, why = input_states.authorizes(_command_registry.lookup(target_cmd.split()[0]),
+                                                   transport="typed", via_menu_key=True)
+            if not allowed:
+                print(f"\n[!] [{key}] not run: {why}.\n")
+                return
             if otc.SELF_MODIFY_OVERRIDE in target_cmd:
                 print(f"[!] [{key}] not run: it contains {otc.SELF_MODIFY_OVERRIDE}, which only "
                       f"counts when you type it yourself.\n")
@@ -2376,6 +2303,20 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
 
     parts = line_clean.split()
     cmd = parts[0].lower()
+
+    # 1b. A declared command is checked against its registry spec before it is routed; a command
+    # that needs words gets its usage instead of a half-run. Undeclared words fall through to the
+    # unknown-command path below, which still fails closed.
+    if "\n" not in line_clean and line_clean.startswith("/"):
+        invocation = _command_registry.check_invocation(line_clean)
+        if invocation.spec is not None and not invocation.ok:
+            print(f"\n[!] {invocation.message} -- not run.\n")
+            return
+        allowed, why = input_states.authorizes(invocation.spec, transport=_resolve_input_transport(line),
+                                               via_menu_key=False)
+        if not allowed:
+            print(f"\n[!] {why} -- not run. Type it yourself to run it.\n")
+            return
 
     # /trio: planning and inspection only. `run` is disabled here until an enforceable sandbox exists.
     if cmd == "/trio":
@@ -2393,6 +2334,14 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
                     otc._apply_pending_write()
                     from osiris_cli import code_agent
                     code_agent.after_console_apply()
+            elif cmd == "/tap":
+                # The console handles /tap in its own input loop, not in run_command, so this REPL
+                # reported it as unknown (S118 P0-01). The tapped entry is a menu key: it goes back
+                # through dispatch_command and gets exactly the checks a typed key gets.
+                picked = otc._tap()
+                if picked:
+                    print(f"{picked}  (tapped)")
+                    return dispatch_command(state, picked)
             elif cmd == "/discard":
                 if otc._pending_write["path"] is None:
                     print("\n[!] /discard: nothing pending.\n")
@@ -2818,9 +2767,15 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
             except Exception as _exc:
                 print(f"\n[!] /plan-check failed: {_exc}\n")
     elif cmd == "/check":
+        # Bare /check is the ledger, runs and bench integrity check; /check <probe>... [path] runs the
+        # read-only probes. Before S118 P0-01 every /check line went to the console router, which knows
+        # only the bare form, so the advertised probe forms were rejected as unknown commands.
+        if len(parts) == 1 and otc is not None:
+            otc._check()
+            return
         living = get_living()
-        names = [p for p in parts[1:] if p in ("trainer", "git", "ledger", "system", "evidence")] or \
-            ["trainer", "git", "ledger", "system", "evidence"]
+        probe_names = _command_registry.BY_NAME["/check"].subcommands
+        names = [p for p in parts[1:] if p in probe_names] or list(probe_names)
         rest = " ".join(p for p in parts[1:] if p not in names)
         print()
         print(living.probes.format(living.probes.run(rest, names)) if living.probes else "[OSIRIS] checks unavailable")
@@ -2986,6 +2941,10 @@ def boot_repl() -> None:
         try:
             if viewport is not None:
                 line = viewport.read_input()
+                if otc is not None and hasattr(otc, "_last_input"):
+                    # The inline reader records its own transport; without this the console's
+                    # last value -- possibly from an earlier prompt -- decided typed vs pasted.
+                    otc._last_input["pasted"] = getattr(viewport, "last_transport", "typed") == "bracketed_paste"
             elif otc is not None:
                 print(prompt, end="", flush=True)
                 line = otc.collect_multiline_input()

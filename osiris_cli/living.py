@@ -1165,7 +1165,16 @@ class TypeAhead:
 class paused:
     """Normal echoed line input for one read inside a capture. Keys typed before the
     question appeared stay with the capture (shown afterwards, never fed into the
-    answer); everything typed after it is the answer. Outside a capture: no-op."""
+    answer); everything typed after it is the answer. Outside a capture: no-op.
+
+    drain=False is for a read that continues an answer already being read -- the rest
+    of an open bracketed paste. Those bytes are the answer, not type-ahead (S118 P0-07:
+    a multi-line paste into an /experiment field had its tail, paste-end marker included,
+    drained into the capture; the field waited for an end that never came, Ctrl-C
+    cancelled the form, and the tail went to the conversation)."""
+
+    def __init__(self, drain: bool = True):
+        self._drain = drain
 
     def __enter__(self):
         self._outer = _TYPEAHEAD_STACK[0] if _TYPEAHEAD_STACK else None
@@ -1173,7 +1182,8 @@ class paused:
             return self
         import termios
         fd = sys.stdin.fileno()
-        _TYPEAHEAD_STACK[-1]._raw += _read_pending(fd)
+        if self._drain:
+            _TYPEAHEAD_STACK[-1]._raw += _read_pending(fd)
         termios.tcsetattr(fd, termios.TCSANOW, self._outer._saved)
         return self
 
@@ -1190,22 +1200,39 @@ class paused:
 
 class PausingStdin:
     """sys.stdin stand-in for the duration of a captured command: every read pauses
-    the capture, so forms and confirmations behave exactly as without it."""
+    the capture, so forms and confirmations behave exactly as without it. While a
+    bracketed paste this reader has started returning is still open, the next read
+    continues it and drains nothing into the capture (see `paused`)."""
 
     def __init__(self, real):
         self._real = real
+        self._paste_open = False
+
+    def _pause(self):
+        return paused(drain=False) if self._paste_open else paused()
+
+    def _track(self, text):
+        if text:
+            start, end = text.rfind(PASTE_START), text.rfind(PASTE_END)
+            if start > end:
+                self._paste_open = True
+            elif end > start:
+                self._paste_open = False
+        return text
 
     def readline(self, *args):
-        with paused():
-            return self._real.readline(*args)
+        with self._pause():
+            return self._track(self._real.readline(*args))
 
     def read(self, *args):
-        with paused():
-            return self._real.read(*args)
+        with self._pause():
+            return self._track(self._real.read(*args))
 
     def readlines(self, *args):
-        with paused():
-            return self._real.readlines(*args)
+        with self._pause():
+            lines = self._real.readlines(*args)
+        self._track("".join(lines))
+        return lines
 
     def __iter__(self):
         return self
