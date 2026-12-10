@@ -184,10 +184,21 @@ def test_a_multiline_paste_into_an_experiment_field_is_refused_and_never_reaches
                     return until in out
         return until in out
 
+    def pump_until(done, seconds: float) -> bool:
+        end = time.time() + seconds
+        while time.time() < end and not done():
+            pump(b"\x00never\x00", 0.05)
+        return done()
+
     try:
         assert pump(b"What are you testing?", 60), out.decode("utf-8", "replace")[-800:]
         os.write(fd, b"\x1b[200~Does XY4 beat CPMG?\nline two of the paste\nline three\x1b[201~\n")
         refused = pump(b"This answer takes one line", 10)
+        # The operator answers the question once it is asked again. Keys typed before a question
+        # appears are type-ahead by design (paused() keeps them out of the answer), so typing "0"
+        # on the refusal text alone raced the re-ask on slow CI runners (3.9/3.10, 2026-12-10).
+        asked_again = pump_until(lambda: out.count(b"What are you testing?") >= 2, 10)
+        time.sleep(0.3)
         os.write(fd, b"0\n")                                  # the operator cancels the form explicitly
         if not pump(b"RESULT", 15):
             os.write(fd, b"\x03")                             # a regression: the field is still waiting
@@ -197,5 +208,5 @@ def test_a_multiline_paste_into_an_experiment_field_is_refused_and_never_reaches
         os.close(fd)
     text = out.decode("utf-8", "replace")
     result = json.loads(text[text.index("RESULT ") + 7:].splitlines()[0])
-    assert refused, text[-1200:]
+    assert refused and asked_again, text[-1200:]
     assert result == {"held": [], "conversation": []}, result
