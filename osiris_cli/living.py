@@ -1442,6 +1442,34 @@ class Osiris:
                 json.dump(self.stats, f)
             os.replace(tmp, self.stats_path)
 
+    def ledger_exchange_count(self) -> int:
+        """Rows in the exchange ledger, the append-only record of every exchange (0 if unreadable)."""
+        try:
+            with open(self.log_path, "rb") as f:
+                return sum(1 for line in f if line.strip())
+        except OSError:
+            return 0
+
+    def reconcile_exchange_counter(self, apply: bool = False) -> dict:
+        """Report the gap between ``stats['exchanges']`` and the exchange ledger's row count.
+
+        The counter is a lazily-saved per-process number; the ledger is the record. With
+        ``apply=True`` the counter is raised to the ledger's count and saved -- it is never
+        lowered, because it decides which exchanges are held out (``index % HELDOUT_EVERY``),
+        so shrinking it must be an operator decision, not a side effect. Apply only while no
+        console is running: a live console saves its own in-memory counter over this on its
+        next exchange. Returns the numbers either way.
+        """
+        ledger_rows = self.ledger_exchange_count()
+        before = int(self.stats.get("exchanges", 0))
+        after = max(before, ledger_rows) if apply else before
+        applied = bool(apply and after != before)
+        if applied:
+            self.stats["exchanges"] = after
+            self._save_stats()
+        return {"stats_exchanges": before, "ledger_rows": ledger_rows,
+                "delta": ledger_rows - before, "applied": applied, "after": after}
+
     def _record(self, entry: dict) -> str:
         """Append one exchange, chained to the ledger's actual last entry. The previous hash is read from the file
         under an exclusive lock, not from this process's stats: on 2026-10-07 two consoles appended from their own
