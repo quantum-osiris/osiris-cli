@@ -72,7 +72,19 @@ COMPATIBLE_RUNNERS = {
     # (the codestral cloud code mentor) and that backend's preflight; prompts, the
     # candidate loop and the gates are byte-identical, so rounds stay comparable.
     "af49b2bd7707c36ff94cc0f87d307846294afefb5a35cb808f8524d41e53264c",
+    # e8a33573 runner. Its successor (P0-04) keeps every attempt's raw reply as an artifact,
+    # records its shape (structured_proposal.diagnose) and the backend's report on the call
+    # (done_reason, token counts, compact retry), and appends the shape to the no-proposal
+    # reason. Prompts (pinned by hash in tests/test_bench_evidence.py), the candidate loop and
+    # the gates are byte-identical, so rounds stay comparable.
+    "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322",
 }
+# Deliberately NOT compatible: c1ccb277 (the 2026-12-10 P0-04 rounds bench-20261210T061305Z-890ac0,
+# -061526Z-37d63b, -061729Z-abb696, -062329Z-661c59). Its runner files differ from the successor
+# only in evidence (the `think` fact, the exception line in hidden reasons), but query_model then
+# let thinking models think: every qwen3:8b row spent num_predict on hidden reasoning and returned
+# "" (done_reason=length, eval_count=2048). Counting those rows would rank qwen3 on a token budget,
+# not on its code, so that round stays out of routing and comparisons; it is re-run on the successor.
 
 
 # ------------------------------------------------------------------ evidence

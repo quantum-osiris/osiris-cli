@@ -118,8 +118,10 @@ def test_protege_excludes_http_404_missing_model_from_coding_failure_scorecard(t
     # Drift tripwire: a runner change must be deliberate. e48927f3 (3cf2cb42) and af49b2bd are
     # kept comparable via COMPATIBLE_RUNNERS; the af49b2bd successor only adds the explicit
     # mistral backend and its preflight.
-    assert osiris_bench.runner_sha256() == "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322"
+    assert osiris_bench.runner_sha256() == "b7b6d67b3878a4a426a8b3bc4304966a27ed749d5ef567a3a449b79792464bfc"
     assert "af49b2bd7707c36ff94cc0f87d307846294afefb5a35cb808f8524d41e53264c" in protege.COMPATIBLE_RUNNERS
+    assert "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322" in protege.COMPATIBLE_RUNNERS  # P0-04: adds evidence only
+    assert "c1ccb2771a4b68d9983142d09e5a93cebf90939768522c0317363fc1d29351dd" not in protege.COMPATIBLE_RUNNERS  # qwen3 rows measured a thinking budget
     assert "e48927f381297e3d05f7f0e9c42226548c905998390939293bdf45fb720d8f96" in protege.COMPATIBLE_RUNNERS
 
     suite, runner = "a" * 64, "b" * 64
@@ -186,11 +188,20 @@ def test_protege_excludes_http_404_missing_model_from_coding_failure_scorecard(t
 
 def test_code_agent_live_preflight_selects_installed_or_fails_closed_when_pinned(tmp_path, monkeypatch):
     monkeypatch.delenv("OSIRIS_CODE_MODEL", raising=False)
+    # Hermetic: unpinned resolution ranks models on the bench ledger, calibration and latency
+    # under the home directory. Reading the operator's real ~/.osiris made this test's answer
+    # depend on whichever bench rounds that machine had run (2026-12-10: gemma3:4b instead).
+    import protege
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OSIRIS_HOME", str(tmp_path / "home" / ".osiris"))
+    monkeypatch.setattr(protege, "BENCH_DIR", str(tmp_path / "home" / ".osiris" / "bench"))
+    ws = tmp_path / "ws"                      # beside HOME, never containing it (P0-02 refuses that)
+    ws.mkdir()
     receipts = tmp_path / "receipts.jsonl"
 
     # 1. Pinned absent model fails closed without substituting or calling Ollama chat
     pinned = CodeAgent(
-        root=str(tmp_path),
+        root=str(ws),
         model="qwen2.5-coder:7b",
         installed_fn=lambda: {"qwen3:8b": "sha-qwen3", "gemma3:4b": "sha-gemma3"},
         receipts_path=str(receipts),
@@ -205,7 +216,7 @@ def test_code_agent_live_preflight_selects_installed_or_fails_closed_when_pinned
 
     # 2. Unreachable daemon fails closed with UNAVAILABLE
     offline = CodeAgent(
-        root=str(tmp_path),
+        root=str(ws),
         installed_fn=lambda: (_ for _ in ()).throw(OSError("Connection refused")),
         receipts_path=str(receipts),
         out=lambda _: None,
@@ -216,7 +227,7 @@ def test_code_agent_live_preflight_selects_installed_or_fails_closed_when_pinned
 
     # 3. Unpinned CodeAgent resolves installed qwen3:8b + digest
     unpinned = CodeAgent(
-        root=str(tmp_path),
+        root=str(ws),
         installed_fn=lambda: {"gemma3:4b": "sha-gemma3", "qwen3:8b": "sha-qwen3"},
         receipts_path=str(receipts),
         out=lambda _: None,
