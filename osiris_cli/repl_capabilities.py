@@ -201,22 +201,37 @@ def resume(args: str = "", *, osiris_home: PathArg = None) -> str:
         interrupted = [op for op in wp.get("operations") or [] if op.get("status") == "INTERRUPTED"]
         tail = []
         if interrupted:
+            from osiris_cli.work_packages import MAX_ATTEMPTS
             op = interrupted[-1]
-            tail = ["  last interrupted operation, as recorded (run it yourself to resume it):",
+            used = sum(1 for o in wp.get("operations") or [] if o.get("name") == op.get("name"))
+            tail = ["  last interrupted operation, as recorded:",
                     f"    cwd  {op.get('cwd')}",
                     f"    argv {' '.join(str(a) for a in op.get('argv') or [])}",
-                    f"    acceptance: {op.get('acceptance') or '-'}"]
+                    f"    acceptance: {op.get('acceptance') or '-'}   attempts used {used} of {MAX_ATTEMPTS}",
+                    "  resume it (re-runs that argv under its recorded lease, bounded):",
+                    f"    python -m osiris_cli.work_packages resume {task_id} --op {op.get('name')}"]
         return "\n".join([card, *tail, "Nothing was re-run."])
     envs, bad = _envelopes(reg)
-    lines = ["What can be picked up:"]
+    by_id = {t["id"]: t for t in envs}
+    try:
+        rows = reg.runnable()
+    except Exception as exc:  # noqa: BLE001 - an unverifiable envelope must not hide the rest
+        rows = [{"id": t["id"], "runnable": False, "reasons": [f"schedule unavailable ({type(exc).__name__})"],
+                 "claimed_by": None} for t in envs
+                if t.get("work_package") and t["work_package"].get("status") not in FINAL_STATUSES]
+    lines = ["What can be picked up (dependencies first):"]
     found = False
-    for t in envs:
-        wp = t.get("work_package") or {}
-        if not wp or wp.get("status") in FINAL_STATUSES:
+    for row in rows:
+        t = by_id.get(row["id"])
+        if t is None:
             continue
+        wp = t.get("work_package") or {}
         found = True
         dead = _dead_started(wp)
-        lines.append(f"  {t['id']:<22} {wp.get('status'):<22} next: {wp.get('next_step') or '-'}")
+        state = "RUNNABLE" if row["runnable"] else "waiting: " + "; ".join(row["reasons"])
+        who = f" [claimed by {row['claimed_by']}]" if row.get("claimed_by") else ""
+        lines.append(f"  {t['id']:<22} {state}{who}")
+        lines.append(f"      next: {wp.get('next_step') or '-'}")
         for op in dead:
             lines.append(f"      {op.get('name')} was STARTED by pid {op.get('pid')}, which is gone "
                          f"(/resume {t['id']} marks it INTERRUPTED)")
@@ -468,18 +483,27 @@ def agents(args: str = "", *, osiris_home: PathArg = None) -> str:
     lines = [f"Council roles ({len(COUNCIL_AGENTS)}): routing policies, not running workers."]
     for a in COUNCIL_AGENTS:
         lines.append(f"  {a['id']:<29} {a['policy']}")
+    from osiris_cli.work_packages import _claim_live
     envs, _bad = _envelopes(_registry(osiris_home))
-    owners: Dict[str, List[str]] = {}
+    accepted: Dict[str, List[str]] = {}
+    proposed: Dict[str, List[str]] = {}
     for t in envs:
         wp = t.get("work_package") or {}
-        if wp and wp.get("status") not in FINAL_STATUSES:
-            owners.setdefault(wp.get("agent") or "unassigned", []).append(f"{t['id']} ({wp.get('status')})")
-    lines.append("Active work by agent (work registry):")
-    for who, ids in sorted(owners.items()):
-        lines.append(f"  {who} ({len(ids)}):")
-        lines += [f"    {i}" for i in ids]
-    if not owners:
-        lines.append("  none")
+        if not wp or wp.get("status") in FINAL_STATUSES:
+            continue
+        held = wp.get("claim")
+        if held and _claim_live(held):
+            accepted.setdefault(held["agent"], []).append(f"{t['id']} ({wp.get('status')}, pid {held.get('pid')})")
+        else:
+            proposed.setdefault(wp.get("agent") or "unassigned", []).append(f"{t['id']} ({wp.get('status')})")
+    for title, group in (("Accepted by a live worker (claim):", accepted),
+                         ("Proposed only (no live claim):", proposed)):
+        lines.append(title)
+        for who, ids in sorted(group.items()):
+            lines.append(f"  {who} ({len(ids)}):")
+            lines += [f"    {i}" for i in ids]
+        if not group:
+            lines.append("  none")
     leases = ResourceLeaseManager(osiris_home=osiris_home)._load_active_unlocked(time.time())
     lines.append("Live resource leases:")
     lines += [f"  {lz.get('workload')}: {lz.get('holder')} (pid {lz.get('pid')})" for lz in leases] or ["  none"]
