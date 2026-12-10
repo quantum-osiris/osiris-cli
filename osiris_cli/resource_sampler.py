@@ -3,8 +3,9 @@
 A background thread samples, at a fixed interval:
 
 - **host RAM in use:** MemTotal - MemAvailable from /proc/meminfo;
-- **Ollama's resident memory:** the summed VmRSS of every process whose comm is `ollama` (the server and its
-  model runners);
+- **Ollama's resident memory:** the summed VmRSS of the Ollama server (comm `ollama`) and every process descended
+  from it. Model runners are the server's children and their names differ between Ollama builds (`ollama runner`;
+  `llama-server` in the 0.40 snap), so they are found by ancestry, not by name;
 - **GPU memory in use:** `nvidia-smi --query-gpu=memory.used`, summed over GPUs.
 
 GPU memory is device-wide, so other programs' use is counted too. The baseline sampled before the task starts is
@@ -21,7 +22,9 @@ import subprocess
 import threading
 from typing import Any, Dict, List, Optional
 
-SCHEMA = "osiris.bench.resources.v1"
+#: v1 (runner d6d6e56c, 2026-12-10) counted only processes named `ollama`: the server, not the `llama-server`
+#: runner that holds the model, so its ollama_rss_mib is not a model figure. protege.run_metrics ignores it.
+SCHEMA = "osiris.bench.resources.v2"
 
 
 def host_ram_used_mib() -> Optional[float]:
@@ -38,27 +41,35 @@ def host_ram_used_mib() -> Optional[float]:
 
 
 def ollama_rss_mib(proc_root: str = "/proc") -> Optional[float]:
-    total_kib, seen = 0, False
     try:
         entries = os.listdir(proc_root)
     except OSError:
         return None
+    comm: Dict[str, str] = {}
+    ppid: Dict[str, str] = {}
+    rss: Dict[str, int] = {}
     for pid in entries:
         if not pid.isdigit():
             continue
         try:
             with open(os.path.join(proc_root, pid, "comm"), encoding="utf-8", errors="replace") as fh:
-                if fh.read().strip() != "ollama":
-                    continue
+                comm[pid] = fh.read().strip()
             with open(os.path.join(proc_root, pid, "status"), encoding="utf-8", errors="replace") as fh:
                 for line in fh:
-                    if line.startswith("VmRSS:"):
-                        total_kib += int(line.split()[1])
-                        seen = True
-                        break
+                    if line.startswith("PPid:"):
+                        ppid[pid] = line.split()[1]
+                    elif line.startswith("VmRSS:"):
+                        rss[pid] = int(line.split()[1])
         except (OSError, ValueError, IndexError):
             continue
-    return round(total_kib / 1024, 1) if seen else None
+    members = {pid for pid, name in comm.items() if name == "ollama"}
+    while True:
+        children = {pid for pid, parent in ppid.items() if parent in members and pid not in members}
+        if not children:
+            break
+        members |= children
+    seen = [rss[pid] for pid in members if pid in rss]
+    return round(sum(seen) / 1024, 1) if seen else None
 
 
 def gpu_mem_used_mib(timeout: float = 5.0) -> Optional[float]:
@@ -129,4 +140,5 @@ class ResourceSampler:
                 "samples": len(next(iter(self._samples.values()), [])),
                 "baseline": dict(self._baseline),
                 "peak": {k: _peak(v) for k, v in self._samples.items()},
-                "gpu_scope": "device-wide (other processes included)"}
+                "gpu_scope": "device-wide (other processes included)",
+                "ollama_scope": "server and its descendant processes"}

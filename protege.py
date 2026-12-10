@@ -475,6 +475,10 @@ def _median(xs):
     return xs[m] if len(xs) % 2 else round((xs[m - 1] + xs[m]) / 2, 3)
 
 
+def _round(x, nd):
+    return None if x is None else round(x, nd)
+
+
 def _p90(xs):
     xs = sorted(x for x in xs if x is not None)
     return xs[min(len(xs) - 1, int(0.9 * len(xs)))] if xs else None
@@ -494,7 +498,14 @@ def run_metrics(entries, run_id, bench_dir=BENCH_DIR):
     facts = [a.get("backend_facts") or {} for a in atts]
     hidden = sum(1 for a in atts if a.get("hidden_ok"))
     ns = lambda key: [f.get(key) / 1e9 for f in facts if isinstance(f.get(key), (int, float))]  # noqa: E731
-    peaks = [((t["result"].get("resources") or {}).get("peak") or {}) for t in tasks]
+    res = [t["result"].get("resources") or {} for t in tasks]
+    peaks = [r.get("peak") or {} for r in res]
+    before = next((r.get("baseline") or {} for r in res if r), {})
+    notes = []
+    # Sampler v1 counted only processes named `ollama` (the server), never the model runner: not a model figure.
+    rss_rows = [p for r, p in zip(res, peaks) if r.get("schema", "").endswith(".v2") or r.get("ollama_scope")]
+    if any(r.get("schema") == "osiris.bench.resources.v1" for r in res):
+        notes.append("Ollama RSS not reported: sampler v1 counted the server process only, not the model runner")
     checked, missing = 0, []
     for t in tasks:
         for a in t["result"]["attempts"]:
@@ -526,19 +537,21 @@ def run_metrics(entries, run_id, bench_dir=BENCH_DIR):
         "compact_retries": sum(1 for f in facts if f.get("compact_retry")),
         "inference_s_median": _median([a.get("inference_s") for a in atts]),
         "inference_s_p90": _p90([a.get("inference_s") for a in atts]),
-        "ollama_total_s_median": _median(ns("total_duration_ns")),
-        "ollama_load_s_max": max(ns("load_duration_ns"), default=None),
+        "ollama_total_s_median": _round(_median(ns("total_duration_ns")), 2),
+        "ollama_load_s_max": _round(max(ns("load_duration_ns"), default=None), 1),
         "task_s_median": _median([t["result"].get("seconds") for t in tasks]),
         "prompt_tokens_median": _median([f.get("prompt_eval_count") for f in facts]),
         "prompt_tokens_max": max((f.get("prompt_eval_count") or 0 for f in facts), default=None) or None,
         "num_ctx": next((f.get("num_ctx") for f in facts if f.get("num_ctx")), None),
         "host_ram_peak_mib": max((p.get("host_ram_used_mib") for p in peaks if p.get("host_ram_used_mib")),
                                  default=None),
-        "ollama_rss_peak_mib": max((p.get("ollama_rss_mib") for p in peaks if p.get("ollama_rss_mib")),
+        "ollama_rss_peak_mib": max((p.get("ollama_rss_mib") for p in rss_rows if p.get("ollama_rss_mib")),
                                    default=None),
+        "host_ram_before_mib": before.get("host_ram_used_mib"),
+        "gpu_mem_before_mib": before.get("gpu_mem_used_mib"),
         "gpu_mem_peak_mib": max((p.get("gpu_mem_used_mib") for p in peaks if p.get("gpu_mem_used_mib")),
                                 default=None),
-        "artifacts_checked": checked, "artifacts_missing_or_altered": missing,
+        "artifacts_checked": checked, "artifacts_missing_or_altered": missing, "notes": notes,
     }
     m["not_recorded"] = [k for k in ("inference_s_median", "ollama_total_s_median", "host_ram_peak_mib",
                                      "ollama_rss_peak_mib", "gpu_mem_peak_mib", "prompt_tokens_median")
@@ -569,8 +582,9 @@ _METRIC_ROWS = (
     ("inference s p90", "inference_s_p90"), ("ollama total s med", "ollama_total_s_median"),
     ("model load s max", "ollama_load_s_max"), ("task s median", "task_s_median"),
     ("prompt tokens med", "prompt_tokens_median"), ("prompt tokens max", "prompt_tokens_max"),
-    ("num_ctx", "num_ctx"), ("host RAM peak MiB", "host_ram_peak_mib"),
-    ("Ollama RSS peak MiB", "ollama_rss_peak_mib"), ("GPU mem peak MiB", "gpu_mem_peak_mib"),
+    ("num_ctx", "num_ctx"), ("host RAM before MiB", "host_ram_before_mib"),
+    ("host RAM peak MiB", "host_ram_peak_mib"), ("Ollama RSS peak MiB", "ollama_rss_peak_mib"),
+    ("GPU mem before MiB", "gpu_mem_before_mib"), ("GPU mem peak MiB", "gpu_mem_peak_mib"),
     ("artifacts checked", "artifacts_checked"),
 )
 
@@ -595,6 +609,7 @@ def format_metrics(ms):
     lines += [f"  [!] {rid}: {x}" for rid, x in bad]
     lines += [f"  [!] {m['run_id']}: runner {m['runner'][:8]} is not comparable with the current runner"
               for m in ms if not m["comparable_runner"]]
+    lines += [f"  note {m['run_id']}: {n}" for m in ms for n in m.get("notes", [])]
     lines.append("GPU memory is device-wide. Counts are descriptive: no model is promoted from them, and "
                  "overlapping intervals are not a ranking.")
     return "\n".join(lines)

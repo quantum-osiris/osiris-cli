@@ -34,21 +34,33 @@ def test_the_sampler_keeps_baseline_and_peak_and_records_unreadable_sources_as_n
         import time
         time.sleep(0.08)
     rep = s.report()
-    assert rep["schema"] == "osiris.bench.resources.v1" and rep["samples"] >= 2
+    assert rep["samples"] >= 2
     assert rep["baseline"]["host_ram_used_mib"] == 100.0 and rep["peak"]["host_ram_used_mib"] == 300.0
     assert rep["peak"]["gpu_mem_used_mib"] is None and rep["peak"]["ollama_rss_mib"] is None
-    assert "device-wide" in rep["gpu_scope"]
+    assert "device-wide" in rep["gpu_scope"] and rep["schema"].endswith(".v2")
 
 
-def test_ollama_rss_sums_only_ollama_processes(tmp_path):
-    for pid, comm, rss in (("10", "ollama", 2048), ("11", "ollama", 1024), ("12", "python3", 4096)):
-        d = tmp_path / pid
-        d.mkdir()
-        (d / "comm").write_text(comm + "\n", encoding="utf-8")
-        (d / "status").write_text(f"Name:\t{comm}\nVmRSS:\t{rss} kB\n", encoding="utf-8")
+def _proc(root, pid, comm, ppid, rss):
+    d = root / pid
+    d.mkdir()
+    (d / "comm").write_text(comm + "\n", encoding="utf-8")
+    (d / "status").write_text(f"Name:\t{comm}\nPPid:\t{ppid}\nVmRSS:\t{rss} kB\n", encoding="utf-8")
+
+
+def test_ollama_rss_counts_the_server_and_its_runners_whatever_they_are_called(tmp_path):
+    _proc(tmp_path, "9", "snap_launcher.s", "1", 8)               # the server's parent: not Ollama's memory
+    _proc(tmp_path, "10", "ollama", "9", 1024)                    # ollama serve
+    _proc(tmp_path, "11", "llama-server", "10", 6144)             # the model runner in the 0.40 snap
+    _proc(tmp_path, "12", "python3", "1", 4096)                   # unrelated
+    _proc(tmp_path, "13", "llama-server", "1", 9999)              # someone else's llama.cpp server
     (tmp_path / "self").mkdir()
-    assert rs.ollama_rss_mib(str(tmp_path)) == 3.0
+    assert rs.ollama_rss_mib(str(tmp_path)) == 7.0
     assert rs.ollama_rss_mib(str(tmp_path / "missing")) is None
+
+
+def test_no_ollama_server_means_no_ollama_number(tmp_path):
+    _proc(tmp_path, "13", "llama-server", "1", 9999)
+    assert rs.ollama_rss_mib(str(tmp_path)) is None
 
 
 def test_no_nvidia_smi_means_no_gpu_number(monkeypatch):
@@ -122,7 +134,8 @@ def _store(bench_dir, text):
     return h
 
 
-def _ledger(bench_dir, *, runner, model="m:1", run_id="bench-X", resources=None, drop_artifact=False):
+def _ledger(bench_dir, *, runner, model="m:1", run_id="bench-X", resources=None, drop_artifact=False,
+            schema=rs.SCHEMA):
     prompt = _store(bench_dir, "prompt")
     resp = _store(bench_dir, GOOD)
     mod = _store(bench_dir, "def f():\n    return 1\n")
@@ -150,7 +163,8 @@ def _ledger(bench_dir, *, runner, model="m:1", run_id="bench-X", resources=None,
     for task, a, p1 in tasks:
         result = {"attempts": [a], "pass_at_1": p1, "seconds": 10.0}
         if resources:
-            result["resources"] = {"peak": resources}
+            result["resources"] = {"schema": schema, "peak": resources,
+                                   "baseline": {k: v / 2 for k, v in resources.items()}}
         entries.append({"kind": "bench_task", "run_id": run_id, "task": task, "result": result})
     entries.append({"kind": "bench_run_end", "run_id": run_id, "status": "complete"})
     return entries
@@ -168,7 +182,18 @@ def test_run_metrics_counts_each_outcome_once(tmp_path):
     assert (m["inference_s_median"], m["ollama_total_s_median"], m["ollama_load_s_max"]) == (2.0, 2.0, 1.0)
     assert (m["prompt_tokens_median"], m["prompt_tokens_max"], m["num_ctx"]) == (300, 410, 8192)
     assert (m["host_ram_peak_mib"], m["ollama_rss_peak_mib"], m["gpu_mem_peak_mib"]) == (9000.0, 5000.0, 7000.0)
+    assert (m["host_ram_before_mib"], m["gpu_mem_before_mib"]) == (4500.0, 3500.0)
     assert m["not_recorded"] == [] and m["artifacts_missing_or_altered"] == [] and m["comparable_runner"]
+    assert m["notes"] == []
+
+
+def test_a_v1_sampler_ollama_figure_is_not_reported(tmp_path):
+    entries = _ledger(tmp_path, runner=protege.current_runner(), schema="osiris.bench.resources.v1",
+                      resources={"host_ram_used_mib": 9000.0, "ollama_rss_mib": 22.7, "gpu_mem_used_mib": 7000.0})
+    m = protege.run_metrics(entries, "bench-X", str(tmp_path))
+    assert m["ollama_rss_peak_mib"] is None and "ollama_rss_peak_mib" in m["not_recorded"]
+    assert (m["host_ram_peak_mib"], m["gpu_mem_peak_mib"]) == (9000.0, 7000.0)
+    assert "server process only" in protege.format_metrics([m])
 
 
 def test_what_a_run_did_not_record_is_named_not_estimated(tmp_path):
