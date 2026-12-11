@@ -21,6 +21,28 @@ anything.
 5. **Advance** (`engine.py`). OSIRIS may look at the project by itself (read-only, see below), then
    hands the terminal at most one command. Remaining steps are kept; "continue" takes the next one.
 
+## Quantum circuits
+
+Ask for a circuit ("make a 5-qubit GHZ state", "check bell.dna", "make a qubit that reads 1 a quarter of the
+time") and the language model is only the drafter (`organism.py`):
+
+1. Common circuits come from a gene library in code, with no model: Bell, GHZ, W, uniform superposition, QFT,
+   Bernstein-Vazirani, Grover (2 or 3 qubits), Hahn echo, Ramsey and staggered XY4.
+2. For anything else a model lists the steps and the outcome it is aiming for. Code writes the DNA-Lang, so a
+   model cannot invent syntax. (Asked for source instead, the same model got 1 of 12 circuits right.)
+3. The canonical compiler (dnalang-core) accepts or rejects it, and OSIRIS simulates it exactly, without noise, up
+   to 10 qubits. If the two disagree with the stated outcome, the model gets one more try. After that, a request for
+   an outcome is built exactly from that outcome, and a request that names steps keeps them, with a warning.
+4. The pane shows the source, what it measures and its LCID. The organism is saved in `~/.osiris/organisms`, and
+   the command to run it in dnalang's simulator is handed to the terminal.
+
+A .dna file that does not compile is repaired in a copy; yours is not changed. Nothing is submitted to hardware
+from the terminal.
+
+Answers about OSIRIS or quantum work are given DNA-Lang's documentation and the reference notes of installed OSIRIS
+skills (`~/.agents/skills/osiris-*`) to draw on, and the claims register's verdict is added by code
+(`grounding.py`).
+
 ## What OSIRIS can and cannot do
 
 | | |

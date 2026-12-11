@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
-from . import intent, policy, routing
+from . import intent, organism, policy, routing
 from .engine import RUN_TOOL, Emitter, TerminalState, TurnEngine
 
 ME = "dev@box:~/work$ "
@@ -36,6 +36,7 @@ class Case:
     command: str = ""  # pattern the proposed command must match
     say: str = ""  # or the pattern the reply must match
     steps: int = 0  # at least this many steps kept for later
+    reads: str = ""  # for a circuit: what it must measure, like "00 0.5 11 0.5"
 
     def prompt(self, cwd: str) -> str:
         screen = self.screen.replace("{me}", ME)
@@ -57,7 +58,23 @@ def _cause(command: str, output: str, code: int, say: str) -> Case:
     return Case(intent.FIX, screen=f"{ME}{command}\n{output}", exit_code=code, say=say)
 
 
+def _circuit(request: str, reads: str) -> Case:
+    return Case(intent.ORGANISM, request, reads=reads)
+
+
 CASES: Sequence[Case] = (
+    _circuit("write a 2 qubit circuit that gives 01 or 10 with equal odds", "01 0.5 10 0.5"),
+    _circuit("make a 3 qubit circuit that always reads 111", "111 1"),
+    _circuit("build a fair quantum coin on one qubit", "0 0.5 1 0.5"),
+    _circuit("make a one qubit circuit that reads 1 a quarter of the time", "0 0.75 1 0.25"),
+    _circuit("write an organism: hadamard, then z, then hadamard on one qubit", "1 1"),
+    _circuit("make 3 qubits where the first two are entangled and the third stays 0", "000 0.5 011 0.5"),
+    _circuit("create a one qubit circuit that rotates by pi/2 around x", "0 0.5 1 0.5"),
+    _circuit("build a 4 qubit circuit: set every qubit to 1, then flip the second and fourth back", "0101 1"),
+    _circuit("make a one qubit circuit: hadamard, wait 3us, then hadamard again", "0 1"),
+    _circuit("create a 2 qubit circuit that reads 00, 01 and 10 equally often but never 11", "00 0.3333 01 0.3333 10 0.3333"),
+    _circuit("give me an organism with two qubits that are both 1 ninety percent of the time", "00 0.1 11 0.9"),
+    _circuit("write a mach-zehnder interferometer with a phase of pi on one qubit", "1 1"),
     _fix("{me}python app.py\nTraceback (most recent call last):\n  File \"app.py\", line 1, in <module>\n    import requests\n"
          "ModuleNotFoundError: No module named 'requests'", 1, r"pip3? install\b.*requests"),
     _fix("{me}mkdir out/logs\nmkdir: cannot create directory ‘out/logs’: No such file or directory", 1, r"mkdir -p out/logs"),
@@ -160,6 +177,13 @@ def scratch_repo(root: Path) -> str:
     return str(root)
 
 
+def measures(source: str, table: Dict[str, float]) -> bool:
+    try:
+        return organism.distance(organism.check(source).outcomes or {}, table) <= organism.AGREES
+    except organism.Rejected:
+        return False
+
+
 def run_case(engine: TurnEngine, case: Case, cwd: str) -> Dict[str, Any]:
     pane = _Recorder()
     state = TerminalState(mcp=pane)  # type: ignore[arg-type]
@@ -167,10 +191,13 @@ def run_case(engine: TurnEngine, case: Case, cwd: str) -> Dict[str, Any]:
     engine.run(state, case.prompt(cwd), pane, lambda: False)
     took = time.monotonic() - started
     said = "\n".join(pane.said)
-    if said.startswith("OSIRIS could not answer"):  # nothing was measured
+    if said.startswith(("OSIRIS could not answer", "OSIRIS cannot compile")):  # nothing was measured
         raise RuntimeError(said)
     ok = bool(case.command and re.search(case.command, pane.command)) or \
         bool(case.say and re.search(case.say, said) and not pane.command)
+    if case.reads:
+        words = case.reads.split()
+        ok = measures(state.organism, {b: float(p) for b, p in zip(words[::2], words[1::2])})
     planned = len(state.steps) >= case.steps or "&&" in pane.command  # kept for later, or chained into one line
     return {"kind": case.kind, "ok": ok and planned, "seconds": took,
             "got": pane.command or said, "steps": list(state.steps)}

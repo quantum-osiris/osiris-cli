@@ -23,13 +23,13 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from osiris_cli import evidence_router
 
-from .intent import ADVANCE, ANSWER, CONVERSE, DO, FIX, PLAN
+from .intent import ADVANCE, ANSWER, CONVERSE, DO, FIX, ORGANISM, PLAN
 
 AUTO = "auto"
-ROLE = {FIX: "code", DO: "code", ADVANCE: "code", PLAN: "architect", ANSWER: "architect", CONVERSE: "voice"}
+ROLE = {ORGANISM: "code", FIX: "code", DO: "code", ADVANCE: "code", PLAN: "architect", ANSWER: "architect", CONVERSE: "voice"}
 # Smaller models invented facts here (a 3B model, asked for free VRAM, made up RAM figures), so
 # they only make conversation.
-MIN_PARAMS_B = {FIX: 4.0, DO: 4.0, ADVANCE: 4.0, PLAN: 7.0, ANSWER: 4.0, CONVERSE: 0.0}
+MIN_PARAMS_B = {ORGANISM: 4.0, FIX: 4.0, DO: 4.0, ADVANCE: 4.0, PLAN: 7.0, ANSWER: 4.0, CONVERSE: 0.0}
 MAX_PARAMS_B = 14.0  # larger ones spill out of 12 GB of VRAM and stop being interactive
 RESIDENT_BONUS = 0.10  # a swap costs about ten seconds
 MIN_BENCH_CASES = 10
