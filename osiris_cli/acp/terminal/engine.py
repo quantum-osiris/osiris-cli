@@ -489,12 +489,12 @@ class TurnEngine:
             notes.append(f"The REQUEST is one step of: {state.plan_words}\n"
                          f"The step before it was `{state.last_proposed}`. Do not repeat that unless the screen shows it "
                          "failed; then fix it first instead.")
-        inspections, rejected = 0, ""
+        inspections, asked, rejected = 0, False, ""
         for round_ in range(MAX_ROUNDS):
             may_inspect = root is not None and inspections < MAX_INSPECTIONS and round_ < MAX_ROUNDS - 1
-            # Nobody asked OSIRIS to look at a failed command, so it must not answer with a question.
-            unprompted = turn.kind == AUTOFIX and not turn.request
-            kinds = ["command", "answer"] + ([] if unprompted else ["ask"]) + (["inspect"] if may_inspect else [])
+            # One question a turn, and none about a failure nobody asked OSIRIS to look at.
+            may_ask = not asked and not (turn.kind == AUTOFIX and not turn.request)
+            kinds = ["command", "answer"] + (["ask"] if may_ask else []) + (["inspect"] if may_inspect else [])
             brief = intent.build_brief(ask, d, facts, state.history, notes)
             reply = call(DECIDE.replace("%(inspect)s", _INSPECT if may_inspect else ""), brief, _schema(kinds))
             try:
@@ -510,11 +510,15 @@ class TurnEngine:
                 else:
                     notes.append(f"`{command}` cannot be looked up here, or already was. Choose another kind now.")
                 continue
+            if kind == "ask" and not may_ask:
+                notes.append("You may not ask another question. Choose a command or an answer.")
+                continue
             if kind == "ask" and got["say"]:
                 answer = self._question(state, govern(got["say"]), cancelled)
                 if answer is None:
                     self._say(state, turn, emit, got["say"])
                     return
+                asked = True
                 notes.append(f"You asked: {got['say']}\nThe operator answered: {answer}")
                 continue
             if kind == "command" and command:

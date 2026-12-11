@@ -418,6 +418,17 @@ def test_a_question_goes_to_the_operator_and_the_answer_to_the_model():
     assert pane.questions == ["Which name?"] and "The operator answered: x" in briefs[1] and pane.commands == ["git switch -c x"]
 
 
+def test_only_one_question_a_turn():
+    pane, *_ = run(planner("create a branch"), [decision("ask", say="Which name?"), decision("ask", say="Which name?"),
+                                                decision(command="git switch -c x")], Pane(answers=["x"]))
+    assert pane.questions == ["Which name?"] and pane.commands == ["git switch -c x"]
+
+
+def test_waiting_for_a_model_to_load_is_explained():
+    assert choose(bench={"qwen3:8b": measured(40)}).loaded is False
+    assert choose(bench={"qwen3:8b": measured(40)}, resident=["qwen3:8b"]).loaded is True
+
+
 def test_an_unprompted_fix_never_asks_a_question():
     schemas = []
 

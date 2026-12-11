@@ -41,6 +41,7 @@ class Route:
     role: str
     chain: Tuple[str, ...]  # fallbacks, best first, excluding ``model``
     reasons: Tuple[str, ...] = field(default=())
+    loaded: bool = True  # already in memory
 
     @property
     def why(self) -> str:
@@ -142,8 +143,8 @@ def choose(kind: str, request: str, *, override: Optional[str] = None,
     fit = [n for n in names if floor <= size[n] <= MAX_PARAMS_B] or \
         sorted(names, key=lambda n: size[n], reverse=True)[:1]
     order, why = _by_evidence(kind, fit, load_bench() if bench is None else bench)
+    loaded = set(resident())
     if not order:
-        loaded = set(resident())
         scored = sorted(((score + (RESIDENT_BONUS if name in loaded else 0.0), name,
                           reason + (", already loaded" if name in loaded else ""))
                          for name, score, reason in rank(kind, request, fit)), key=lambda t: -t[0])
@@ -151,5 +152,5 @@ def choose(kind: str, request: str, *, override: Optional[str] = None,
     if override and override != AUTO:
         if override not in names:
             raise NoModel(f"{override} is not installed; choose auto or one of: {', '.join(sorted(names))}")
-        return Route(override, role, tuple(n for n in order if n != override), ("chosen by you",))
-    return Route(order[0], role, tuple(order[1:]), (why,))
+        return Route(override, role, tuple(n for n in order if n != override), ("chosen by you",), override in loaded)
+    return Route(order[0], role, tuple(order[1:]), (why,), order[0] in loaded)
