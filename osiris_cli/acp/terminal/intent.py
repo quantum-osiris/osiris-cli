@@ -8,6 +8,7 @@ OSIRIS deduced is labelled as a deduction, so a wrong guess is visible and canno
 from __future__ import annotations
 
 import difflib
+import glob
 import os
 import re
 import shlex
@@ -20,7 +21,7 @@ from . import policy
 from .context import AUTOFIX, POSIX, TerminalTurn
 
 # What the turn is for. NO_MODEL kinds are settled by code.
-INTERRUPTED = "interrupted"  # a run the operator stopped: nothing to fix
+SETTLED = "settled"  # nothing to fix, or the reason is plain: ``say`` holds the reply
 LITERAL = "literal"  # the operator typed the command itself
 CORRECTED = "corrected"  # a typo with exactly one sensible correction
 IDLE = "idle"  # "continue" with nothing to continue
@@ -31,7 +32,7 @@ DO = "do"  # wants something done or checked in the shell
 PLAN = "plan"  # several steps
 ANSWER = "answer"  # wants an explanation
 CONVERSE = "converse"
-NO_MODEL = (INTERRUPTED, IDLE, LITERAL, CORRECTED, OFFERED)
+NO_MODEL = (SETTLED, IDLE, LITERAL, CORRECTED, OFFERED)
 
 _ADVANCE = re.compile(
     r"^(?:ok(?:ay)?[, ]+|yes[, ]+|and[, ]+)?(?:continue|next(?: step)?|go(?: on| ahead)?|proceed|keep going|carry on|"
@@ -83,6 +84,7 @@ class Deduction:
     goal: str  # one line: what OSIRIS takes the request to mean
     reasons: List[str] = field(default_factory=list)
     command: str = ""  # for the NO_MODEL kinds that run one
+    say: str = ""  # for SETTLED
     referents: List[str] = field(default_factory=list)  # what "it"/"that" most likely names
     risk: Optional[intent_router.RiskAssessment] = None
 
@@ -115,6 +117,13 @@ def corrected_command(turn: TerminalTurn, find: Callable[[str], Optional[str]] =
         if len(options) == 1 and re.search(rf"\b{re.escape(m.group('w'))}\b", command):
             return re.sub(rf"\b{re.escape(m.group('w'))}\b", options[0], command, count=1)
         return ""
+    m = re.search(r"Did you mean this\?\s*\n[^\n]*?\b(npm run [\w:.-]+)", output)
+    if m and command.startswith("npm run "):
+        return m.group(1)
+    if re.match(r"(?:cat|less|head|tail|wc|ls|cd|source|python3?|node|bash|sh|pytest|vim|nano|code|git (?:checkout|switch)) ", command):
+        missed = [(word, real) for word, real in near_misses(turn) if word in output]
+        if len(missed) == 1 and command.count(missed[0][0]) == 1:
+            return command.replace(*missed[0])
     for pattern in _NOT_FOUND:
         m = pattern.search(output)
         if not m:
@@ -122,8 +131,34 @@ def corrected_command(turn: TerminalTurn, find: Callable[[str], Optional[str]] =
         word = m.group("w")
         if not re.match(rf"{re.escape(word)}(?:\s|$)", command) or find(word):
             return ""
+        hidden = [p for p in glob.glob(os.path.expanduser(f"~/.venvs/*/bin/{glob.escape(word)}")) if os.access(p, os.X_OK)]
+        if len(hidden) == 1:  # it is in a Python environment that is not active
+            return hidden[0].replace(os.path.expanduser("~"), "~", 1) + command[len(word):]
         close = [c for c in _COMMON if _distance_one(word.lower(), c) and (c in ("cd", "history", "exit") or find(c))]
         return close[0] + command[len(word):] if len(close) == 1 else ""
+    return ""
+
+
+# Commands whose exit 1 is an answer ("no match", "they differ"), not a failure.
+_EXIT_1_IS_AN_ANSWER = {"grep": "found no match", "egrep": "found no match", "fgrep": "found no match", "rg": "found no match",
+                        "pgrep": "found no such process", "diff": "found differences", "cmp": "found a difference",
+                        "test": "came out false", "[": "came out false", "false": "always exits 1"}
+
+
+def settled(turn: TerminalTurn) -> str:
+    """The reply to a failure that needs no model, or ''."""
+    command, output = turn.last_command, turn.last_output
+    head = command.split()[0] if command else ""
+    if not head or turn.family != POSIX or _GUTTER.search(turn.buffer) or re.search(r"[|;&]", command):
+        return ""
+    if turn.exit_code == 1 and head in _EXIT_1_IS_AN_ANSWER and not error_like(output):
+        return f"Nothing is broken: `{head}` {_EXIT_1_IS_AN_ANSWER[head]}, and reports that with exit code 1."
+    for pattern in _NOT_FOUND:
+        m = pattern.search(output)
+        if m and m.group("w") == head:
+            install = re.search(r"^\s*((?:sudo )?(?:apt|snap)(?:-get)? install [\w.+-]+)\s*(?:#.*)?$", output, re.M)
+            hint = f" To install it:\n```sh\n{install.group(1)}\n```" if install else ""
+            return f"`{head}` is not installed, or not on this shell's PATH.{hint}"
     return ""
 
 
@@ -164,13 +199,17 @@ def deduce(turn: TerminalTurn, *, pending: Sequence[str] = (), last_proposed: st
     failed = turn.last_command
     if turn.kind == AUTOFIX and not request:
         if turn.interrupted:
-            return Deduction(INTERRUPTED, f"the run was stopped ({turn.interrupted})", [f"exit {turn.exit_code}"])
+            return Deduction(SETTLED, f"the run was stopped ({turn.interrupted})", [f"exit {turn.exit_code}"],
+                             say="You stopped that run, so there is nothing to fix.")
         fixed = corrected_command(turn, find)
+        say = "" if fixed else settled(turn)
+        if say:
+            return Deduction(SETTLED, say, ["code recognizes this failure"], say=say)
         goal = f"get `{_one_line(failed, 100)}` working" if failed else "get the command that just failed working"
         # The operator just ran the command themselves; repairing it asks for nothing new.
         risk = intent_router.assess("fix the failed command", "engineering")
         if fixed:
-            return Deduction(CORRECTED, f"run `{fixed}` (typo in `{failed}`)", ["one correction fits"], fixed, risk=risk)
+            return Deduction(CORRECTED, f"run `{fixed}` instead of `{failed}`", ["one correction fits"], fixed, risk=risk)
         return Deduction(FIX, goal, [f"a command failed (exit {turn.exit_code})"], risk=risk)
 
     if not request:
@@ -212,7 +251,7 @@ def deduce(turn: TerminalTurn, *, pending: Sequence[str] = (), last_proposed: st
         reasons.append("asks for a fix and the pane shows an error")
         fixed = corrected_command(turn, find) if request.lower().startswith(("fix", "repair")) else ""
         if fixed:
-            return Deduction(CORRECTED, f"run `{fixed}` (typo in `{failed}`)", ["one correction fits"], fixed, risk=risk)
+            return Deduction(CORRECTED, f"run `{fixed}` instead of `{failed}`", ["one correction fits"], fixed, risk=risk)
     elif cls == "session_log" or _HOWTO.match(request):
         kind = ANSWER
     elif _SOCIAL.match(request):
@@ -227,6 +266,9 @@ def deduce(turn: TerminalTurn, *, pending: Sequence[str] = (), last_proposed: st
 
 _ERROR = re.compile(r"(?i)\b(error|failed|failure|fatal|exception|traceback|not found|no such|denied|refused|cannot|"
                     r"unable|unresolved|invalid|abort(?:ed)?|did you mean|not a \w+ command|most similar command|not recognized)\b")
+
+
+_NAME_LOOKUP = re.compile(r"could not resolve host|name resolution|EAI_AGAIN|getaddrinfo|name or service not known", re.I)
 
 
 def error_like(output: str) -> bool:
@@ -274,17 +316,19 @@ def gather_facts(turn: TerminalTurn, find: Callable[[str], Optional[str]] = poli
         missing = [p for p in _PROBE if p not in have]
         if missing:
             facts.append("not installed: " + ", ".join(missing))
+    if _NAME_LOOKUP.search(turn.last_output):
+        facts.append("the network name lookup (DNS) failed: the cause is the network, not the command")
     if turn.venv:
         facts.append(f"a Python environment named {turn.venv} is active in the pane")
-    facts.extend(near_misses(turn))
+    facts.extend(f"`{word}` does not exist; the closest name that does is `{real}`" for word, real in near_misses(turn))
     if _GUTTER.search(turn.buffer):
         facts.append("the failed text was pasted from a framed or wrapped view, so the shell ran its fragments; "
                      "the fix is the whole command on one line, without the frame characters")
     return facts
 
 
-def near_misses(turn: TerminalTurn) -> List[str]:
-    """Names in the last command that do not exist, with the closest ones that do."""
+def near_misses(turn: TerminalTurn) -> List[Tuple[str, str]]:
+    """Names in the last command that do not exist, each with the closest one that does."""
     cwd, command = turn.local_cwd, turn.last_command
     if not cwd or not command or not error_like(turn.last_output):
         return []
@@ -292,7 +336,7 @@ def near_misses(turn: TerminalTurn) -> List[str]:
         words = shlex.split(command)[1:]
     except ValueError:
         return []
-    found: List[str] = []
+    found: List[Tuple[str, str]] = []
     branches: List[str] = []
     if re.match(r"git (checkout|switch|merge|rebase)\b", command):
         from osiris_cli.code_workspace import _git
@@ -309,7 +353,7 @@ def near_misses(turn: TerminalTurn) -> List[str]:
         close = close or [os.path.join(os.path.dirname(word), by_low[c])
                           for c in difflib.get_close_matches(base.lower(), list(by_low), 1, 0.75)]
         if close:
-            found.append(f"`{word}` does not exist; the closest name that does is `{close[0]}`")
+            found.append((word, close[0].rstrip("/")))
     return found
 
 

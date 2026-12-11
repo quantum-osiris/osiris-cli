@@ -46,11 +46,10 @@ kind must be one of:
   short question in "say".
 %(inspect)s
 Rules:
-- "command" is one line for the operator's SHELL, as short as possible. No placeholders, no prompt characters, no sudo
-  unless they asked. Use only installed programs. You are already in DIRECTORY, so do not cd to it.
+- "command" is one line for the operator's SHELL, as short as possible. No placeholders, no prompt characters, sudo
+  only if the screen shows that root is needed. Use only installed programs. You are already in DIRECTORY, so do not cd to it.
 - If the REQUEST has several steps, "command" does only the first. Put each remaining step in "steps", in plain words.
   Otherwise "steps" is empty.
-- To fix a failure, read the error on the screen and give the corrected command, not the same one again.
 - "say" is at most two sentences.
 %(rules)s
 
@@ -63,6 +62,15 @@ Reply with JSON only.""" % {"rules": _COMMON_RULES, "inspect": "%(inspect)s"}
 
 _INSPECT = """- "inspect": you must see something first. "command" is one read-only command (git status, git diff, git log, ls, find,
   or cat, head, grep on a file you name) that runs at once; you get its output and then choose again.
+"""
+
+REPAIR = """
+The last command failed. Find the cause in the error on the screen.
+- A wrong name, flag, quote or port, or a missing package or directory: kind is "command", the whole corrected command. Do not
+  describe the corrected command in "say" instead. Example: "cat notes.tx" failed and notes.txt exists ->
+  {"kind":"command","command":"cat notes.txt","say":"The file is notes.txt.","steps":[]}
+- A mistake inside a file, the network, or a setting: kind is "answer". Say what went wrong and what to change.
+- Never the same command again, and never one that only looks around (ls, cat, which, echo, ping, find, --help).
 """
 
 EXPLAIN = """You are OSIRIS, answering inside the operator's terminal pane, which is narrow. Answer the REQUEST directly in one
@@ -288,6 +296,12 @@ def parse_decision(text: str) -> Dict[str, Any]:
             "steps": [s.strip() for s in steps if isinstance(s, str) and s.strip()] if isinstance(steps, list) else []}
 
 
+def _only_looks(command: str, failed: str) -> bool:
+    """Whether a proposed repair just looks around. Rerunning the same program differently does not count."""
+    head = command.split()[0] if command else ""
+    return head in ("ls", "cat", "which", "echo", "pwd", "ping", "type", "whereis") and not failed.startswith(head + " ")
+
+
 def shown_command(text: str) -> str:
     """The command in ``text`` when it shows exactly one, on one line."""
     blocks = [b.strip() for b in re.findall(r"```(?:sh|bash|shell|console)?[ \t]*\n(.*?)```", text, re.S)]
@@ -327,13 +341,13 @@ class TurnEngine:
         # Kinds and timings only: no request text, command or output.
         self._log(f"terminal: {turn.kind} turn, intent {d.kind}, shell {turn.family}, {len(text)} chars")
         try:
-            if d.kind == intent.INTERRUPTED:
-                self._say(state, turn, emit, "You stopped that run, so there is nothing to fix.")
+            if d.kind == intent.SETTLED:
+                self._say(state, turn, emit, d.say, "settled by code")
             elif d.kind == intent.IDLE:
                 emit.message("There is no next step waiting. What should OSIRIS do?")
             elif d.kind in intent.NO_MODEL:
                 if d.kind == intent.CORRECTED:
-                    emit.thought(f"Typo: {d.goal}.")
+                    emit.thought(f"{d.goal[:1].upper()}{d.goal[1:]}.")
                 offered = d.kind == intent.OFFERED
                 self._hand_over(state, with_request(turn, offered_words) if offered else turn, emit, cancelled,
                                 d.command, d.goal, typed=not offered)
@@ -346,17 +360,18 @@ class TurnEngine:
         except Cancelled:
             stop = "cancelled"
         except Refused as exc:
-            self._say(state, turn, emit, str(exc))
+            self._say(state, turn, emit, str(exc), "refused by governance")
             stop = "end_turn"
         except (routing.NoModel, ModelFailed) as exc:
-            self._say(state, turn, emit, f"OSIRIS could not answer: {exc}")
+            self._say(state, turn, emit, f"OSIRIS could not answer: {exc}", "no model answered")
             stop = "end_turn"
         self._log(f"terminal: turn ended, {stop}, {time.monotonic() - started:.1f}s")
         return stop
 
     # -- output -----------------------------------------------------------
 
-    def _say(self, state: TerminalState, turn: TerminalTurn, emit: Emitter, text: str) -> None:
+    def _say(self, state: TerminalState, turn: TerminalTurn, emit: Emitter, text: str, why: str = "answered") -> None:
+        self._log(f"terminal: replied in text, {why}")
         text = govern(text)
         emit.message(text)
         self._remember(state, turn, text)
@@ -374,7 +389,7 @@ class TurnEngine:
         verdict = self._judge(state, turn, command, typed)
         if not verdict.allowed and (not typed or verdict.tier == "FORBIDDEN"):
             self._say(state, turn, emit, f"OSIRIS will not queue this command because {verdict.reason}. "
-                      f"Run it yourself only if you are sure:\n```sh\n{command}\n```")
+                      f"Run it yourself only if you are sure:\n```sh\n{command}\n```", f"command held back ({verdict.tier})")
             return False
         why = govern(why) or "Next step."
         mcp = self._tools(state)
@@ -384,12 +399,13 @@ class TurnEngine:
                 mcp.call(RUN_TOOL, {"command": command, "reason": (why + risk)[:400], "summary": why[:120]},
                          cancelled=cancelled)
                 state.last_proposed = command
+                self._log(f"terminal: command handed over ({verdict.tier})")
                 self._remember(state, turn, f"proposed `{command}`")
                 return True
             except McpError as exc:
                 self._log(f"terminal: command not accepted ({exc})")
         state.offered, state.offered_words = command, turn.request
-        self._say(state, turn, emit, f"{why}\n```sh\n{command}\n```")
+        self._say(state, turn, emit, f"{why}\n```sh\n{command}\n```", "command could not be handed over")
         return False
 
     def _judge(self, state: TerminalState, turn: TerminalTurn, command: str, typed: bool = False) -> policy.CommandVerdict:
@@ -489,14 +505,16 @@ class TurnEngine:
             notes.append(f"The REQUEST is one step of: {state.plan_words}\n"
                          f"The step before it was `{state.last_proposed}`. Do not repeat that unless the screen shows it "
                          "failed; then fix it first instead.")
+        unprompted = turn.kind == AUTOFIX and not turn.request
         inspections, asked, rejected = 0, False, ""
         for round_ in range(MAX_ROUNDS):
             may_inspect = root is not None and inspections < MAX_INSPECTIONS and round_ < MAX_ROUNDS - 1
             # One question a turn, and none about a failure nobody asked OSIRIS to look at.
-            may_ask = not asked and not (turn.kind == AUTOFIX and not turn.request)
+            may_ask = not asked and not unprompted
             kinds = ["command", "answer"] + (["ask"] if may_ask else []) + (["inspect"] if may_inspect else [])
             brief = intent.build_brief(ask, d, facts, state.history, notes)
-            reply = call(DECIDE.replace("%(inspect)s", _INSPECT if may_inspect else ""), brief, _schema(kinds))
+            instructions = DECIDE.replace("%(inspect)s", _INSPECT if may_inspect else "")
+            reply = call(instructions + (REPAIR if d.kind == intent.FIX else ""), brief, _schema(kinds))
             try:
                 got = parse_decision(reply)
             except ValueError:
@@ -516,7 +534,7 @@ class TurnEngine:
             if kind == "ask" and got["say"]:
                 answer = self._question(state, govern(got["say"]), cancelled)
                 if answer is None:
-                    self._say(state, turn, emit, got["say"])
+                    self._say(state, turn, emit, got["say"], "asked a question")
                     return
                 asked = True
                 notes.append(f"You asked: {got['say']}\nThe operator answered: {answer}")
@@ -524,8 +542,10 @@ class TurnEngine:
             if kind == "command" and command:
                 same = turn.kind == AUTOFIX and command == turn.last_command
                 verdict = self._judge(state, turn, command)
-                repair = "it is the same command that just failed; give a different one" if same else verdict.repair
-                if repair and (same or not verdict.allowed) and round_ < MAX_ROUNDS - 1:
+                filler = unprompted and _only_looks(command, turn.last_command)
+                repair = "it is the same command that just failed; give a different one" if same else \
+                    "it only looks around and repairs nothing; say what went wrong instead" if filler else verdict.repair
+                if repair and (same or filler or not verdict.allowed) and round_ < MAX_ROUNDS - 1:
                     rejected = command
                     notes.append(f"`{command}` was rejected: {repair}.")
                     continue
@@ -537,7 +557,8 @@ class TurnEngine:
                 self._say(state, turn, emit, got["say"])
                 return
         tail = f" Its last idea was `{rejected}`." if rejected else ""
-        self._say(state, turn, emit, f"OSIRIS did not find a safe next step for this.{tail}")
+        self._say(state, turn, emit, f"OSIRIS did not find a safe next step for this.{tail}",
+                  "no usable step found")
 
     def _plain_step(self, state: TerminalState, turn: TerminalTurn) -> bool:
         """Whether the next step is already a command, and nothing suggests the last one failed."""
