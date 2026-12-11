@@ -5,7 +5,8 @@ second, and loading one first takes 8-23 s. So a swap has to be worth it:
 
 * with measurements (``bench.py``), one *home* model -- the best over every case -- takes all turns,
   and another takes a kind of turn only where its confidence interval lies above the home model's;
-* without them, the evidence router ranks the models for the role, and a model already in memory
+* ``OSIRIS_TERMINAL_MODEL``, when that model is installed, takes every turn instead;
+* without measurements, the evidence router ranks the models for the role, and a model already in memory
   gets a head start.
 
 Only Ollama models are used. Terminal output can hold anything, so no prompt goes to a cloud model.
@@ -23,13 +24,14 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from osiris_cli import evidence_router
 
-from .intent import ADVANCE, ANSWER, CONVERSE, DO, FIX, ORGANISM, PLAN
+from .intent import ADVANCE, ANSWER, CONVERSE, DO, FIX, ORGANISM, PLAN, QUANTUM
 
 AUTO = "auto"
-ROLE = {ORGANISM: "code", FIX: "code", DO: "code", ADVANCE: "code", PLAN: "architect", ANSWER: "architect", CONVERSE: "voice"}
+PREFERRED = "OSIRIS_TERMINAL_MODEL"  # environment variable: the model the operator wants for every turn
+ROLE = {ORGANISM: "code", QUANTUM: "architect", FIX: "code", DO: "code", ADVANCE: "code", PLAN: "architect", ANSWER: "architect", CONVERSE: "voice"}
 # Smaller models invented facts here (a 3B model, asked for free VRAM, made up RAM figures), so
 # they only make conversation.
-MIN_PARAMS_B = {ORGANISM: 4.0, FIX: 4.0, DO: 4.0, ADVANCE: 4.0, PLAN: 7.0, ANSWER: 4.0, CONVERSE: 0.0}
+MIN_PARAMS_B = {ORGANISM: 4.0, QUANTUM: 4.0, FIX: 4.0, DO: 4.0, ADVANCE: 4.0, PLAN: 7.0, ANSWER: 4.0, CONVERSE: 0.0}
 MAX_PARAMS_B = 14.0  # larger ones spill out of 12 GB of VRAM and stop being interactive
 RESIDENT_BONUS = 0.10  # a swap costs about ten seconds
 MIN_BENCH_CASES = 10
@@ -153,4 +155,7 @@ def choose(kind: str, request: str, *, override: Optional[str] = None,
         if override not in names:
             raise NoModel(f"{override} is not installed; choose auto or one of: {', '.join(sorted(names))}")
         return Route(override, role, tuple(n for n in order if n != override), ("chosen by you",), override in loaded)
+    preferred = os.environ.get(PREFERRED, "")
+    if preferred in names:
+        return Route(preferred, role, tuple(n for n in order if n != preferred), (f"set by {PREFERRED}",), preferred in loaded)
     return Route(order[0], role, tuple(order[1:]), (why,), order[0] in loaded)

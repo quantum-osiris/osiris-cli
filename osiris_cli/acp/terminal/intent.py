@@ -33,6 +33,7 @@ PLAN = "plan"  # several steps
 ANSWER = "answer"  # wants an explanation
 CONVERSE = "converse"
 ORGANISM = "organism"  # wants a quantum circuit written, checked, repaired or run
+QUANTUM = "quantum"  # asks about quantum physics or circuits
 NO_MODEL = (SETTLED, IDLE, LITERAL, CORRECTED, OFFERED)
 
 _ADVANCE = re.compile(
@@ -48,8 +49,9 @@ _WANTS_SHELL = re.compile(
     r"|\bhow (?:much|many|big|large|full)\b|\bwhich (?:version|process|branch|python|files?)\b"
     r"|\b(?:is|are) .{1,40}\b(?:running|installed|up|open|free|listening)\b", re.I)
 _STEPS = re.compile(r"\b(?:and then|then|after that|afterwards|finally|step by step|steps?)\b|^\s*(?:\d+[.)]|[-*])\s", re.I | re.M)
-_QUESTION = re.compile(r"^\s*(?:what|why|how|who|when|where|which|whose|is|are|was|were|does|do|did|can|could|should|would|will|"
+_QUESTION = re.compile(r"^\s*(?:(?:so|and|ok(?:ay)?|roughly),? )?(?:what|why|how|who|when|where|which|whose|is|are|was|were|does|do|did|can|could|should|would|will|"
                        r"explain|describe|compare|summari[sz]e|tell me)\b|\?\s*$", re.I)
+_FILES = re.compile(r"\b(?:files?|folders?|director(?:y|ies)|installed|running|branch|commits?|changed)\b|\S\.(?:py|dna|md|json|qasm)\b", re.I)
 _SOCIAL = re.compile(r"^\s*(?:hi|hello|hey|yo|thanks?|thank you|thx|cheers|good (?:morning|afternoon|evening|night|job|work)|"
                      r"nice|great|cool|awesome|perfect|bye|goodbye|lol|sorry|no|nope|nah|never ?mind)\b[^?]{0,40}$", re.I)
 _HOWTO = re.compile(r"^\s*(?:how (?:do|can|would|should) (?:i|you|we)|what does|what'?s the difference|explain|why)\b", re.I)
@@ -175,6 +177,8 @@ def literal_command(text: str, family: str, find: Callable[[str], Optional[str]]
     body = explicit.group("c") if explicit else text
     words = body.split()
     head = words[0] if words else ""
+    if re.search(r"\|[01+\-]+[>\u27e9]", body):  # a quantum state, not a pipe
+        return ""
     if family != POSIX or not re.match(r"^[\w./~+-]+$", head) or body.endswith("?"):
         return ""
     if not (find(head) or ("/" in head and os.access(os.path.expanduser(head), os.X_OK))):
@@ -262,6 +266,8 @@ def deduce(turn: TerminalTurn, *, pending: Sequence[str] = (), last_proposed: st
         fixed = corrected_command(turn, find) if request.lower().startswith(("fix", "repair")) else ""
         if fixed:
             return Deduction(CORRECTED, f"run `{fixed}` instead of `{failed}`", ["one correction fits"], fixed, risk=risk)
+    elif organism.about_quantum(request) and _QUESTION.search(request) and not _FILES.search(request):
+        kind = QUANTUM
     elif cls == "session_log" or _HOWTO.match(request):
         kind = ANSWER
     elif _SOCIAL.match(request):

@@ -39,6 +39,7 @@ def find(program):
 def _isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("OSIRIS_HOME", str(tmp_path / "osiris"))
     monkeypatch.setattr(grounding, "_documents", lambda: [])
+    monkeypatch.delenv(routing.PREFERRED, raising=False)
     grounding._library.cache_clear()
     monkeypatch.setattr(policy, "operator_shell", lambda: (os.environ.get("PATH", ""), frozenset()))
 
@@ -476,6 +477,45 @@ def test_a_request_becomes_one_proposed_command():
     assert "what's using port 80" in briefs[0] and "m1" in pane.thoughts[0]
 
 
+def test_the_operators_model_takes_every_turn(monkeypatch):
+    def pick(**kw):
+        return routing.choose(intent.DO, "x", installed=lambda: ["a:7b", "b:14b"], resident=lambda: [], bench={},
+                              rank=lambda k, r, names: [(n, 1.0, "r") for n in names], **kw).model
+
+    monkeypatch.setenv(routing.PREFERRED, "b:14b")
+    assert pick() == "b:14b" and pick(override="a:7b") == "a:7b"
+    monkeypatch.setenv(routing.PREFERRED, "gone:1b")
+    assert pick() == "a:7b"
+
+
+def loading(route, keep):
+    asked, pane = [], Pane()
+
+    def ask(model, *_a, **_k):
+        asked.append(model)
+        return decision(command="ls")
+
+    turn = engine.TurnEngine(ask=ask, choose=lambda *a, **k: route, inspect=lambda c, root: "out", find=find, keep=keep)
+    return turn, pane, asked
+
+
+def test_a_model_is_loaded_before_it_is_asked():
+    order = []
+    turn, pane, asked = loading(routing.Route("m1", "code", (), ("test",), loaded=False), order.append)
+    turn.run(engine.TerminalState(mcp=pane), planner("list the files"), pane, lambda: False)
+    assert order[0] == "m1" and asked == ["m1"] and any("Loading m1" in t for t in pane.thoughts)
+
+
+def test_a_model_that_does_not_load_gives_way_to_the_next():
+    def keep(model):
+        if model == "m1":
+            raise engine.ModelFailed("no room")
+
+    turn, pane, asked = loading(routing.Route("m1", "code", ("m2",), ("test",)), keep)
+    turn.run(engine.TerminalState(mcp=pane), planner("list the files"), pane, lambda: False)
+    assert asked == ["m2"] and pane.commands == ["ls"]
+
+
 def test_a_typed_command_needs_no_model():
     pane, _s, briefs, _ = run(planner("git status"))
     assert pane.commands == ["git status"] and briefs == []
@@ -700,10 +740,30 @@ def test_a_circuit_that_misses_its_outcome_is_built_from_the_outcome(dnalang):
     assert "0 50%, 1 50%" in pane.messages[0] and "Built to give exactly" in pane.messages[0]
 
 
-def test_steps_the_operator_gave_are_kept(dnalang):
+def test_a_wrong_guess_at_the_result_does_not_undo_the_steps(dnalang):
     wrong = design([("h", (0,), ""), ("z", (0,), ""), ("h", (0,), "")], [("0", 1)])
-    pane, *_ = run(planner("write an organism: hadamard, then z, then hadamard on one qubit"), [wrong, wrong])
+    pane, *_ = run(planner("write an organism: hadamard, then z, then hadamard on one qubit"), [wrong])
+    assert "noise: 1 100%" in pane.messages[0]
+
+
+def test_steps_that_miss_the_result_asked_for_are_kept_with_a_warning(dnalang):
+    wrong = design([("h", (0,), ""), ("z", (0,), ""), ("h", (0,), "")], [("0", 1)])
+    pane, *_ = run(planner("make a one qubit circuit: hadamard, z, hadamard. it always reads 0"), [wrong, wrong])
     assert "noise: 1 100%" in pane.messages[0] and "expected 0 100%" in pane.messages[0]
+
+
+def test_bits_in_the_request_are_read_the_way_osiris_prints_them(dnalang):
+    pane, *_ = run(planner("make a two qubit circuit that always reads 01"), [design([("x", (0,), "")], [("01", 1)], 2)])
+    assert "noise: 01 100%" in pane.messages[0]
+
+
+@pytest.mark.parametrize("text,kind", [
+    ("which gate turns |0> into an equal superposition", intent.QUANTUM), ("how many cnots does a swap gate take", intent.QUANTUM),
+    ("how many oracle calls does grover need for N items", intent.QUANTUM), ("what is dephasing", intent.QUANTUM),
+    ("how many python files are in qiskit_tests", intent.DO), ("what is chmod", intent.ANSWER), ("how many .dna files mention qubits", intent.DO),
+    ("can you make a bell pair", intent.ORGANISM)])
+def test_quantum_questions_are_questions(text, kind):
+    assert deduce(planner(text)).kind == kind
 
 
 def test_nothing_is_submitted_to_hardware(dnalang):
@@ -750,6 +810,65 @@ def test_without_the_compiler_it_says_so(monkeypatch):
 
 
 # ---------------------------------------------------------------- what OSIRIS knows
+
+
+def ops(*steps):
+    """The unitary of (gate, qubits) steps, qubit 0 rightmost."""
+    np = pytest.importorskip("numpy")
+    one = {"h": np.array([[1, 1], [1, -1]]) / 2 ** 0.5, "x": np.array([[0, 1], [1, 0]]), "y": np.array([[0, -1j], [1j, 0]]),
+           "z": np.diag([1, -1]), "s": np.diag([1, 1j]), "t": np.diag([1, np.exp(0.25j * np.pi)]), "tdg": np.diag([1, np.exp(-0.25j * np.pi)]),
+           "sx": np.array([[1 + 1j, 1 - 1j], [1 - 1j, 1 + 1j]]) / 2}
+    n = 3
+    total = np.eye(2 ** n, dtype=complex)
+    for gate, *on in steps:
+        m = np.zeros((2 ** n, 2 ** n), dtype=complex)
+        for i in range(2 ** n):
+            if len(on) == 1:
+                for bit in (0, 1):
+                    m[i & ~(1 << on[0]) | bit << on[0], i] += one[gate][bit, i >> on[0] & 1]
+            else:
+                both = i >> on[0] & 1 and (gate == "cx" or i >> on[1] & 1)
+                m[i ^ (1 << on[1]) if both and gate == "cx" else i, i] = -1 if both and gate == "cz" else 1
+        total = m @ total
+    return total
+
+
+@pytest.mark.parametrize("left,right", [
+    ([("cx", 0, 1), ("cx", 1, 0), ("cx", 0, 1)], None), ([("h", 0), ("h", 0)], []), ([("cz", 0, 1)], [("cz", 1, 0)]),
+    ([("cx", 0, 1)], [("h", 1), ("cz", 0, 1), ("h", 1)]), ([("t", 0), ("t", 0)], [("s", 0)]), ([("s", 0), ("s", 0)], [("z", 0)]),
+    ([("sx", 0), ("sx", 0)], [("x", 0)]), ([("h", 0), ("x", 0), ("h", 0)], [("z", 0)])])
+def test_the_gate_facts_in_the_quantum_reference(left, right):
+    np = pytest.importorskip("numpy")
+    swap = np.eye(8)[[0, 2, 1, 3, 4, 6, 5, 7]]
+    assert np.allclose(ops(*left), swap if right is None else ops(*right))
+
+
+def test_a_toffoli_takes_seven_t_gates():
+    np = pytest.importorskip("numpy")
+    a, b, c = 0, 1, 2
+    steps = [("h", c), ("cx", b, c), ("tdg", c), ("cx", a, c), ("t", c), ("cx", b, c), ("tdg", c), ("cx", a, c), ("t", b), ("t", c),
+             ("h", c), ("cx", a, b), ("t", a), ("tdg", b), ("cx", a, b)]
+    toffoli = np.eye(8)[[0, 1, 2, 7, 4, 5, 6, 3]]
+    assert np.allclose(ops(*steps), toffoli)
+    assert sum(s[0] in ("t", "tdg") for s in steps) == 7 and sum(s[0] == "cx" for s in steps) == 6
+
+
+def test_the_other_calculable_facts_in_the_quantum_reference():
+    np = pytest.importorskip("numpy")
+    x, y, z = np.array([[0, 1], [1, 0]]), np.array([[0, -1j], [1j, 0]]), np.diag([1, -1])
+    assert np.allclose(x @ z - z @ x, -2j * y) and np.allclose(x @ y, 1j * z)
+    b0, b1 = (z + x) / 2 ** 0.5, (z - x) / 2 ** 0.5
+    chsh = np.kron(z, b0) + np.kron(z, b1) + np.kron(x, b0) - np.kron(x, b1)
+    assert abs(max(np.linalg.eigvalsh(chsh)) - 2 * 2 ** 0.5) < 1e-12
+    assert abs(np.sin(np.pi / 6) ** 2 - 0.25) < 1e-12
+    assert min(n for n in range(1, 10) if 2 * (3 * n + 1) <= 2 ** n) == 5  # the quantum Hamming bound
+
+
+@pytest.mark.parametrize("text,fact", [
+    ("which two qubit gate is native on ibm heron processors", "CZ"), ("how many cnots does a swap gate take", "3 CNOTs"),
+    ("what is the longest T2 can be compared to T1", "twice T1"), ("how many T gates are in a toffoli", "7 T gates")])
+def test_quantum_answers_are_given_the_facts(text, fact):
+    assert fact in grounding.notes(text)[0]
 
 
 @pytest.mark.parametrize("text", ["who are you?", "what are you", "are you just a small local model?", "what can you do"])

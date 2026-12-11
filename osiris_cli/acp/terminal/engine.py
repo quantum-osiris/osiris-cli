@@ -29,6 +29,7 @@ MAX_INSPECTIONS = 3
 ASK_TIMEOUT = 600.0  # the operator may be away from the keyboard
 NUM_CTX = 8192
 KEEP_ALIVE = "20m"
+LOAD_TIMEOUT = 600.0  # seconds
 T = TypeVar("T")
 
 _COMMON_RULES = """Nothing has been run for this request yet: never say something was done, fixed or checked.
@@ -197,20 +198,18 @@ class Refused(RuntimeError):
 
 
 def stay_loaded(model: str) -> None:
-    """Keep the model in memory for a while: loading it again takes 8-23 s on this host."""
+    """Load the model if need be, and keep it in memory. Reading a 9 GB model off a slow disk takes a minute or more,
+    which is longer than a request may take, and Ollama drops a load whose caller gives up."""
     import urllib.request
 
     from osiris_cli.providers.ollama_compat import ollama_base_url
 
-    def work() -> None:
-        body = json.dumps({"model": model, "keep_alive": KEEP_ALIVE, "options": {"num_ctx": NUM_CTX}}).encode()
-        try:
-            urllib.request.urlopen(urllib.request.Request(
-                f"{ollama_base_url()}/api/generate", body, {"Content-Type": "application/json"}), timeout=30).close()
-        except (OSError, ValueError):
-            pass
-
-    threading.Thread(target=work, daemon=True).start()
+    body = json.dumps({"model": model, "keep_alive": KEEP_ALIVE, "options": {"num_ctx": NUM_CTX}}).encode()
+    try:
+        urllib.request.urlopen(urllib.request.Request(
+            f"{ollama_base_url()}/api/generate", body, {"Content-Type": "application/json"}), timeout=LOAD_TIMEOUT).close()
+    except (OSError, ValueError) as exc:
+        raise ModelFailed(f"{model} did not load: {exc}") from exc
 
 
 def run_inspection(command: str, cwd: str) -> str:
@@ -375,6 +374,12 @@ class TurnEngine:
         self._log(f"terminal: turn ended, {stop}, {time.monotonic() - started:.1f}s")
         return stop
 
+    def _stay(self, model: str) -> None:
+        try:
+            self._keep(model)
+        except ModelFailed as exc:
+            self._log(f"terminal: {exc}")
+
     # -- output -----------------------------------------------------------
 
     def _say(self, state: TerminalState, turn: TerminalTurn, emit: Emitter, text: str, why: str = "answered",
@@ -471,10 +476,17 @@ class TurnEngine:
                 approval["ok"] = bool(answer) and bool(re.search(r"\byes\b", str(answer), re.I))
             return approval["ok"]
 
+        ready = ""  # the model known to be in memory
+
         def call(instructions: str, brief: str, schema: Optional[Dict[str, Any]], **more: Any) -> str:
-            nonlocal route
+            nonlocal route, ready
             for model in (route.model,) + route.chain[:2]:
                 try:
+                    if model != ready:
+                        if model != route.model or not route.loaded:
+                            emit.thought(f"Loading {model}. The first time can take a minute or two.")
+                        interruptible(lambda m=model: self._keep(m), cancelled)
+                        ready = model
                     out = interruptible(lambda m=model: self._ask(m, instructions, brief, schema=schema, risk=d.risk,
                                                                   root=root, approve=approve, **more), cancelled)
                 except ModelFailed as exc:
@@ -484,14 +496,14 @@ class TurnEngine:
                 if model != route.model:
                     emit.thought(f"{route.model} failed; {model} answered.")
                     route = routing.Route(model, route.role, tuple(m for m in route.chain if m != model), ("fallback",))
-                self._keep(model)
+                threading.Thread(target=self._stay, args=(model,), daemon=True).start()
                 return out
             raise failure
 
         if d.kind == intent.ORGANISM:
             self._write_organism(state, turn, emit, cancelled, call)
             return
-        if d.kind in (intent.ANSWER, intent.CONVERSE):
+        if d.kind in (intent.ANSWER, intent.QUANTUM, intent.CONVERSE):
             notes += grounding.notes(turn.request)
             text = call(EXPLAIN, intent.build_brief(turn, d, facts, state.history, notes), None).strip()
             command = shown_command(text)
@@ -556,18 +568,19 @@ class TurnEngine:
             self._repair_organism(state, turn, emit, cancelled, call, path)
             return
         notes = [f"The last circuit, in case the REQUEST changes it:\n{state.organism}"] if state.organism else []
+        background = grounding.quantum_notes(turn.request)[:1]
         name = organism.name_for(turn.request)
         made: Optional[organism.Checked] = None
         seen: List[str] = []
         agreed, problem, expect = False, "no usable reply", {}  # type: Tuple[bool, str, Dict[str, float]]
         for round_ in range(MAX_ROUNDS - 1):
-            brief = "\n\n".join([f"REQUEST: {turn.request}"] + notes[-3:] + [f"Now design the circuit for: {turn.request}"])
+            brief = "\n\n".join([f"REQUEST: {turn.request}"] + background + notes[-3:] + [f"Now design the circuit for: {turn.request}"])
             reply = call(organism.DESIGN, brief, organism.DESIGN_SCHEMA, max_tokens=organism.REPLY_TOKENS)
             if reply in seen:  # asking again changes nothing
                 break
             seen.append(reply)
             try:
-                design = organism.parse_design(reply)
+                design = organism.parse_design(reply, turn.request)
                 expect = design.expect or expect
                 made = organism.check(organism.express(design, name))
             except organism.Rejected as exc:
@@ -578,7 +591,8 @@ class TurnEngine:
             except ValueError:
                 notes.append("Your last reply was not the JSON asked for.")
                 continue
-            if made.outcomes is None or not design.expect or organism.distance(made.outcomes, design.expect) <= organism.AGREES:
+            if made.outcomes is None or not design.expect or not organism.gives_outcome(turn.request) or \
+                    organism.distance(made.outcomes, design.expect) <= organism.AGREES:
                 agreed = True
                 break
             got, hoped = (organism.outcome_line({k[::-1]: v for k, v in t.items()}) for t in (made.outcomes, design.expect))
