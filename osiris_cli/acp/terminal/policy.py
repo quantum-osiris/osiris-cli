@@ -172,6 +172,8 @@ def judge(command: str, family: str, cwd: Optional[str] = None, *, words: str = 
         elif not find(os.path.expanduser(head)) and not os.path.exists(os.path.join(where, os.path.expanduser(head))):
             return CommandVerdict(False, "UNCHECKED", f"{head} is not installed here",
                                   f"'{head}' is not installed on this machine; use a program that is")
+        if head == "ping" and not any(a.startswith(("-c", "-w")) for a in argv):
+            return CommandVerdict(False, "UNCHECKED", "it never stops", "ping never stops by itself; add -c 4")
         try:
             cls = classify(CommandRequest(tuple(argv), where, "human", root=os.sep))
             agent = classify(CommandRequest(tuple(argv), where, "model", root=os.sep))
@@ -187,6 +189,8 @@ def judge(command: str, family: str, cwd: Optional[str] = None, *, words: str = 
         refused = agent.decision == "DENY" and agent.tier != "NETWORK"
         if cls.decision == "DENY" or (refused and not typed and not _asked_for(agent.reasons, words)):
             why = "; ".join(dict.fromkeys(agent.reasons or cls.reasons))[:200]
+            if agent.tier == "FORBIDDEN":  # root or credentials: no other way to do it
+                return CommandVerdict(False, "FORBIDDEN", why)
             return CommandVerdict(False, "FORBIDDEN", why, f"the policy refuses it ({why}); do it another way")
         if _RANK.index(cls.tier) > _RANK.index(tier):
             tier = cls.tier

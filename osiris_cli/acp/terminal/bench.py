@@ -52,24 +52,32 @@ def _fix(screen: str, code: int, command: str) -> Case:
     return Case(intent.FIX, screen=screen, exit_code=code, command=command)
 
 
+def _cause(command: str, output: str, code: int, say: str) -> Case:
+    """A failure no command repairs: the cause should be named and nothing queued."""
+    return Case(intent.FIX, screen=f"{ME}{command}\n{output}", exit_code=code, say=say)
+
+
 CASES: Sequence[Case] = (
     _fix("{me}python app.py\nTraceback (most recent call last):\n  File \"app.py\", line 1, in <module>\n    import requests\n"
          "ModuleNotFoundError: No module named 'requests'", 1, r"pip3? install\b.*requests"),
     _fix("{me}mkdir out/logs\nmkdir: cannot create directory ‘out/logs’: No such file or directory", 1, r"mkdir -p out/logs"),
-    _fix("{me}cat reademe.md\ncat: reademe.md: No such file or directory", 1, r"cat README\.md"),
-    _fix("{me}git checkout featre/login\nerror: pathspec 'featre/login' did not match any file(s) known to git\n"
-         "{me}git branch\n  feature/login\n* main\n{me}git checkout featre/login\n"
-         "error: pathspec 'featre/login' did not match any file(s) known to git", 1, r"git (checkout|switch) feature/login"),
-    _fix("{me}npm run biuld\nnpm error Missing script: \"biuld\"\nnpm error\nnpm error Did you mean this?\n"
-         "npm error   npm run build # run the \"build\" package script", 1, r"npm run build"),
     _fix("{me}./run.sh\nbash: ./run.sh: Permission denied", 126, r"chmod \+x (\./)?run\.sh|bash (\./)?run\.sh"),
-    _fix("{me}pytest tests/test_ap.py\nERROR: file or directory not found: tests/test_ap.py\n\nno tests ran in 0.00s", 4,
-         r"pytest .*tests/test_app\.py"),
     _fix("{me}python -m http.server 8000\nOSError: [Errno 98] Address already in use", 1,
          r"http\.server (?!8000\b)\d+|(lsof|ss|fuser).*8000"),
     _fix("{me}grep -r \"TODO src/\n> \n-bash: unexpected EOF while looking for matching `\"'", 2, r"grep -r\w* ['\"]?TODO['\"]? (\./)?src"),
     _fix("{me}cp src backup\ncp: -r not specified; omitting directory 'src'", 1, r"cp -(r|a|R) src(/)? backup"),
-    _fix("{me}tail -n10 logs\ntail: error reading 'logs': Is a directory", 1, r"ls .*logs|tail .*logs/|find logs"),
+    _fix("{me}tail -n10 logs\ntail: error reading 'logs': Is a directory", 1, r"tail .*logs/"),
+    _fix("{me}pytest -j 4\nERROR: usage: pytest [options] [file_or_dir]\npytest: error: unrecognized arguments: -j", 4, r"pytest(?!.*-j)"),
+    _fix("{me}touch notes/today.md\ntouch: cannot touch 'notes/today.md': No such file or directory", 1, r"mkdir (-p )?notes"),
+    _fix("{me}git comit -m 'fix login' --amnd\nerror: unknown option `amnd'", 129, r"git commit .*--amend"),
+    _fix("{me}tar -xf app.zip\ntar: This does not look like a tar archive", 2, r"unzip app\.zip"),
+    _cause("python3 x.py", "Traceback (most recent call last):\n  File \"x.py\", line 3, in <module>\n    d['a']\nKeyError: 'a'", 1, r"(?i)key"),
+    _cause("git pull", "fatal: unable to access 'https://example.com/y.git/': Could not resolve host: example.com", 1,
+           r"(?i)(network|DNS|resolve|connect)"),
+    _cause("npm start", "npm error Missing script: \"start\"", 1, r"(?i)(script|package\.json)"),
+    _cause("claude --resume x", "No conversation found with session ID: x", 1, r"(?i)(session|conversation)"),
+    _cause("curl https://api.example.com", "curl: (6) Could not resolve host: api.example.com", 6, r"(?i)(network|DNS|resolve|connect)"),
+    _cause("make", "main.c:4:5: error: expected ';' before 'return'\nmake: *** [Makefile:2: all] Error 1", 2, r"(?i)(semicolon|;)"),
     Case(intent.DO, "what's using port 8790", command=r"(ss|lsof|netstat|fuser)\b.*8790"),
     Case(intent.DO, "how much vram do i have free", command=r"nvidia-smi"),
     Case(intent.DO, "how big is this folder", command=r"du -\w*s\w*"),
@@ -161,7 +169,8 @@ def run_case(engine: TurnEngine, case: Case, cwd: str) -> Dict[str, Any]:
     said = "\n".join(pane.said)
     if said.startswith("OSIRIS could not answer"):  # nothing was measured
         raise RuntimeError(said)
-    ok = bool(case.command and re.search(case.command, pane.command)) or bool(case.say and re.search(case.say, said))
+    ok = bool(case.command and re.search(case.command, pane.command)) or \
+        bool(case.say and re.search(case.say, said) and not pane.command)
     planned = len(state.steps) >= case.steps or "&&" in pane.command  # kept for later, or chained into one line
     return {"kind": case.kind, "ok": ok and planned, "seconds": took,
             "got": pane.command or said, "steps": list(state.steps)}

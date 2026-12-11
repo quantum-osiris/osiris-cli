@@ -72,6 +72,8 @@ class TerminalTurn:
 
     @property
     def interrupted(self) -> Optional[str]:
+        if self.exit_code == 129 and self.last_command.startswith("git "):  # git's code for a usage error
+            return None
         return INTERRUPTED.get(self.exit_code) if self.exit_code is not None else None
 
     @property
