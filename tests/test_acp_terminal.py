@@ -15,10 +15,20 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from osiris_cli.acp.terminal import bench, context, engine, intent, mcp_client, policy, routing
+from osiris_cli.acp.terminal import (
+    bench,
+    context,
+    engine,
+    grounding,
+    intent,
+    mcp_client,
+    organism,
+    policy,
+    routing,
+)
 from osiris_cli.acp.terminal.server import TerminalServer
 
-INSTALLED = set("ping git ls cat head grep ss pytest python3 pip3 npm docker mkdir touch curl find top rm kill".split())
+INSTALLED = set("dnalang diff ping git ls cat head grep ss pytest python3 pip3 npm docker mkdir touch curl find top rm kill".split())
 
 
 def find(program):
@@ -28,6 +38,8 @@ def find(program):
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("OSIRIS_HOME", str(tmp_path / "osiris"))
+    monkeypatch.setattr(grounding, "_documents", lambda: [])
+    grounding._library.cache_clear()
     monkeypatch.setattr(policy, "operator_shell", lambda: (os.environ.get("PATH", ""), frozenset()))
 
 
@@ -298,6 +310,102 @@ def test_no_models_is_an_error_not_a_fallback():
         routing.choose("do", "x", installed=lambda: [], resident=lambda: [])
 
 
+# ---------------------------------------------------------------- quantum circuits
+
+
+@pytest.fixture
+def dnalang():
+    return pytest.importorskip("dnalang")
+
+
+@pytest.mark.parametrize("text,outcome", [
+    ("make a bell pair", {"00": 0.5, "11": 0.5}), ("build a 4-qubit GHZ state", {"0000": 0.5, "1111": 0.5}),
+    ("give me a W state on 3 qubits", {"001": 1 / 3, "010": 1 / 3, "100": 1 / 3}),
+    ("an equal superposition of two qubits", dict.fromkeys(("00", "01", "10", "11"), 0.25)),
+    ("bernstein-vazirani for 1011", {"1011": 1.0}), ("grover search for 01", {"01": 1.0}),
+    ("staggered xy4 on 3 qubits", {"000": 1.0}), ("write a ramsey sequence with a 2us wait", {"0": 1.0}),
+    ("make a hahn echo, 4us in total", {"0": 1.0}), ("make a bell pair and run it on ibm hardware", {"00": 0.5, "11": 0.5})])
+def test_library_circuits_measure_what_they_should(dnalang, text, outcome):
+    made = organism.check(organism.known(text).source)
+    assert organism.distance(made.outcomes, outcome) < 1e-9
+    assert not made.warnings or made.name.startswith("HahnEcho")  # one pulse: the compiler rightly notes the odd parity
+
+
+def test_grover_on_three_qubits_finds_its_item(dnalang):
+    assert organism.check(organism.known("grover search for 101").source).outcomes["101"] > 0.94
+
+
+def test_the_library_qft_is_the_fourier_transform(dnalang):
+    np = pytest.importorskip("numpy")
+    reference_unitary = pytest.importorskip("dnalang.conformance").reference_unitary
+
+    circuit = dnalang.lower(dnalang.parse(organism.known("3 qubit qft").source))
+    circuit.ops = [o for o in circuit.ops if o.name != "measure"]
+    u = reference_unitary(circuit)
+    dft = np.exp(2j * np.pi * np.outer(range(8), range(8)) / 8) / np.sqrt(8)
+    assert abs(abs(np.trace(u.conj().T @ dft)) - 8) < 1e-9
+
+
+def test_simulation_agrees_with_the_compilers_own_reference(dnalang):
+    pytest.importorskip("numpy")
+    conformance = pytest.importorskip("dnalang.conformance")
+
+    for seed in range(40):
+        _source, circuit = conformance.random_program(seed)
+        circuit.ops = [o for o in circuit.ops if o.name != "measure"]
+        if not circuit.ops or circuit.n_qubits > 5:
+            continue
+        expected = abs(conformance.reference_unitary(circuit)[:, 0]) ** 2
+        n = circuit.n_qubits
+        circuit.n_cbits = n
+        circuit.ops += [dnalang.Op("measure", (q,), cbit=q) for q in range(n)]
+        got, _why = organism.simulate(circuit)
+        assert all(abs(got.get(format(i, f"0{n}b"), 0.0) - p) < 1e-9 for i, p in enumerate(expected)), seed
+
+
+def test_any_set_of_chances_can_be_prepared(dnalang):
+    import random
+
+    rng = random.Random(7)
+    for _ in range(60):
+        n = rng.randint(1, 4)
+        keys = rng.sample(range(1 << n), rng.randint(1, 1 << n))
+        weights = [rng.random() + 0.01 for _k in keys]
+        target = {format(k, f"0{n}b"): w / sum(weights) for k, w in zip(keys, weights)}
+        assert organism.distance(organism.check(organism.prepare(target, "T")).outcomes, target) < 1e-9
+
+
+@pytest.mark.parametrize("text", ["a ghz state with a phase flip", "a bell pair on 3 qubits", "grover search for 10110",
+                                  "bernstein-vazirani", "a ghz state then a qft", "a 99 qubit ghz state", "something quantum"])
+def test_the_library_declines_what_it_does_not_hold(text):
+    assert organism.known(text) is None
+
+
+@pytest.mark.parametrize("text,yes", [
+    ("make a bell pair", True), ("can you build a 3 qubit circuit", True), ("check bell.dna", True), ("fix ./x/y.dna", True),
+    ("what is a GHZ state", False), ("commit the ghz changes", False), ("run the organism tests", False), ("git add bell.dna", False),
+    ("build organism_sim", False), ("make a new folder", False), ("why does the bell pair show noise", False)])
+def test_requests_for_circuits_are_recognized(text, yes):
+    assert organism.wanted(text) is yes
+
+
+@pytest.mark.parametrize("step", [("rx", (0,), "1) q0; x q0; //"), ("ry", (0,), ""), ("wait", (0,), "long"), ("chance", (0,), "1.5"),
+                                  ("cx", (0,), ""), ("cx", (0, 0), ""), ("cleave q0 -> c9; h", (0,), "")])
+def test_a_design_cannot_smuggle_or_break_source(step):
+    with pytest.raises(organism.Rejected):
+        organism.express(organism.Design(2, (step,), {}), "T")
+
+
+def test_the_examples_shown_to_models_are_right(dnalang):
+    import re
+
+    source = organism.WRITE[organism.WRITE.index("organism Example"):organism.WRITE.index("Rules:")]
+    assert organism.check(source).qubits == 2
+    for example in re.findall(r"-> (\{.*?\]\})", organism.DESIGN, re.S):
+        design = organism.parse_design(example.replace("\n", ""))
+        assert design.expect and organism.distance(organism.check(organism.express(design, "T")).outcomes, design.expect) < 1e-9
+
+
 # ---------------------------------------------------------------- engine
 
 
@@ -552,6 +660,122 @@ def test_cancelling_stops_waiting_for_the_model():
 
 
 # -- governance
+
+
+def design(steps, expect=(), qubits=1):
+    return json.dumps({"expect": [{"bits": b, "p": p} for b, p in expect], "qubits": qubits,
+                       "steps": [{"op": op, "on": list(on), "value": v} for op, on, v in steps]})
+
+
+def test_a_known_circuit_needs_no_model_and_is_offered_to_run(dnalang, tmp_path):
+    pane, state, briefs, _ = run(planner("make a 3-qubit GHZ state"))
+    assert "000 50%, 111 50%" in pane.messages[0] and "cx q1, q2;" in pane.messages[0] and not briefs
+    saved = list((tmp_path / "osiris" / "organisms").iterdir())
+    assert len(saved) == 1 and pane.commands == [f"dnalang run {saved[0]} --shots 1024"]
+    pane, *_ = run(planner("now make it 2 qubits"), state=state)
+    assert "00 50%, 11 50%" in pane.messages[0]
+
+
+def test_a_model_designs_and_code_writes_and_measures(dnalang):
+    pane, state, _b, _ = run(planner("make a one qubit circuit that reads 1 a quarter of the time"),
+                             [design([("chance", (0,), "0.25")], [("0", 0.75), ("1", 0.25)])])
+    assert "0 75%, 1 25%" in pane.messages[0] and "cleave q0" in state.organism
+
+
+def test_results_are_read_with_qubit_0_last(dnalang):
+    pane, *_ = run(planner("make 2 qubits where qubit 0 reads 1"), [design([("x", (0,), "")], [("10", 1)], 2)])
+    assert "noise: 01 100%" in pane.messages[0]
+
+
+def test_a_rejected_design_goes_back_with_the_reason(dnalang):
+    pane, _s, briefs, _ = run(planner("make a fair quantum coin"),
+                              [design([("ry", (0,), "loud")]), design([("h", (0,), "")], [("0", 0.5), ("1", 0.5)])])
+    assert "'loud' is not an angle" in briefs[1] and "0 50%, 1 50%" in pane.messages[0]
+
+
+def test_a_circuit_that_misses_its_outcome_is_built_from_the_outcome(dnalang):
+    wrong = design([("x", (0,), "")], [("0", 0.5), ("1", 0.5)])
+    pane, _s, briefs, _ = run(planner("make a fair quantum coin"), [wrong, wrong])
+    assert "it reads 1 100%, but you expected 0 50%, 1 50%" in briefs[1]
+    assert "0 50%, 1 50%" in pane.messages[0] and "Built to give exactly" in pane.messages[0]
+
+
+def test_steps_the_operator_gave_are_kept(dnalang):
+    wrong = design([("h", (0,), ""), ("z", (0,), ""), ("h", (0,), "")], [("0", 1)])
+    pane, *_ = run(planner("write an organism: hadamard, then z, then hadamard on one qubit"), [wrong, wrong])
+    assert "noise: 1 100%" in pane.messages[0] and "expected 0 100%" in pane.messages[0]
+
+
+def test_nothing_is_submitted_to_hardware(dnalang):
+    pane, *_ = run(planner("make a bell pair and run it on ibm hardware"))
+    assert "does not submit to quantum hardware" in pane.messages[0] and "dnalang run" in pane.commands[0]
+
+
+BROKEN = "organism Bell {\n  gene pair() on a, b { helix a bond a, b; cleave a -> c0; cleave b -> c1; }\n  genome { pair() @ [0, 1]; }\n}\n"
+
+
+def test_a_dna_file_is_checked(dnalang, tmp_path):
+    (tmp_path / "bell.dna").write_text(BROKEN.replace("helix a ", "helix a; "))
+    (tmp_path / "bad.dna").write_text(BROKEN)
+    pane, *_ = run(planner("check bell.dna", cwd=str(tmp_path)))
+    assert "00 50%, 11 50%" in pane.messages[0] and pane.commands == []
+    pane, *_ = run(planner("run bell.dna", cwd=str(tmp_path)))
+    assert pane.commands == [f"dnalang run {tmp_path / 'bell.dna'} --shots 1024"]
+    pane, *_ = run(planner("check bad.dna", cwd=str(tmp_path)))
+    assert "rejects bad.dna" in pane.messages[0] and "expected ;" in pane.messages[0]
+
+
+def test_a_broken_dna_file_is_repaired_in_a_copy(dnalang, tmp_path):
+    bad = tmp_path / "bad.dna"
+    bad.write_text(BROKEN)
+    fixed = json.dumps({"source": BROKEN.replace("helix a ", "helix a; "), "say": "x"})
+    pane, _s, briefs, _ = run(autofix("dev@box:~$ dnalang check bad.dna\nerror: 2:34: expected ;", cwd=str(tmp_path)), [fixed])
+    assert "expected ;" in briefs[0] and bad.read_text() == BROKEN
+    assert len(pane.commands) == 1 and pane.commands[0].startswith(f"diff -u {bad} ")
+
+
+def test_a_dnalang_failure_that_is_not_the_files_is_an_ordinary_one(dnalang, tmp_path):
+    (tmp_path / "bell.dna").write_text(BROKEN.replace("helix a ", "helix a; "))
+    assert deduce(autofix("dev@box:~$ dnalang run bell.dna\nerror: no Aer", cwd=str(tmp_path))).kind == intent.FIX
+
+
+def test_without_the_compiler_it_says_so(monkeypatch):
+    def missing(_source):
+        raise organism.Unavailable("dnalang is not installed")
+
+    monkeypatch.setattr(organism, "check", missing)
+    for text in ("make a bell pair", "make a fair quantum coin"):
+        pane, *_ = run(planner(text))
+        assert "cannot compile DNA-Lang here" in pane.messages[0] and pane.commands == []
+
+
+# ---------------------------------------------------------------- what OSIRIS knows
+
+
+@pytest.mark.parametrize("text", ["who are you?", "what are you", "are you just a small local model?", "what can you do"])
+def test_osiris_says_what_it_is_without_a_model(text):
+    pane, _s, briefs, _ = run(planner(text))
+    assert "DNA-Lang" in pane.messages[0] and not briefs
+
+
+def test_the_registers_verdict_is_stated_by_code():
+    pane, _s, briefs, _ = run(planner("is theta lock real?"), ["Yes, it is real."])
+    assert "THETA_LOCK" in briefs[0] and "THETA_LOCK is REFUTED" in pane.messages[0]
+
+
+def test_documents_back_answers_about_osiris_only(tmp_path, monkeypatch):
+    doc = tmp_path / "lcid.md"
+    doc.write_text("# LCID\n\nAn LCID is the hash of a circuit's logical form.\n")
+    monkeypatch.setattr(grounding, "_documents", lambda: [str(doc)])
+    grounding._library.cache_clear()
+    _p, _s, briefs, _ = run(planner("what is an LCID?"), ["A hash."])
+    assert "hash of a circuit's logical form" in briefs[0]
+    assert grounding.notes("what is an inode?") == []
+
+
+def test_an_answer_that_is_only_a_command_is_handed_over():
+    pane, *_ = run(planner("what files are here?"), ["```sh\nls\n```"])
+    assert pane.commands == ["ls"] and pane.messages == []
 
 
 def governed(brief, risk_words, approve=None, reply="done"):

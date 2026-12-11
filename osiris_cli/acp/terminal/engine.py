@@ -19,8 +19,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TypeVar
 
 from osiris_cli.claims_gate import scan_text
 
-from . import intent, policy, routing
-from .context import AUTOFIX, TerminalTurn, clean_buffer, parse_prompt, with_request
+from . import grounding, intent, organism, policy, routing
+from .context import AUTOFIX, POSIX, UNKNOWN, TerminalTurn, clean_buffer, parse_prompt, with_request
 from .mcp_client import Cancelled, McpClient, McpError
 
 RUN_TOOL, ASK_TOOL = "run_command_in_current_shell", "request_user_input"
@@ -73,7 +73,8 @@ The last command failed. Find the cause in the error on the screen.
 - Never the same command again, and never one that only looks around (ls, cat, which, echo, ping, find, --help).
 """
 
-EXPLAIN = """You are OSIRIS, answering inside the operator's terminal pane, which is narrow. Answer the REQUEST directly in one
+EXPLAIN = """You are OSIRIS, a quantum systems engineering tool built on the DNA-Lang language, answering inside the operator's
+terminal pane, which is narrow. Use any CLAIMS REGISTER and REFERENCE text given. Answer the REQUEST directly in one
 to four short sentences or a short list. If a command would help, put just that command in a ```sh block: one line, no placeholders.
 """ + _COMMON_RULES
 
@@ -97,6 +98,8 @@ class TerminalState:
     last_proposed: str = ""
     offered: str = ""  # a command shown in text, for "do it"
     offered_words: str = ""  # the request it answered
+    organism: str = ""  # the last circuit's source, and its library name if it has one
+    organism_kind: str = ""
     history: List[Tuple[str, str]] = field(default_factory=list)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -137,7 +140,8 @@ def interruptible(fn: Callable[[], T], cancelled: Callable[[], bool]) -> T:
         raise value
 
 
-def make_client(model: str, schema: Optional[Dict[str, Any]], thinks: bool, timeout: float = 120.0) -> Any:
+def make_client(model: str, schema: Optional[Dict[str, Any]], thinks: bool, timeout: float = 120.0,
+                max_tokens: Optional[int] = None) -> Any:
     from osiris_cli.providers.ollama_compat import OllamaCompatibilityProvider, ollama_base_url
     from osiris_cli.runtime import ProviderChatClient
 
@@ -151,7 +155,7 @@ def make_client(model: str, schema: Optional[Dict[str, Any]], thinks: bool, time
 
     provider = OllamaCompatibilityProvider(host=ollama_base_url(), model=model)
     return TerminalChatClient(provider, model=model, flavor="ollama", temperature=0.0,
-                              max_tokens=500 if schema else 900, timeout=timeout)
+                              max_tokens=max_tokens or (500 if schema else 900), timeout=timeout)
 
 
 def _thinks(model: str) -> bool:
@@ -165,7 +169,8 @@ def _thinks(model: str) -> bool:
 
 def ask_model(model: str, instructions: str, brief: str, *, schema: Optional[Dict[str, Any]] = None,
               risk: Any = None, root: Optional[str] = None,
-              approve: Optional[Callable[[Any], bool]] = None, client: Any = None) -> str:
+              approve: Optional[Callable[[Any], bool]] = None, client: Any = None,
+              max_tokens: Optional[int] = None) -> str:
     """One governed model run: ledger, budget, risk gate, evidence firewall. The model gets no tools.
 
     The risk tier is judged on the operator's words (``risk``). The brief also holds terminal
@@ -174,7 +179,7 @@ def ask_model(model: str, instructions: str, brief: str, *, schema: Optional[Dic
 
     governance = GovernanceConfig(workspace_root=root, approval_handler=approve,
                                   assess=(lambda _text: risk) if risk is not None else None)
-    agent = Agent(client or make_client(model, schema, _thinks(model)), name="osiris-terminal",
+    agent = Agent(client or make_client(model, schema, _thinks(model), max_tokens=max_tokens), name="osiris-terminal",
                   instructions=instructions, governance=governance)
     try:
         response = agent.run_sync(brief)
@@ -308,9 +313,9 @@ def shown_command(text: str) -> str:
     return re.sub(r"^\$ ", "", blocks[0]) if len(blocks) == 1 and "\n" not in blocks[0] else ""
 
 
-def govern(text: str) -> str:
-    """The final text, checked: claims the register has withdrawn are removed (SYS-024), and a
-    claim that something was done or passed is marked, since OSIRIS ran nothing that could show it."""
+def govern(text: str, measured: bool = False) -> str:
+    """The final text, checked: claims the register has withdrawn are removed (SYS-024), and, unless the
+    text reports what code ``measured``, a claim that something was done or passed is marked."""
     from osiris_cli.orchestration.evidence_firewall import check_report
 
     bad = {hit.line_no for hit in scan_text(text)}
@@ -318,7 +323,7 @@ def govern(text: str) -> str:
     if bad:
         text = "\n".join(ln for i, ln in enumerate(text.splitlines(), 1) if i not in bad).strip()
         notes.append(f"[{len(bad)} line(s) withheld: they repeat a claim OSIRIS has retracted.]")
-    if any(f.kind in ("test_result", "completed_action") for f in check_report(text).findings):
+    if not measured and any(f.kind in ("test_result", "completed_action") for f in check_report(text).findings):
         notes.append("[Unverified: OSIRIS ran nothing that shows this.]")
     return "\n\n".join([text] + notes) if notes else text
 
@@ -351,6 +356,8 @@ class TurnEngine:
                 offered = d.kind == intent.OFFERED
                 self._hand_over(state, with_request(turn, offered_words) if offered else turn, emit, cancelled,
                                 d.command, d.goal, typed=not offered)
+            elif d.kind == intent.ORGANISM and self._organism_by_code(state, turn, emit, cancelled):
+                pass
             elif d.kind == intent.ADVANCE and self._plain_step(state, turn):
                 step = state.steps[0]
                 self._propose(state, turn, d, emit, cancelled, step, {"say": "", "steps": []})
@@ -370,9 +377,10 @@ class TurnEngine:
 
     # -- output -----------------------------------------------------------
 
-    def _say(self, state: TerminalState, turn: TerminalTurn, emit: Emitter, text: str, why: str = "answered") -> None:
+    def _say(self, state: TerminalState, turn: TerminalTurn, emit: Emitter, text: str, why: str = "answered",
+             measured: bool = False) -> None:
         self._log(f"terminal: replied in text, {why}")
-        text = govern(text)
+        text = govern(text, measured)
         emit.message(text)
         self._remember(state, turn, text)
 
@@ -447,7 +455,7 @@ class TurnEngine:
         root = interruptible(lambda: workspace_of(turn), cancelled)
         notes: List[str] = []
         look = lambda cmd: self._look(cmd, root, notes, emit, cancelled)  # noqa: E731
-        if root and d.kind != intent.CONVERSE:
+        if root and d.kind not in (intent.CONVERSE, intent.ORGANISM):
             for command in prefetch(turn):
                 if inspectable(command, root):
                     look(command)
@@ -463,12 +471,12 @@ class TurnEngine:
                 approval["ok"] = bool(answer) and bool(re.search(r"\byes\b", str(answer), re.I))
             return approval["ok"]
 
-        def call(instructions: str, brief: str, schema: Optional[Dict[str, Any]]) -> str:
+        def call(instructions: str, brief: str, schema: Optional[Dict[str, Any]], **more: Any) -> str:
             nonlocal route
             for model in (route.model,) + route.chain[:2]:
                 try:
                     out = interruptible(lambda m=model: self._ask(m, instructions, brief, schema=schema, risk=d.risk,
-                                                                  root=root, approve=approve), cancelled)
+                                                                  root=root, approve=approve, **more), cancelled)
                 except ModelFailed as exc:
                     self._log(f"terminal: {model} failed")
                     failure = exc
@@ -480,12 +488,147 @@ class TurnEngine:
                 return out
             raise failure
 
+        if d.kind == intent.ORGANISM:
+            self._write_organism(state, turn, emit, cancelled, call)
+            return
         if d.kind in (intent.ANSWER, intent.CONVERSE):
+            notes += grounding.notes(turn.request)
             text = call(EXPLAIN, intent.build_brief(turn, d, facts, state.history, notes), None).strip()
-            state.offered, state.offered_words = shown_command(text), turn.request
-            self._say(state, turn, emit, text)
+            command = shown_command(text)
+            if command and not re.sub(r"```.*?```", "", text, flags=re.S).strip():  # the whole answer is a command
+                self._hand_over(state, turn, emit, cancelled, command, d.goal)
+                return
+            state.offered, state.offered_words = command, turn.request
+            self._say(state, turn, emit, "\n\n".join(x for x in (text, grounding.verdicts(turn.request)) if x))
             return
         self._decide(state, turn, d, emit, cancelled, facts, notes, root, look, call)
+
+    # -- quantum circuits -------------------------------------------------
+
+    def _organism_by_code(self, state: TerminalState, turn: TerminalTurn, emit: Emitter, cancelled: Callable[[], bool]) -> bool:
+        """A circuit that needs no model: a file to check, or one from the gene library. False when a model must write it."""
+        path = organism.file_in(turn.request or turn.last_command, turn.local_cwd)
+        repair = turn.kind == AUTOFIX or organism.wants_repair(turn.request)
+        try:
+            if path:
+                source = path.read_text(encoding="utf-8", errors="replace")
+                try:
+                    made = interruptible(lambda: organism.check(source), cancelled)
+                except organism.Rejected as exc:
+                    if repair:
+                        return False
+                    self._say(state, turn, emit, f"DNA-Lang rejects {path.name}: {exc}\nSay \"fix {path.name}\" and OSIRIS will draft a "
+                              "repair.", "dnalang rejected a file", measured=True)
+                    return True
+                self._log("terminal: organism checked")
+                run = organism.wants_run(turn.request)
+                self._show_organism(state, turn, emit, cancelled, made, "", path if run else None, show_source=False)
+                return True
+            found = None if repair else organism.known(turn.request, state.organism_kind)
+            if found is None:
+                interruptible(lambda: organism.check(organism.known("bell pair").source), cancelled)  # is the compiler here?
+                return False
+            made = interruptible(lambda: organism.check(found.source), cancelled)
+        except organism.Unavailable as exc:
+            self._say(state, turn, emit, f"OSIRIS cannot compile DNA-Lang here: {exc}.", "no dnalang compiler", measured=True)
+            return True
+        self._log("terminal: organism from the gene library")
+        state.organism_kind = found.kind
+        self._show_organism(state, turn, emit, cancelled, made, found.say, organism.save(made))
+        return True
+
+    def _show_organism(self, state: TerminalState, turn: TerminalTurn, emit: Emitter, cancelled: Callable[[], bool],
+                       made: organism.Checked, say: str, path: Optional[Any], *, show_source: bool = True) -> None:
+        state.organism = made.source
+        text = organism.report(made, say, show_source=show_source, hardware=bool(organism.HARDWARE.search(turn.request)))
+        self._say(state, turn, emit, text, "showed a circuit", measured=True)
+        if path is None or turn.family not in (POSIX, UNKNOWN):
+            return
+        command = organism.run_command(path, intent.pane_find(turn, self._find))
+        if command and made.outcomes is not None:
+            self._hand_over(state, turn, emit, cancelled, command, f"Run {made.name} 1024 times in dnalang's simulator.")
+
+    def _write_organism(self, state: TerminalState, turn: TerminalTurn, emit: Emitter, cancelled: Callable[[], bool],
+                        call: Callable[..., str]) -> None:
+        """A model proposes; the compiler and an exact simulation answer it, until they agree or rounds run out."""
+        path = organism.file_in(turn.request or turn.last_command, turn.local_cwd)
+        if path:
+            self._repair_organism(state, turn, emit, cancelled, call, path)
+            return
+        notes = [f"The last circuit, in case the REQUEST changes it:\n{state.organism}"] if state.organism else []
+        name = organism.name_for(turn.request)
+        made: Optional[organism.Checked] = None
+        seen: List[str] = []
+        agreed, problem, expect = False, "no usable reply", {}  # type: Tuple[bool, str, Dict[str, float]]
+        for round_ in range(MAX_ROUNDS - 1):
+            brief = "\n\n".join([f"REQUEST: {turn.request}"] + notes[-3:] + [f"Now design the circuit for: {turn.request}"])
+            reply = call(organism.DESIGN, brief, organism.DESIGN_SCHEMA, max_tokens=organism.REPLY_TOKENS)
+            if reply in seen:  # asking again changes nothing
+                break
+            seen.append(reply)
+            try:
+                design = organism.parse_design(reply)
+                expect = design.expect or expect
+                made = organism.check(organism.express(design, name))
+            except organism.Rejected as exc:
+                problem = str(exc)
+                emit.thought(f"Draft {round_ + 1} was rejected: {problem[:160]}.")
+                notes.append(f"Your design:\n{reply[:1500]}\nIt was rejected: {problem}. Correct that.")
+                continue
+            except ValueError:
+                notes.append("Your last reply was not the JSON asked for.")
+                continue
+            if made.outcomes is None or not design.expect or organism.distance(made.outcomes, design.expect) <= organism.AGREES:
+                agreed = True
+                break
+            got, hoped = (organism.outcome_line({k[::-1]: v for k, v in t.items()}) for t in (made.outcomes, design.expect))
+            emit.thought(f"Draft {round_ + 1} measures {got}, not {hoped}.")
+            notes.append(f"Your design:\n{reply[:1500]}\nWritten qubit 0 first, it reads {got}, but you expected {hoped}. Decide which one "
+                         "the REQUEST asks for, and correct the other.")
+        say = "Drafted by a model, so check that this is what you meant."
+        if not agreed and expect and made is not None and organism.gives_steps(turn.request):
+            say = f"The model that drafted this expected {organism.outcome_line(expect)}, so check the steps."
+        elif not agreed and expect:  # the request is about the outcome, so build that
+            made = organism.check(organism.prepare(expect, name))
+            say = "Built to give exactly these results. Check that they are what you meant."
+        self._log(f"terminal: organism {'written' if made else 'not written'}, draft {len(seen)}{'' if agreed else ', no agreement'}")
+        if made is None:
+            self._say(state, turn, emit, f"OSIRIS could not design this circuit. The last problem was: {problem}.", "no draft compiled",
+                      measured=True)
+            return
+        state.organism_kind = ""
+        self._show_organism(state, turn, emit, cancelled, made, say, organism.save(made))
+
+    def _repair_organism(self, state: TerminalState, turn: TerminalTurn, emit: Emitter, cancelled: Callable[[], bool],
+                         call: Callable[..., str], path: Any) -> None:
+        """Draft a corrected copy of a .dna file, beside the operator's own, which stays as it is."""
+        source = path.read_text(encoding="utf-8", errors="replace")
+        problem, last = "", source
+        for round_ in range(MAX_ROUNDS):
+            try:
+                made = organism.check(last)
+                break
+            except organism.Rejected as exc:
+                problem = str(exc)
+                if round_:
+                    emit.thought(f"Draft {round_} was rejected: {problem[:160]}.")
+            if round_ == MAX_ROUNDS - 1:
+                self._say(state, turn, emit, f"OSIRIS could not repair {path.name}. The compiler still says: {problem}",
+                          "no repair compiled", measured=True)
+                return
+            brief = f"The organism:\n{last}\n\nThe compiler says: {problem}\n\nRepair it."
+            try:
+                last, _say = organism.parse_repair(call(organism.WRITE, brief, organism.SCHEMA, max_tokens=organism.REPLY_TOKENS))
+            except ValueError:
+                continue
+        self._log(f"terminal: organism repaired, draft {round_}")
+        if made.source == source:
+            self._show_organism(state, turn, emit, cancelled, made, "It compiles as it is.", path, show_source=False)
+            return
+        saved = organism.save(made)
+        self._show_organism(state, turn, emit, cancelled, made, "", None)
+        self._hand_over(state, turn, emit, cancelled, f"diff -u {organism.shown_path(path)} {organism.shown_path(saved)}",
+                        f"Compare {path.name} with the repaired copy. Your file is unchanged.")
 
     def _look(self, command: str, root: Optional[str], notes: List[str], emit: Emitter,
               cancelled: Callable[[], bool]) -> None:

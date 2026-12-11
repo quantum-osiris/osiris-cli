@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import intent_router
 
-from . import policy
+from . import grounding, organism, policy
 from .context import AUTOFIX, POSIX, TerminalTurn
 
 # What the turn is for. NO_MODEL kinds are settled by code.
@@ -32,6 +32,7 @@ DO = "do"  # wants something done or checked in the shell
 PLAN = "plan"  # several steps
 ANSWER = "answer"  # wants an explanation
 CONVERSE = "converse"
+ORGANISM = "organism"  # wants a quantum circuit written, checked, repaired or run
 NO_MODEL = (SETTLED, IDLE, LITERAL, CORRECTED, OFFERED)
 
 _ADVANCE = re.compile(
@@ -205,6 +206,10 @@ def deduce(turn: TerminalTurn, *, pending: Sequence[str] = (), last_proposed: st
         say = "" if fixed else settled(turn)
         if say:
             return Deduction(SETTLED, say, ["code recognizes this failure"], say=say)
+        broken = organism.broken_file(failed, turn.local_cwd)
+        if broken:
+            return Deduction(ORGANISM, f"repair {broken.name}", ["dnalang refused this file"],
+                             risk=intent_router.assess("fix the failed command", "engineering"))
         goal = f"get `{_one_line(failed, 100)}` working" if failed else "get the command that just failed working"
         # The operator just ran the command themselves; repairing it asks for nothing new.
         risk = intent_router.assess("fix the failed command", "engineering")
@@ -230,6 +235,9 @@ def deduce(turn: TerminalTurn, *, pending: Sequence[str] = (), last_proposed: st
     if literal:
         return Deduction(LITERAL, f"run `{_one_line(literal, 100)}`", ["the request is itself a command"], literal)
 
+    if grounding.WHO.match(request):
+        return Deduction(SETTLED, "say what OSIRIS is", ["asks about OSIRIS"], say=grounding.IDENTITY)
+
     cls, _hits = intent_router.classify(request)
     risk = intent_router.assess(request, cls if cls in intent_router.CLASSES else None)
     reasons = [f"class {cls}"]
@@ -246,6 +254,8 @@ def deduce(turn: TerminalTurn, *, pending: Sequence[str] = (), last_proposed: st
     if referents:
         goal = f"{_one_line(request, 90)} → {referents[0]}"
 
+    if organism.wanted(request):
+        return Deduction(ORGANISM, _one_line(request), reasons + ["asks for a quantum circuit"], risk=risk)
     if _FIX_WORDS.search(request) and (error_like(turn.last_output) or turn.kind == AUTOFIX):
         kind = FIX
         reasons.append("asks for a fix and the pane shows an error")
