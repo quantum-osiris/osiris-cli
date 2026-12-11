@@ -753,6 +753,8 @@ def test_choosing_a_model(wire):
     assert wire.wait(2) == {} and wire.server._state[s].model == "qwen3:8b"
     wire.send("session/set_model", {"sessionId": s, "modelId": "nope"}, 3)
     assert "not installed" in wire.wait(3)["message"]
+    wire.send("session/set_config_option", {"sessionId": s, "configId": "model", "value": "auto"}, 4)
+    assert wire.wait(4)["configOptions"][0]["currentValue"] == "auto" and wire.server._state[s].model == "auto"
 
 
 def test_bad_input_does_not_stop_the_server(wire):

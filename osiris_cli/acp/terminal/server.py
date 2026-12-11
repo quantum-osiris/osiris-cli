@@ -69,8 +69,13 @@ class TerminalServer(ACPServer):
             result = super()._dispatch(method, params)
             result["agentCapabilities"]["mcpCapabilities"] = {"http": True, "sse": False}
             return result
-        if method in ("session/set_model", "session/setModel"):
-            return self._set_model(params)
+        if method == "session/set_model":
+            self._set_model(params, params.get("modelId"))
+            return {}
+        if method == "session/set_config_option":
+            if params.get("configId") != "model":
+                raise JsonRpcError(INVALID_PARAMS, "the only option is 'model'")
+            return {"configOptions": [self._model_option(self._set_model(params, params.get("value")))]}
         return super()._dispatch(method, params)
 
     def _new_session(self, params: Dict[str, Any]) -> Dict[str, Any]:
@@ -83,20 +88,26 @@ class TerminalServer(ACPServer):
             self._log(f"terminal: {exc}")
         self._state[session.session_id] = state
         self._log(f"terminal: session opened, tool server {'offered' if state.mcp else 'not offered'}")
-        names = self._models()
-        models = [{"modelId": routing.AUTO, "name": "Auto", "description": "OSIRIS picks the local model for each request"}]
-        models += [{"modelId": n, "name": n} for n in sorted(names)]
-        return {"sessionId": session.session_id, "models": {"currentModelId": routing.AUTO, "availableModels": models}}
+        option = self._model_option(routing.AUTO)
+        # The same choice in ACP's two forms: hosts read one or the other.
+        models = [{"modelId": o["value"], "name": o["name"]} for o in option["options"]]
+        return {"sessionId": session.session_id, "configOptions": [option],
+                "models": {"currentModelId": routing.AUTO, "availableModels": models}}
 
-    def _set_model(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    def _model_option(self, current: str) -> Dict[str, Any]:
+        options = [{"value": routing.AUTO, "name": "Auto", "description": "OSIRIS picks the local model for each request"}]
+        options += [{"value": n, "name": n} for n in sorted(self._models())]
+        return {"id": "model", "name": "Model", "category": "model", "type": "select", "currentValue": current,
+                "options": options}
+
+    def _set_model(self, params: Dict[str, Any], model: Any) -> str:
         state = self._state.get(str(params.get("sessionId")))
-        model = params.get("modelId")
         if state is None or not isinstance(model, str):
-            raise JsonRpcError(INVALID_PARAMS, "session/set_model requires a known 'sessionId' and a 'modelId'")
+            raise JsonRpcError(INVALID_PARAMS, "choosing a model requires a known 'sessionId' and a model")
         if model != routing.AUTO and model not in self._models():
             raise JsonRpcError(INVALID_PARAMS, "that model is not installed")
         state.model = model
-        return {}
+        return model
 
     def _prompt(self, params: Dict[str, Any]) -> Dict[str, Any]:
         session = self._session_from_params(params)
