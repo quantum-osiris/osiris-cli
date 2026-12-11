@@ -474,6 +474,13 @@ def test_retracted_claims_are_withheld(monkeypatch):
     assert "BADCLAIM" not in pane.messages[0] and "fine" in pane.messages[0] and "withheld" in pane.messages[0]
 
 
+def test_a_claim_to_have_done_something_is_marked():
+    pane, *_ = run(planner("what is the state of the tests"), ["All tests passed."])
+    assert "Unverified" in pane.messages[0]
+    pane, *_ = run(planner("what is a symlink"), ["A symlink is a file that points to another file."])
+    assert "Unverified" not in pane.messages[0]
+
+
 def test_logs_hold_no_request_text_or_output():
     lines = []
     run(planner("hunt the zebra please", "dev@box:~$ sekrit"), [decision(command="ls")], log=lines.append)

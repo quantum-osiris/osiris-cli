@@ -295,12 +295,18 @@ def shown_command(text: str) -> str:
 
 
 def govern(text: str) -> str:
-    """The final text with anything the claims register has withdrawn removed (SYS-024)."""
+    """The final text, checked: claims the register has withdrawn are removed (SYS-024), and a
+    claim that something was done or passed is marked, since OSIRIS ran nothing that could show it."""
+    from osiris_cli.orchestration.evidence_firewall import check_report
+
     bad = {hit.line_no for hit in scan_text(text)}
-    if not bad:
-        return text
-    kept = [ln for i, ln in enumerate(text.splitlines(), 1) if i not in bad]
-    return "\n".join(kept + ["", f"[{len(bad)} line(s) withheld: they repeat a claim OSIRIS has retracted.]"]).strip()
+    notes = []
+    if bad:
+        text = "\n".join(ln for i, ln in enumerate(text.splitlines(), 1) if i not in bad).strip()
+        notes.append(f"[{len(bad)} line(s) withheld: they repeat a claim OSIRIS has retracted.]")
+    if any(f.kind in ("test_result", "completed_action") for f in check_report(text).findings):
+        notes.append("[Unverified: OSIRIS ran nothing that shows this.]")
+    return "\n\n".join([text] + notes) if notes else text
 
 
 class TurnEngine:
