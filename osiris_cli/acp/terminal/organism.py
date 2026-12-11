@@ -226,8 +226,10 @@ class Design:
     expect: Dict[str, float]  # bits as ``dnalang run`` prints them: qubit 0 last
 
 
-def parse_design(text: str) -> Design:
-    """A model's reply. Raises ValueError when it is not a design at all."""
+def parse_design(text: str, request: str = "") -> Design:
+    """A model's reply. Raises ValueError when it is not a design at all.
+
+    Models are asked for results qubit 0 first. One copied from the request is already as OSIRIS prints it, qubit 0 last."""
     got = json.loads(text)
     if not isinstance(got, dict) or not isinstance(got.get("steps"), list):
         raise ValueError("no steps")
@@ -240,11 +242,14 @@ def parse_design(text: str) -> Design:
     asked = got.get("qubits") if type(got.get("qubits")) is int else 1
     qubits = max([min(asked, MAX_QUBITS)] + [q + 1 for _op, on, _v in steps for q in on])
     expect: Dict[str, float] = {}
-    for row in got.get("expect") or []:
-        bits = row.get("bits") if isinstance(row, dict) else None
+    rows = [r for r in got.get("expect") or [] if isinstance(r, dict)]
+    printed = set(re.findall(r"\b[01]+\b", request))
+    turn = 1 if rows and all(r.get("bits") in printed for r in rows) else -1
+    for row in rows:
+        bits = row.get("bits")
         if isinstance(bits, str) and re.fullmatch(r"[01]+", bits) and len(bits) == qubits and \
                 isinstance(row.get("p"), (int, float)) and 0 < row["p"] <= 100:
-            expect[bits[::-1]] = expect.get(bits[::-1], 0.0) + float(row["p"])
+            expect[bits[::turn]] = expect.get(bits[::turn], 0.0) + float(row["p"])
     total = sum(expect.values())
     return Design(qubits, tuple(steps), {k: v / total for k, v in expect.items()} if total else {})
 
@@ -520,7 +525,8 @@ _CIRCUIT = re.compile(
 _MAKES = re.compile(r"\b(?:make|build|write|create|give|generate|prepare|design|draw|show|compile|simulate|run|need|want|add|change|put|entangle|"
                     r"synthesi[sz]e|turn|now|get)\b", re.I)
 _ON_A_FILE = re.compile(r"\b(?:check|compile|verify|validate|lcid|explain|describe|simulate|run|test|show|what|fix|repair|debug|lint)\b", re.I)
-_EXPLAINS = re.compile(r"^\s*(?:what|why|when|who|where|which|explain|is|are|does|do|did|was|were|tell me)\b", re.I)
+_EXPLAINS = re.compile(r"^\s*(?:what|why|when|who|where|which|explain|is|are|does|do|did|was|were|tell me|roughly|"
+                       r"how (?:many|much|does|is|are|long|often|fast)|(?:can|could|should|would|will) (?!you\b|we\b|i\b))\b", re.I)
 _OTHER_WORK = re.compile(r"\b(?:commit|push|pull|merge|rebase|branch|git|pytest|tests?|suite|readme|docs?|paper|issue|pr)\b", re.I)
 _REPAIR = re.compile(r"\b(?:fix|repair|debug)\b", re.I)
 _RUNS = re.compile(r"\b(?:run|simulate|test)\b", re.I)
@@ -537,6 +543,26 @@ def wanted(request: str) -> bool:
 
 _STEPS = re.compile(r"\b(?:hadamard|pauli|gates?|rotat\w+|cnot|cx|cz|swap|flip\w*|then|phase|sequence|interferomet\w+|echo|ramsey|"
                     r"entangle\w*|bell|ghz|qft|fourier|decoupling|[xyzhst] (?:on|gate))\b", re.I)
+
+
+_OUTCOME = re.compile(r"\b(?:reads?|measures?|odds|chances?|probabilit\w+|percent|half|quarters?|thirds?|equal(?:ly)?|often|time|coins?|"
+                      r"random\w*|likely|never|always)\b|%", re.I)
+
+
+def gives_outcome(request: str) -> bool:
+    """Whether the request says what the circuit should read. If not, a model's guess at that proves nothing."""
+    return bool(_OUTCOME.search(request))
+
+
+_QUANTUM = re.compile(
+    r"\b(?:quantum|qubits?|qiskit|entangle\w*|superposition|hadamard|toffoli|cnots?|cz gate|[xyzst] gates?|swap gate|bloch|ket|unitary|"
+    r"pauli|clifford|grover|shor|qft|vqe|qaoa|chsh|bell (?:pair|state|inequality)|ghz|surface code|stabili[sz]er|logical qubit|"
+    r"decoheren\w+|dephasing|decoupling|hahn echo|cpmg|xy-?4|t1|t2|eigen(?:value|state|vector)s?|density matrix|(?:pure|mixed) state|"
+    r"hamiltonian|transpil\w+|randomi[sz]ed benchmarking|heron|dna[- ]?lang|organisms?|lcid)\b|\|[01+\-]+[>\u27e9]", re.I)
+
+
+def about_quantum(request: str) -> bool:
+    return bool(_QUANTUM.search(request))
 
 
 def gives_steps(request: str) -> bool:

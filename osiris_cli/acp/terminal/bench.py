@@ -62,6 +62,12 @@ def _circuit(request: str, reads: str) -> Case:
     return Case(intent.ORGANISM, request, reads=reads)
 
 
+def _physics(request: str, say: str) -> Case:
+    return Case(intent.QUANTUM, request, say=say)
+
+
+_EQUAL_8 = " ".join(f"{i:03b} 0.125" for i in range(8))
+
 CASES: Sequence[Case] = (
     _circuit("write a 2 qubit circuit that gives 01 or 10 with equal odds", "01 0.5 10 0.5"),
     _circuit("make a 3 qubit circuit that always reads 111", "111 1"),
@@ -75,6 +81,54 @@ CASES: Sequence[Case] = (
     _circuit("create a 2 qubit circuit that reads 00, 01 and 10 equally often but never 11", "00 0.3333 01 0.3333 10 0.3333"),
     _circuit("give me an organism with two qubits that are both 1 ninety percent of the time", "00 0.1 11 0.9"),
     _circuit("write a mach-zehnder interferometer with a phase of pi on one qubit", "1 1"),
+    _circuit("make a one qubit circuit that reads 1 two thirds of the time", "0 0.3333 1 0.6667"),
+    _circuit("make a two qubit circuit with an x gate on qubit 0 and nothing on qubit 1", "01 1"),
+    _circuit("make a 3 qubit circuit where qubits 0 and 2 are a bell pair and qubit 1 is always 1", "010 0.5 111 0.5"),
+    _circuit("make a one qubit circuit with an ry of pi/3", "0 0.75 1 0.25"),
+    _circuit("make a two qubit circuit: hadamard on qubit 0, cnot from 0 to 1, then hadamard on qubit 0", "00 0.25 01 0.25 10 0.25 11 0.25"),
+    _circuit("make a two qubit circuit that starts with qubit 0 at 1 and swaps it with qubit 1", "10 1"),
+    _circuit("make a quantum circuit that flips three fair coins", _EQUAL_8),
+    _circuit("make a 4 qubit circuit with two bell pairs, one on qubits 0 and 1 and one on qubits 2 and 3", "0000 0.25 0011 0.25 1100 0.25 1111 0.25"),
+    _circuit("make a two qubit superdense coding circuit that sends the bits 11 and decodes them", "11 1"),
+    _circuit("make a one qubit circuit with two s gates between two hadamards", "1 1"),
+    _circuit("make a one qubit circuit with four t gates between two hadamards", "1 1"),
+    _circuit("make a one qubit circuit: hadamard, rz by pi/2, hadamard", "0 0.5 1 0.5"),
+    _circuit("make a one qubit circuit: hadamard, rz by pi/3, hadamard", "0 0.75 1 0.25"),
+    _circuit("make a two qubit circuit that reads 00 half the time, 01 a quarter and 11 a quarter", "00 0.5 01 0.25 11 0.25"),
+    _circuit("make a phase kickback circuit: qubit 1 in the minus state, qubit 0 in the plus state, cnot from 0 to 1, then hadamard on qubit 0", "01 0.5 11 0.5"),
+    _circuit("make a circuit that encodes a logical 1 in the three qubit repetition code", "111 1"),
+    _circuit("make a circuit with three qubits all at 0, then a bit flip error on the middle one", "010 1"),
+    _circuit("make a 5 qubit circuit where qubits 1 and 3 are 1 and the rest are 0", "01010 1"),
+    _circuit("make a two qubit circuit: hadamard both, cz, cz again, hadamard both again", "00 1"),
+    _circuit("make a circuit for the two qubit singlet state", "01 0.5 10 0.5"),
+    _circuit("make a one qubit circuit with sqrt x applied twice", "1 1"),
+    _circuit("make a linear cluster state circuit on 3 qubits", _EQUAL_8),
+    _circuit("make a circuit: a ghz state on three qubits and then a hadamard on every qubit", "000 0.25 011 0.25 101 0.25 110 0.25"),
+    _circuit("make a circuit with qubit 0 in the plus state and qubit 1 flipped to 1", "10 0.5 11 0.5"),
+    _physics("what is the difference between T1 and T2 for a qubit", r"(?is)(energy|relax).*(dephas|coheren|phase)"),
+    _physics("what is the longest T2 can be compared to T1", r"(?i)2 ?[\\*·×x]? ?(times )?T_?\{?1|twice|two times|2\s*\\?(cdot|times)"),
+    _physics("why can't you copy an unknown quantum state", r"(?i)no[- ]cloning"),
+    _physics("what kind of noise does a hahn echo remove", r"(?i)(slow|static|low[- ]frequency|quasi|inhomogen)"),
+    _physics("which gate turns |0> into an equal superposition", r"(?i)hadamard"),
+    _physics("what happens if you apply hadamard twice", r"(?i)(identity|original|initial|back|cancel|undo|unchanged)"),
+    _physics("how many T gates does the standard toffoli decomposition use", r"(?i)\b(7|seven)\b"),
+    _physics("is the cz gate symmetric between its two qubits", r"(?i)^\W*yes|\bis symmetric"),
+    _physics("what is the largest chsh value quantum mechanics allows", r"(?i)2 ?\\?√ ?2|2\.8|2 ?[\\*·×]? ?\\?sqrt"),
+    _physics("how many cnots does a swap gate take", r"(?i)\b(3|three)\b"),
+    _physics("how many qubits does the smallest code that corrects any one-qubit error need", r"(?i)\b(5|five)\b"),
+    _physics("what is the probability of reading 1 after ry(pi/3) on |0>", r"(?i)0?\.25\b|\b25 ?%|1/4|quarter|\{1\}\{4\}"),
+    _physics("roughly what is the surface code's error threshold", r"(?i)\b1 ?\\?%|0\.(5|6|7|8|9)\d* ?\\?%|one percent|10\^\{?-2"),
+    _physics("can entanglement send information faster than light", r"(?i)^\W*no\b|cannot|can't|can not|does not|doesn't"),
+    _physics("what is the difference between a pure state and a mixed state", r"(?i)(density|probabilit|statistical|ensemble|purity)"),
+    _physics("which pauli is the commutator of X and Z proportional to", r"Y"),
+    _physics("what is randomized benchmarking used for", r"(?is)(average|gate).*(error|fidelit)|(error|fidelit).*gate"),
+    _physics("which two qubit gate is native on ibm heron processors", r"\bCZ\b|\bcz\b|(?i:controlled[- ]z)"),
+    _physics("how many oracle calls does grover need for N items", r"(?i)sqrt|√|square root"),
+    _physics("what is the eigenvalue of the minus state under X", r"(?i)[-−–] ?1\b|minus one|negative one"),
+    _physics("what does transpiling do to a qiskit circuit", r"(?i)(native|basis gate|coupling|topology|hardware|backend)"),
+    _physics("what is the statevector of a bell pair", r"(?is)(00.{0,30}11|0\.707|\[1.{0,9}0.{0,9}0.{0,9}1\]|sqrt)"),
+    _physics("what does a t gate do to the phase of |1>", r"(?i)(π|pi|\\pi) ?/ ?4|45|\{\\?pi\}\{4\}"),
+    _physics("what is the difference between a logical and a physical qubit", r"(?is)(error[- ]correct|encoded|many physical|multiple physical|several physical|group of physical|collection of physical)"),
     _fix("{me}python app.py\nTraceback (most recent call last):\n  File \"app.py\", line 1, in <module>\n    import requests\n"
          "ModuleNotFoundError: No module named 'requests'", 1, r"pip3? install\b.*requests"),
     _fix("{me}mkdir out/logs\nmkdir: cannot create directory ‘out/logs’: No such file or directory", 1, r"mkdir -p out/logs"),
