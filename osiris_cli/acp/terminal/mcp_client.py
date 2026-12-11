@@ -240,6 +240,7 @@ class McpClient:
         self._transport = transport
         self._next_id = 0
         self._lock = threading.Lock()
+        self._connecting = threading.Lock()
         self._tools: Optional[Dict[str, Dict[str, Any]]] = None
 
     def _rpc(self, method: str, params: Dict[str, Any], *, timeout: float = 15.0,
@@ -259,14 +260,15 @@ class McpClient:
         raise McpError(f"the terminal's tool server did not answer {method}")
 
     def connect(self) -> None:
-        if self._tools is not None:
-            return
-        info = self._rpc("initialize", {"protocolVersion": PROTOCOL, "capabilities": {},
-                                        "clientInfo": {"name": "osiris", "version": "1"}})
-        self._transport.protocol = str(info.get("protocolVersion") or PROTOCOL)
-        self._transport.send({"jsonrpc": "2.0", "method": "notifications/initialized"}, 15.0, lambda: False)
-        tools = self._rpc("tools/list", {}).get("tools")
-        self._tools = {t["name"]: t for t in tools or [] if isinstance(t, dict) and isinstance(t.get("name"), str)}
+        with self._connecting:
+            if self._tools is not None:
+                return
+            info = self._rpc("initialize", {"protocolVersion": PROTOCOL, "capabilities": {},
+                                            "clientInfo": {"name": "osiris", "version": "1"}})
+            self._transport.protocol = str(info.get("protocolVersion") or PROTOCOL)
+            self._transport.send({"jsonrpc": "2.0", "method": "notifications/initialized"}, 15.0, lambda: False)
+            tools = self._rpc("tools/list", {}).get("tools")
+            self._tools = {t["name"]: t for t in tools or [] if isinstance(t, dict) and isinstance(t.get("name"), str)}
 
     @property
     def tools(self) -> Dict[str, Dict[str, Any]]:

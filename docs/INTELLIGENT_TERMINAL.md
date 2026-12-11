@@ -32,7 +32,8 @@ anything.
 
 The wait in the second row is the terminal's. **Keep `agentPane.yoloMode` false**: it removes it.
 
-Every model call is in the task ledger. Logs record the kind of turn and its timing, never its text.
+Every model call is in the task ledger. `~/.osiris/logs/terminal-agent.log` records the kind of each turn
+and its timing, never its text.
 
 ## Settings
 
@@ -40,7 +41,7 @@ In the terminal's `settings.json`:
 
 ```json
 "acpAgent": "custom:wsl",
-"acpCustomCommand": "wsl.exe -d Ubuntu --cd ~ -e /home/<you>/.local/bin/osiris-terminal-agent",
+"acpCustomCommand": "wsl.exe -d Ubuntu --cd / -e /home/<you>/.local/bin/osiris-terminal-agent",
 "autoFixEnabled": true,
 "agentPane.yoloMode": false
 ```

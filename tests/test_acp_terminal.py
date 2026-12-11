@@ -791,3 +791,15 @@ def test_bench_does_not_score_a_turn_no_model_answered(tmp_path):
     broken = engine.TurnEngine(ask=down, choose=lambda *a, **k: routing.Route("m", "code", ()), find=find, keep=lambda m: None)
     with pytest.raises(RuntimeError):
         bench.run_case(broken, bench.CASES[0], str(tmp_path))
+
+
+def test_the_program_speaks_only_protocol_on_stdout(tmp_path):
+    import subprocess
+
+    env = {**os.environ, "OSIRIS_HOME": str(tmp_path), "OLLAMA_HOST": "http://127.0.0.1:9", "PYTHONPATH": os.getcwd()}
+    ask = {"jsonrpc": "2.0", "id": 1, "method": "session/new", "params": {"cwd": "/", "mcpServers": []}}
+    done = subprocess.run([sys.executable, "-m", "osiris_cli.acp.terminal"], input=json.dumps(ask) + "\n", text=True,
+                          capture_output=True, env=env, timeout=60)
+    (line,) = done.stdout.splitlines()
+    assert done.returncode == 0 and json.loads(line)["result"]["sessionId"]
+    assert "without a tool server" in (tmp_path / "logs" / "terminal-agent.log").read_text()

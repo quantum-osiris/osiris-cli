@@ -87,12 +87,22 @@ class TerminalServer(ACPServer):
         except mcp_client.McpError as exc:
             self._log(f"terminal: {exc}")
         self._state[session.session_id] = state
-        self._log(f"terminal: session opened, tool server {'offered' if state.mcp else 'not offered'}")
+        if state.mcp is None:
+            self._log("terminal: session opened without a tool server; commands will be shown, not queued")
+        else:  # connect now, so the first command does not wait for it
+            threading.Thread(target=self._connect, args=(state.mcp,), daemon=True).start()
         option = self._model_option(routing.AUTO)
         # The same choice in ACP's two forms: hosts read one or the other.
         models = [{"modelId": o["value"], "name": o["name"]} for o in option["options"]]
         return {"sessionId": session.session_id, "configOptions": [option],
                 "models": {"currentModelId": routing.AUTO, "availableModels": models}}
+
+    def _connect(self, client: Any) -> None:
+        try:
+            client.connect()
+            self._log(f"terminal: session opened with tools: {', '.join(sorted(client.tools))}")
+        except mcp_client.McpError as exc:
+            self._log(f"terminal: session opened, but {exc}")
 
     def _model_option(self, current: str) -> Dict[str, Any]:
         options = [{"value": routing.AUTO, "name": "Auto", "description": "OSIRIS picks the local model for each request"}]
