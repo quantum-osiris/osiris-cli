@@ -86,10 +86,6 @@ class Deduction:
     referents: List[str] = field(default_factory=list)  # what "it"/"that" most likely names
     risk: Optional[intent_router.RiskAssessment] = None
 
-    @property
-    def needs_model(self) -> bool:
-        return self.kind not in NO_MODEL
-
 
 def _distance_one(a: str, b: str) -> bool:
     """One insertion, deletion, substitution or adjacent swap apart."""
