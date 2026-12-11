@@ -16,6 +16,7 @@ import json
 from typing import Any, Dict, Optional, TextIO
 
 JSONRPC_VERSION = "2.0"
+MAX_FRAME_BYTES = 4 * 1024 * 1024  # 4 MiB hard cap against OOM framing DoS (SEC-ACP-005)
 
 # Standard JSON-RPC 2.0 error codes (https://www.jsonrpc.org/specification#error_object).
 PARSE_ERROR = -32700
@@ -58,6 +59,8 @@ def _read_framed_body(stream: TextIO, first_line: str) -> str:
         raise JsonRpcProtocolError(f"invalid Content-Length: {raw_length!r}") from exc
     if length < 0:
         raise JsonRpcProtocolError(f"negative Content-Length: {length}")
+    if length > MAX_FRAME_BYTES:
+        raise JsonRpcProtocolError(f"Content-Length {length} exceeds MAX_FRAME_BYTES ({MAX_FRAME_BYTES})")
     body = stream.read(length)
     if body is None or len(body) != length:
         raise JsonRpcProtocolError("truncated body for declared Content-Length")
@@ -72,9 +75,11 @@ def read_message(stream: TextIO) -> Optional[Dict[str, Any]]:
     and ``result``/``error`` (response).
     """
     while True:
-        line = stream.readline()
+        line = stream.readline(MAX_FRAME_BYTES + 2)
         if not line:
             return None
+        if len(line) > MAX_FRAME_BYTES and not line.endswith("\n"):
+            raise JsonRpcProtocolError(f"JSON-RPC line exceeds MAX_FRAME_BYTES ({MAX_FRAME_BYTES})")
         stripped = line.strip()
         if not stripped:
             continue

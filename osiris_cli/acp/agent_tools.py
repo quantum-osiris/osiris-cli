@@ -13,6 +13,8 @@ from typing import List
 
 from osiris_cli.runtime import FunctionTool, tool
 
+from .tools import is_secret_path
+
 _MAX_READ_BYTES = 256_000
 
 
@@ -22,6 +24,8 @@ def _resolve(root: Path, relative: str) -> Path:
     target = (root / relative).resolve() if not Path(relative).is_absolute() else Path(relative).resolve()
     if target != root and root not in target.parents:
         raise ValueError(f"path escapes the workspace: {relative!r}")
+    if is_secret_path(target):
+        raise PermissionError(f"SYS-025 blocked secret/credential path: {target.name!r}")
     return target
 
 

@@ -208,12 +208,13 @@ class ACPServer:
             raise JsonRpcError(METHOD_NOT_FOUND, f"unknown or disabled tool: {name}")
 
         session = self._session_from_params(params)
+        if tool.wants_cwd and session is None:
+            raise JsonRpcError(INVALID_PARAMS, f"tool {name!r} requires an active 'sessionId'")
         self._maybe_approve(session, tool, arguments)
 
         try:
             if tool.wants_cwd:
-                cwd = session.cwd if session is not None else params.get("cwd")
-                output = tool.handler(arguments, cwd=cwd)
+                output = tool.handler(arguments, cwd=session.cwd)  # type: ignore[union-attr]
             else:
                 output = tool.handler(arguments)
         except Exception as exc:  # noqa: BLE001 - reported as tool error content
@@ -288,26 +289,32 @@ class ACPServer:
             return
         if tool.name in self._always_allow:
             return
-        session_key = (session.session_id if session is not None else "?", tool.name)
-        if session_key in self._session_allow:
-            return
+        if session is not None:
+            session_key = (session.session_id, tool.name)
+            if session_key in self._session_allow:
+                return
+        else:
+            session_key = None
 
-        decision = self._ask(session, tool)
+        decision = self._ask(session, tool, arguments)
         if decision == APPROVAL_ALWAYS:
             self._always_allow.add(tool.name)
         elif decision == APPROVAL_SESSION:
+            if session_key is None:
+                raise JsonRpcError(INVALID_PARAMS, f"session-scoped approval requires 'sessionId' for tool {tool.name!r}")
             self._session_allow.add(session_key)
         elif decision == APPROVAL_ONCE:
             return
         else:
             raise JsonRpcError(INVALID_PARAMS, f"approval denied for tool {tool.name!r}")
 
-    def _ask(self, session: Optional[Session], tool: ACPTool) -> str:
+    def _ask(self, session: Optional[Session], tool: ACPTool, arguments: Dict[str, Any]) -> str:
         if self.approval_responder is None:
             return APPROVAL_DENY
         request = {
             "tool": tool.name,
             "description": tool.description,
+            "arguments": dict(arguments),
             "options": list(APPROVAL_OPTIONS),
             "sessionId": session.session_id if session is not None else None,
         }
