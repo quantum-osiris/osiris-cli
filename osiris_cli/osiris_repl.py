@@ -1362,10 +1362,108 @@ def execute_publish(state: Optional[OsirisReplState] = None, target: str = "scim
 # LIVING LANGUAGE MODEL INTERACTION & OLLAMA CONNECTIONS
 # ═══════════════════════════════════════════════════════════════════════════════
 
+def execute_ingest(state: Optional[OsirisReplState], rest_arg: str) -> None:
+    """Lossless byte-exact file ingestion (`/ingest <path>` | `/ingest verify <sha256>`)."""
+    from osiris_cli import artifact_ingest
+
+    living_obj = get_living()
+    rest = (rest_arg or "").strip()
+    if not rest:
+        print(
+            "\n[OSIRIS] Usage:\n"
+            "  /ingest <file-path>          Ingest exact raw file bytes + RFC 8785 SHA-256 manifest\n"
+            "  /ingest verify <sha256>      Verify stored artifact blob against its manifest\n"
+        )
+        return
+
+    tokens = rest.split(None, 1)
+    if tokens[0].lower() == "verify":
+        target_ref = tokens[1].strip().strip('\'"') if len(tokens) > 1 else ""
+        if not target_ref:
+            print("\n[OSIRIS] Usage: /ingest verify <sha256 | manifest-path>\n")
+            return
+        ok_v, code_v, manifest_v = artifact_ingest.verify_ingested_artifact(
+            target_ref, osiris_home=living_obj.home
+        )
+        if ok_v and manifest_v is not None:
+            print(
+                f"\n[OSIRIS] Artifact VERIFIED ({code_v})\n"
+                f"  sha256      : {manifest_v['sha256']}\n"
+                f"  byte_length : {manifest_v['byte_length']:,} bytes\n"
+                f"  line_count  : {manifest_v['line_count']:,} lines\n"
+                f"  source_name : {manifest_v['source_name']}\n"
+            )
+        else:
+            print(f"\n[!] Artifact verification FAILED: {code_v}\n")
+        return
+
+    raw_path_arg = rest
+    if len(raw_path_arg) >= 2 and raw_path_arg[0] == raw_path_arg[-1] and raw_path_arg[0] in ('"', "'"):
+        raw_path_arg = raw_path_arg[1:-1]
+    try:
+        art = artifact_ingest.ingest_file_artifact(raw_path_arg, osiris_home=living_obj.home)
+    except (OSError, artifact_ingest.ArtifactIngestError) as exc:
+        print(f"\n[!] /ingest refused: {exc}\n")
+        return
+
+    with open(art.blob_path, "rb") as blob_fh:
+        decoded_text = blob_fh.read().decode("utf-8", errors="replace")
+    idx = living_obj.stats.get("exchanges", 0)
+    living_obj.stats["exchanges"] = idx + 1
+    reply_note = (
+        f"[Ingested lossless artifact {art.source_name!r} -> sha256:{art.sha256[:16]}... "
+        f"({art.byte_length:,} bytes, {art.line_count:,} lines, learnable=False)]"
+    )
+    rec_data = {
+        "t": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "voice": "code",
+        "heldout": False,
+        "learnable": False,
+        "user": decoded_text,
+        "reply": reply_note,
+        "index": idx,
+        "input_transport": "file_ingest",
+        "is_multiline": "\n" in decoded_text,
+        "char_count": len(decoded_text),
+        "byte_length": art.byte_length,
+        "line_count": art.line_count,
+        "artifact_sha256": art.sha256,
+        "artifact_blob_path": art.blob_path,
+        "artifact_manifest_path": art.manifest_path,
+        "source_type": "file_ingest",
+        "pasted": True,
+    }
+    key = living_obj._record(rec_data)
+    living_obj.last_paste = dict(rec_data, hash=key)
+    living_obj._save_stats()
+    if state is not None:
+        state.log_event(
+            "ARTIFACT_INGEST",
+            {"source": art.source_name, "sha256": art.sha256, "bytes": art.byte_length, "lines": art.line_count},
+        )
+    print(
+        f"\n[OSIRIS] Lossless artifact ingested (learnable=False):\n"
+        f"  source      : {art.source_name}\n"
+        f"  sha256      : {art.sha256}\n"
+        f"  bytes/lines : {art.byte_length:,} bytes · {art.line_count:,} lines "
+        f"(crlf={art.has_crlf}, trailing_nl={art.has_trailing_newline})\n"
+        f"  blob        : {art.blob_path}\n"
+        f"  manifest    : {art.manifest_path}\n"
+        f"  Run '/review' to analyze sections or '/learn last' to propose governed promotion.\n"
+    )
+
+
 def execute_digest(state: Optional[OsirisReplState], filepath: str) -> None:
     """Ingest a file or document directly into the living context without line-by-line REPL triggering."""
     if not filepath:
         print("\033[1;33m[DIGEST] Usage: /digest <filepath>\033[0m")
+        return
+    from osiris_cli import artifact_ingest
+    from osiris_cli.living import Held
+
+    denial_raw = artifact_ingest.is_forbidden_secret_path(filepath)
+    if denial_raw:
+        print(f"\033[1;31m[DIGEST] Refused protected credential path: {denial_raw}\033[0m")
         return
     resolved_path = os.path.expanduser(filepath)
     if not os.path.isabs(resolved_path):
@@ -1381,6 +1479,10 @@ def execute_digest(state: Optional[OsirisReplState], filepath: str) -> None:
                 break
         else:
             resolved_path = candidates[0]
+    denial_resolved = artifact_ingest.is_forbidden_secret_path(resolved_path)
+    if denial_resolved:
+        print(f"\033[1;31m[DIGEST] Refused protected credential path: {denial_resolved}\033[0m")
+        return
     if not os.path.exists(resolved_path):
         print(f"\033[1;31m[DIGEST] File not found: {resolved_path}\033[0m")
         return
@@ -1390,7 +1492,7 @@ def execute_digest(state: Optional[OsirisReplState], filepath: str) -> None:
         byte_len = len(content.encode("utf-8"))
         line_count = len(content.splitlines())
         print(f"\n\033[1;36m[DIGEST] Ingesting '{os.path.basename(resolved_path)}' ({byte_len} bytes, {line_count} lines)...\033[0m")
-        handle_livlm_prompt(state or SESSION, content)
+        handle_livlm_prompt(state or SESSION, Held(content, pasted=True))
         if state is not None:
             state.log_event("DOCUMENT_DIGEST", {"file": resolved_path, "bytes": byte_len, "lines": line_count})
     except Exception as e:
@@ -1505,8 +1607,28 @@ def handle_livlm_prompt(state: OsirisReplState, prompt: str) -> None:
     get_living().converse(prompt, learnable=learnable, input_transport=input_transport)
 
 
-def execute_architecture() -> None:
-    """Every pipeline layer: what implements it, its live state, what is not built."""
+def execute_architecture(args: str = "") -> None:
+    """Every pipeline layer: what implements it, its live state, what is not built.
+
+    With arguments (`--export json|svg|html [--out PATH] [--receipts PATH] [--no-probe]`) it
+    writes the verification-aware manifest instead. `--run-tests` is shell-CLI only: it spawns
+    pytest subprocesses, which from the REPL fall under the EXEC gate, so it is refused here.
+    """
+    if args and args.strip():
+        import shlex
+        try:
+            tokens = shlex.split(args)
+        except ValueError as e:
+            print(f"\n[OSIRIS] /architecture: cannot parse arguments ({e})\n")
+            return
+        if any(t.split("=", 1)[0] == "--run-tests" for t in tokens):
+            print("\n[!] /architecture --run-tests is not available in the REPL: it runs pytest "
+                  "subprocesses (EXEC gate). Run `osiris architecture --run-tests` from a shell, then "
+                  "/architecture --export ... reads the recorded receipts.\n")
+            return
+        from osiris_cli.architecture.renderer import architecture_cli
+        architecture_cli(tokens, allow_run_tests=False)
+        return
     from osiris_cli import architecture
     canvas = osiris_ui.Canvas() if osiris_ui is not None else None
     if canvas is None:
@@ -1654,12 +1776,58 @@ def execute_firewall_status(state: Optional[OsirisReplState] = None) -> None:
     print()
 
 
+def _inside_git_work_tree(path: str) -> bool:
+    try:
+        r = subprocess.run(["git", "-C", path, "rev-parse", "--is-inside-work-tree"],
+                           capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0 and r.stdout.strip() == "true"
+
+
+def _pr_context(args: List[str]) -> tuple:
+    """(remaining args, repo slug or None, gh working directory or None, note for the operator).
+
+    gh infers the repository from the current checkout, so `/pr list` typed from ~ used to fail with
+    "not a git repository". `-R owner/name` / `--repo owner/name` pins one; outside any checkout the
+    PR commands fall back to the osiris-cli checkout this REPL runs from, and say so."""
+    rest, repo = [], None
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-R", "--repo") and i + 1 < len(args):
+            repo = args[i + 1]
+            i += 2
+            continue
+        if a.startswith("--repo="):
+            repo = a.split("=", 1)[1]
+            i += 1
+            continue
+        rest.append(a)
+        i += 1
+    if repo or _inside_git_work_tree(os.getcwd()):
+        return rest, repo, None, ""
+    from osiris_cli.probes import package_repo_root
+    pkg = package_repo_root()
+    if pkg is None:
+        return rest, None, None, ("not inside a git checkout; cd into a repository or use "
+                                  "/pr list -R owner/name")
+    return rest, None, str(pkg), (f"not inside a git checkout -- showing the osiris-cli checkout at {pkg} "
+                                  f"(use -R owner/name for another repository)")
+
+
 def execute_pr(args: Optional[List[str]] = None) -> None:
     """Executes GitHub PR and repo management commands."""
     from osiris_cli.github_bridge import GitHubBridge
-    bridge = GitHubBridge()
-    args = args or []
+    args, repo, gh_cwd, note = _pr_context(list(args or []))
+    try:
+        bridge = GitHubBridge(cwd=gh_cwd, repo=repo)
+    except ValueError as exc:
+        print(f"[GITHUB] {exc}")
+        return
     sub = args[0].lower() if args else "status"
+    if note and sub in ("status", "dash", "dashboard", "list", "prs", "view", "show", "checks", "ci"):
+        print(f"[GITHUB] {note}")
 
     if sub in ("status", "dash", "dashboard"):
         print("\n" + bridge.format_dashboard() + "\n")
@@ -1719,7 +1887,8 @@ def execute_pr(args: Optional[List[str]] = None) -> None:
         print("\n\033[1;31m[SYS-021 BLOCKED] Mutating GitHub operations require payload-bound authorization grant.\033[0m")
         print("  Remote merges and repository mutations cannot be triggered from conversational directives.\n")
     else:
-        print(f"[GITHUB] Unknown subcommand '{sub}'. Usage: /pr [status|list|view <id>|checks <id>|repos]")
+        print(f"[GITHUB] Unknown subcommand '{sub}'. Usage: /pr [status|list|view <id>|checks <id>|repos] "
+              f"[-R owner/name]")
 
 
 def execute_sync(args: Optional[List[str]] = None) -> None:
@@ -1964,111 +2133,26 @@ def update_checkout(repo: str, run: Callable = subprocess.run) -> bool:
 
 
 def display_help() -> None:
-    """Displays comprehensive REPL command manifest."""
-    print("\n\033[1;37mAvailable OSIRIS Apex Commands:\033[0m")
-    print("  \033[1;36mConversation\033[0m")
-    print("    <any text>           Talk to OSIRIS (commands need a leading /)")
-    print("    /review              Review the last paste by section (local loopback Ollama only; coverage reported)")
-    print("    /osiris              OSIRIS's core: step, held-out score, speaking gate")
-    print("    /self <text>         Hear the core's own raw voice, even before it has earned it")
-    print("    /mentor [model]      Choose which local Ollama model speaks while the core learns")
-    print("                         (default qwen2.5:3b; OSIRIS_VOICE sets it, long pastes use qwen2.5:1.5b)")
-    print("    /remember <fact>     OSIRIS keeps this across sessions  (/forget <words> drops it)")
-    print("    /check [trainer|git|ledger|system|evidence] [path|m3c]   Run OSIRIS's read-only checks")
-    print("    /legit <text|ID|list> Is a claim legit? Verdicts from the claims register, with evidence")
-    print("    /gemini [--dry] <q>  Ask Gemini directly (advisory; redacted, budgeted, ledgered)")
-    print("    /code [--model M] <task>  Local model with tools: reads, proposed writes (/apply), approved commands")
-    print("    /physics <check> k=v  Physics bounds: thrust, rim, metric, chsh, efficiency, entropy, dd")
-    print("    /retrieval [status|load-scifact|build-index|run|evaluate|capsule|verify|query|unload]")
-    print("                         olmo3-embed-7b evidence retrieval over SciFact (ranks evidence; no verdicts)")
-    print("    /train [start H|stop|rescore|probe [freeze]] Overnight batch training (status by default)")
-    print()
-    print("  \033[1;36mCore Substrate\033[0m")
-    print("    /ignite              Verify edge substrate & trigger metamorphosis (gaps -> sprint stories)")
-    print("    /learn [N]           Initiate autopoietic ALife evolution (zero backprop)")
-    print("    /learn last          Review card for most recent pasted/unverified input")
-    print("    /learn last <dest>   Create pending proposal: notes [title], facts, or training")
-    print("    /learn confirm <id>  Confirm pending proposal to execute durable write")
-    print("    /learn cancel <id>   Cancel pending proposal without creating durable records")
-    print("    /learn status        Show learning states: ledger, proposals, notes, facts, queue")
-    print("    /unlearn <id>        Preview unlearn/tombstone (use --confirm to execute)")
-    print("    /dna \"<intent>\"      Synthesize .dna genome with Z3bra vectorizer & L0 AST firewall")
-    print("    /ledger              Verify SHA-256 evidence ledger & Merkle provenance")
-    print("    /status              Show substrate, node, mesh, and power status dashboard")
-    print("    /power               Show edge/desktop power governor and thermal metrics")
-    print("    /firewall            Show source firewall and anti-loop quarantine logs")
-    print()
-    print("  \033[1;36mSwarm & Cognitive Intelligence\033[0m")
-    print("    /swarm [N]           Run NCLM ALife swarm, mutate .dna genomes & stream telemetry")
-    print("    /mesh                Display 9-Agent Bayesian trust network & Shapley attribution")
-    print("    /introspect          Run recursive 3-axis self-awareness and CUSUM drift detection")
-    print("    /ollama              Show local Ollama status or query models")
-    print("    /chat <msg>          Direct conversation via local Ollama engine")
-    print()
-    print("  \033[1;36mHardware & Benchmarks\033[0m")
-    print("    /tetra1d             Run TETRA-1D SWAP_01 phase-lock & Strang compilation benchmark")
-    print("    /closure verify <d>  Verify claim pack closure.json and artifact SHA-256 hashes")
-    print("    /mutate              Execute autonomous W2 mutation & claim pack closure")
-    print("    /sim [ticks]         Step local ALife simulation (organism_sim)")
-    print("    /publish [file]      Deposit manuscript/PDF governed by OCCR ReleaseGate")
-    print("    /benchmark flywheel  Run Flywheel 2026 K8 tau-sweep with Merkle cryptographic proof")
-    print("    /benchmark llm       Run comparative benchmark: LivLM/NCLM vs standard LLMs (GPT/Claude)")
-    print("    /tournament          Run ELO matchup tournament vs competitor models")
-    print()
-    print("  \033[1;36mPhysics & Manufacturing\033[0m")
-    print("    /bridges             Execute CRSM physics bridges")
-    print("    /validate            Run adversarial bridge sensitivity validation")
-    print("    /forge [geometry]    Generate 3D lattice manifold mesh")
-    print()
-    print("  \033[1;36mConsole & Living Language Interaction\033[0m")
-    print("    /home                Display Living Language Council & Next Best Action card")
-    print("    /architecture        Pipeline layers L0-L8: what implements each, live state, what is not built")
-    print("    /why                 Show diagnosis/logs of the last failed sandbox execution")
-    print("    /bench               Run or list benchmarks against installed mentors")
-    print("    /mentors             Display mentor models and scorecard comparison")
-    print("    /runs, /run show     Show hash-chained sprint runs and proposed candidates")
-    print("    /apply               Apply proposed candidate from the last sprint run")
-    print("    /discard             Discard current pending candidate")
-    print("    /gap, /gaps          Capture or list capability gaps in the genome")
-    print("    /experiment          Draft quantum/CRSM research experiment brief")
-    print("    /lab                 Access Research Lab: papers, hypotheses, concept map")
-    print("    /sources             List indexed research papers and citations")
-    print("    /hypotheses          List and evaluate current research hypotheses")
-    print("    /sprint              Manage and execute sprint backlog stories")
-    print("    /focus [text]        Inspect or update current active session focus")
-    print("    /suggest             Show next best actions and hotkey mapping")
-    print("    /ui [mode]           Set console interface mode (rich, plain, access)")
-    print("    /check               Verify ledger, runs, and bench suite integrity")
-    print("    /skills [list|audit] List or audit unified ./.agents/skills and ~/.agents/skills")
-    print("    /skill <name> [task] Hydrate and run a verified skill under EXEC_GATE + SYS-024")
-    print("    /gate [strict|auto]  Inspect or toggle EXEC_GATE (never alters SYS-026 Speaking Gate)")
-    print("    !<cmd> [args]        Run a bounded subprocess gated by EXEC_GATE with SHA-256 receipt")
-    print()
-    print("  \033[1;36mGitHub & Dual-Node Device Sync\033[0m")
-    print("    /pr [status|list|view <id>]  Inspect pull requests and GitHub repos (Read-only)")
-    print("    /sync [status|plan]          Dual-Node sync over Bluetooth PAN & Wireless ADB")
-    print()
-    print("  \033[1;36mSession\033[0m")
-    print("    /welcome             Guided tour: three read-only commands to start with (runs none)")
-    print("    /update              Upgrade osiris-cli from GitHub and restart REPL")
-    print("    /help                Display this command manifest")
-    print("    /exit, /quit         Terminate the sovereign REPL session")
-    print("    <any text>           Directly interact with the Non-Causal Living Language Model\n")
+    """The command manifest, generated from the authoritative registry (osiris_cli/command_registry.py)."""
+    from osiris_cli import command_registry
+    try:
+        width = os.get_terminal_size().columns
+    except OSError:
+        width = 100
+    print(command_registry.render_help(width=max(76, width)))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # DISPATCH & REPL LOOP
 # ═══════════════════════════════════════════════════════════════════════════════
 
+# Every command set below is derived from osiris_cli/command_registry.py, the one table that also
+# generates /help and docs/architecture/COMMANDS.md (S118 P0-01). Edit the registry, not these lines.
+from osiris_cli import command_registry as _command_registry
+
 # First words the Living Language Console owns; the rest of its commands are
 # tried after this REPL's own (see the end of dispatch_command).
-CONSOLE_COMMANDS = {
-    "/home", "/why", "/bench", "/mentors", "/run", "/runs", "/apply", "/discard", "/gap", "/gaps",
-    "/experiment", "/experiments", "/lab", "/sources", "/source", "/hypotheses", "/hypothesis",
-    "/organism", "/ui", "/sprint", "/reroute", "/focus", "/suggest", "/digest", "/ingest", "/facts",
-    "/plan", "/consensus", "/check", "/nclm", "/intent", "/ask", "/cancel", "/engage", "/tap",
-    "/map", "/trial", "/evolve", "/capabilities", "/discover", "/outcome",
-}
+CONSOLE_COMMANDS = set(_command_registry.names(route=["console"]))
 
 
 def execute_trio(rest: str) -> None:
@@ -2088,33 +2172,11 @@ def execute_trio(rest: str) -> None:
 
 # Commands this REPL handles itself (the command branches of dispatch_command); a test
 # keeps the set in step with the source.
-REPL_COMMANDS = {
-    "/quantinuum",
-    "/apply", "/architecture", "/benchmark", "/bridges", "/chat", "/check", "/clean", "/closure",
-    "/code", "/core", "/digest", "/discard", "/dna", "/edge", "/eval-audit", "/experiment", "/fast", "/firewall", "/forge",
-    "/forget", "/gate", "/gemini", "/help", "/ignite", "/ingest", "/intent", "/introspect", "/learn",
-    "/ledger", "/legit", "/mentor", "/mesh", "/mutate", "/nclm", "/ollama", "/osiris", "/physics",
-    "/power", "/pr", "/provision", "/publish", "/q", "/remember", "/review", "/retrieval", "/run", "/self", "/sim",
-    "/skill", "/skills", "/status", "/swarm", "/sync", "/tetra1d", "/tournament", "/train", "/trio", "/unlearn",
-    "/update", "/validate", "/voice", "/welcome",
-    "/calibration", "/candidates", "/clusters", "/plan-check", "/provenance", "/quarantine", "/readiness",
-    "/codebase", "/models", "/repo", "/route",
-}
+REPL_COMMANDS = set(_command_registry.repl_branch_names())
 # Safe to offer as a one-key [1]: they only read and print.
-READ_ONLY_COMMANDS = {
-    "/help", "/status", "/home", "/check", "/osiris", "/mentors", "/why", "/ledger",
-    "/architecture", "/lab", "/sources", "/hypotheses", "/gaps", "/runs", "/suggest", "/welcome",
-    "/power", "/firewall", "/ollama", "/facts", "/nclm", "/intent", "/skills",
-    "/calibration", "/candidates", "/clusters", "/provenance", "/readiness",
-    "/codebase", "/models", "/repo", "/route",
-}
+READ_ONLY_COMMANDS = set(_command_registry.names(risk=["READ_ONLY"]))
 # Commands that need words after them to do anything.
-NEEDS_ARGUMENT = {"/code": "/code explain osiris_cli/living.py", "/legit": "/legit list",
-                  "/eval-audit": "/eval-audit qkernel <run_dir>",
-                  "/remember": "/remember <fact>", "/forget": "/forget <words>",
-                  "/self": "/self <text>", "/chat": "/chat <message>", "/dna": '/dna "<intent>"',
-                  "/gemini": "/gemini <question>", "/physics": "/physics chsh",
-                  "/skill": "/skill osiris-preflight-check"}
+NEEDS_ARGUMENT = _command_registry.needs_argument()
 
 
 def bare_command(word: str) -> Optional[str]:
@@ -2138,6 +2200,27 @@ def offer_bare_command(word: str) -> None:
     else:
         print(f"    Type {name} to run it.")
     print("    To talk to OSIRIS instead, write a few more words.\n")
+
+
+def offer_command_sequence(unit) -> None:
+    """A multi-line input whose every line is a declared command (S118 P0-07). Before this, such input
+    went to the model as conversation. Nothing here runs it: each read-only line is offered as its
+    own key, which the operator must type; every other line must be typed in full."""
+    from osiris_cli import input_states
+    offer, rest = input_states.sequence_offer(unit)
+    print(f"\n[!] That was {len(unit.lines)} commands in one input -- none was run, and none was sent to "
+          f"the model.")
+    keys = {}
+    for i, line in enumerate(offer[:9], start=1):
+        keys[str(i)] = line
+        print(f"    [{i}] Run {line}  (read-only)")
+    for line in rest:
+        spec = _command_registry.lookup(line.split()[0])
+        print(f"        {line}  -- {spec.risk if spec else 'unknown'}: type it yourself to run it")
+    if keys and otc is not None:
+        otc._pending_suggestions.clear()
+        otc._pending_suggestions.update(keys)
+    print()
 
 
 def dispatch_capturing(state: OsirisReplState, line: str) -> None:
@@ -2192,10 +2275,14 @@ def dispatch_held(state: OsirisReplState, line: str) -> None:
     global _HELD_TRANSPORT
     transport = getattr(line, "transport", None)
     is_pasted = bool(getattr(line, "pasted", False))
-    if (is_pasted or transport == "unknown") and "\n" in line.strip():
+    if (is_pasted or transport == "unknown") and "\n" in str(line).strip("\n"):
         try:
             from osiris_cli.living import Held
-            held_msg = Held(line.strip(), pasted=True) if is_pasted else Held(line.strip(), transport="unknown")
+            held_msg = (
+                line
+                if isinstance(line, Held)
+                else (Held(str(line), pasted=True) if is_pasted else Held(str(line), transport="unknown"))
+            )
             handle_livlm_prompt(state, held_msg)
         except Exception as exc:  # noqa: BLE001 - as safe_dispatch: the session continues
             print(f"\n[!] the held paste failed: {type(exc).__name__}: {str(exc)[:200]}\n")
@@ -2215,13 +2302,23 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
     if not line_clean:
         return
 
+    # 0a. Several lines that are all declared commands (S118 P0-07): nothing runs and nothing goes to the
+    # model -- a paste or burst cannot run commands. Read-only lines are offered behind typed keys.
+    from osiris_cli import input_states
+    if "\n" in line_clean:
+        unit = input_states.classify(line_clean)
+        if unit.state == input_states.COMMAND_SEQUENCE:
+            offer_command_sequence(unit)
+            return
+
     # 0. Multi-line bracketed pastes starting with slash commands (e.g. `/apply\n...` from a
     # pasted terminal transcript) are passive content, never automatic slash-command execution.
     if _resolve_input_transport(line) == "bracketed_paste" and "\n" in line_clean:
         first_tok = line_clean.split()[0].lower()
         if first_tok not in _MULTILINE_COMMAND_ALLOWLIST:
             from osiris_cli.living import Held
-            handle_livlm_prompt(state, Held(line_clean, pasted=True))
+            preserved = str(line).strip("\n")
+            handle_livlm_prompt(state, Held(preserved, pasted=True))
             return
 
     # 1. Menu keys. A key on the menu on screen runs its command; a lettered tool
@@ -2233,6 +2330,11 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         if target_cmd is None and otc._is_menu_letter(line_clean):
             target_cmd = next((c for k, _l, c in otc._home_letters() if k == key), None)
         if target_cmd is not None:
+            allowed, why = input_states.authorizes(_command_registry.lookup(target_cmd.split()[0]),
+                                                   transport="typed", via_menu_key=True)
+            if not allowed:
+                print(f"\n[!] [{key}] not run: {why}.\n")
+                return
             if otc.SELF_MODIFY_OVERRIDE in target_cmd:
                 print(f"[!] [{key}] not run: it contains {otc.SELF_MODIFY_OVERRIDE}, which only "
                       f"counts when you type it yourself.\n")
@@ -2248,6 +2350,20 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
 
     parts = line_clean.split()
     cmd = parts[0].lower()
+
+    # 1b. A declared command is checked against its registry spec before it is routed; a command
+    # that needs words gets its usage instead of a half-run. Undeclared words fall through to the
+    # unknown-command path below, which still fails closed.
+    if "\n" not in line_clean and line_clean.startswith("/"):
+        invocation = _command_registry.check_invocation(line_clean)
+        if invocation.spec is not None and not invocation.ok:
+            print(f"\n[!] {invocation.message} -- not run.\n")
+            return
+        allowed, why = input_states.authorizes(invocation.spec, transport=_resolve_input_transport(line),
+                                               via_menu_key=False)
+        if not allowed:
+            print(f"\n[!] {why} -- not run. Type it yourself to run it.\n")
+            return
 
     # /trio: planning and inspection only. `run` is disabled here until an enforceable sandbox exists.
     if cmd == "/trio":
@@ -2265,6 +2381,14 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
                     otc._apply_pending_write()
                     from osiris_cli import code_agent
                     code_agent.after_console_apply()
+            elif cmd == "/tap":
+                # The console handles /tap in its own input loop, not in run_command, so this REPL
+                # reported it as unknown (S118 P0-01). The tapped entry is a menu key: it goes back
+                # through dispatch_command and gets exactly the checks a typed key gets.
+                picked = otc._tap()
+                if picked:
+                    print(f"{picked}  (tapped)")
+                    return dispatch_command(state, picked)
             elif cmd == "/discard":
                 if otc._pending_write["path"] is None:
                     print("\n[!] /discard: nothing pending.\n")
@@ -2272,7 +2396,9 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
                     otc._discard_pending_write()
                     from osiris_cli import code_agent
                     code_agent.discard_repl_acceptance()
-            elif cmd in ("/digest", "/ingest") and (len(parts) > 1 or cmd == "/ingest"):
+            elif cmd == "/ingest":
+                execute_ingest(state, line_clean[len(parts[0]):].strip())
+            elif cmd == "/digest" and len(parts) > 1:
                 execute_digest(state, line_clean[len(parts[0]):].strip().strip('\'\"'))
             elif cmd in ("/run", "/runs") and parts[1:2] == ["--orphans"]:
                 otc._runs_orphans()
@@ -2431,6 +2557,8 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         reason = " ".join(reason_parts) if reason_parts else "user_request"
         ok, msg = paste_learning.unlearn(get_living().home, target_id=target_id, reason=reason, confirm=confirm)
         print(f"\n{msg}\n")
+    elif cmd in ("/ingest", "ingest"):
+        execute_ingest(state, line_clean[len(parts[0]):].strip())
     elif cmd in ("/dna", "dna"):
         intent = line_clean[len(parts[0]):].strip().strip('\'"')
         execute_dna(state, intent=intent or "Synthesize error repair gene for K8 tau-sweep")
@@ -2528,7 +2656,12 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         try:
             draft = living.core.draft("User: " + trailing + "\nOSIRIS:")
             print(draft)
-            print(f"  · voice: OSIRIS core ({living.core.name}, own weights)\n")
+            gate = living.gate()
+            if gate["open"]:
+                print(f"  · voice: OSIRIS core ({living.core.name}, own weights)\n")
+            else:
+                # SYS-026 decides who speaks; this command only shows what the core would say.
+                print(f"  · core sample only, not OSIRIS speaking: SYS-026 {living.gate_note(gate)}\n")
         except Exception as e:
             print(f"(core unavailable: {e})\n")
     elif cmd == "/voice":
@@ -2536,7 +2669,13 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         target = parts[1] if len(parts) > 1 else None
         if target == "core":
             living.force_core_voice = True
-            print("[OSIRIS] Active voice set to living core (osiris.nclm)")
+            gate = living.gate()
+            if gate["open"]:
+                print("[OSIRIS] Active voice set to living core (osiris.nclm)")
+            else:
+                # A preference, not a bypass: the core answers only once SYS-026 opens.
+                print(f"[OSIRIS] Voice preference: living core (osiris.nclm). SYS-026 {living.gate_note(gate)}; "
+                      f"replies keep coming from the mentor until the gate opens.")
         elif target in ("mentor", "fast"):
             living.force_core_voice = False
             living.mentor.set_model("qwen2.5:1.5b")
@@ -2546,7 +2685,9 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
             living.mentor.set_model(target)
             print(f"[OSIRIS] Active voice set to: {living.mentor.model()}")
         else:
-            current_voice = "living core" if getattr(living, "force_core_voice", False) else living.mentor.model()
+            current_voice = (("living core" if living.gate()["open"] else
+                              f"{living.mentor.model()} (core preferred; SYS-026 {living.gate_note(living.gate())})")
+                             if getattr(living, "force_core_voice", False) else living.mentor.model())
             print(f"[OSIRIS] Current voice: {current_voice} (Use: /voice fast | /voice gemma2:2b | /voice core)")
     elif cmd in ("?", "/h"):
         print("""
@@ -2563,7 +2704,12 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         print("[OSIRIS] Session closed.")
         sys.exit(0)
     elif cmd in ("/architecture", "/arch", "/layers"):
-        execute_architecture()
+        arch_args = line_clean[len(parts[0]):].strip()
+        # bare /architecture keeps its zero-argument call (handlers stubbed as `lambda: ...` still work)
+        if arch_args:
+            execute_architecture(arch_args)
+        else:
+            execute_architecture()
     elif cmd == "/welcome":
         execute_welcome()
     elif cmd == "/train":
@@ -2638,6 +2784,9 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
     elif cmd == "/retrieval":
         from osiris_cli import retrieval
         print("\n" + retrieval.run_command(line_clean[len(parts[0]):].strip()) + "\n")
+    elif cmd in ("/google", "google"):
+        from osiris_cli import google_readonly
+        print("\n" + google_readonly.run_repl_command(line_clean[len(parts[0]):].strip(), living_home=get_living().home) + "\n")
     elif cmd == "/provenance":
         from osiris_cli import claim_provenance
         print("\n" + claim_provenance.run_command(line_clean[len(parts[0]):].strip()) + "\n")
@@ -2681,9 +2830,15 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
             except Exception as _exc:
                 print(f"\n[!] /plan-check failed: {_exc}\n")
     elif cmd == "/check":
+        # Bare /check is the ledger, runs and bench integrity check; /check <probe>... [path] runs the
+        # read-only probes. Before S118 P0-01 every /check line went to the console router, which knows
+        # only the bare form, so the advertised probe forms were rejected as unknown commands.
+        if len(parts) == 1 and otc is not None:
+            otc._check()
+            return
         living = get_living()
-        names = [p for p in parts[1:] if p in ("trainer", "git", "ledger", "system", "evidence")] or \
-            ["trainer", "git", "ledger", "system", "evidence"]
+        probe_names = _command_registry.BY_NAME["/check"].subcommands
+        names = [p for p in parts[1:] if p in probe_names] or list(probe_names)
         rest = " ".join(p for p in parts[1:] if p not in names)
         print()
         print(living.probes.format(living.probes.run(rest, names)) if living.probes else "[OSIRIS] checks unavailable")
@@ -2723,7 +2878,7 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
     elif cmd in ("/forge", "forge"):
         geom = parts[1] if len(parts) > 1 else "tetrahedral"
         execute_forge(geom)
-    elif cmd in ("/digest", "digest", "/ingest", "ingest"):
+    elif cmd in ("/digest", "digest"):
         filepath = line_clean[len(parts[0]):].strip().strip('\'"')
         execute_digest(state, filepath)
     elif cmd in ("/status", "status"):
@@ -2747,6 +2902,9 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
         from osiris_cli.quantinuum_cli import handle_repl_quantinuum
         tail_q = line_clean[len(parts[0]):].strip()
         print(handle_repl_quantinuum(tail_q))
+    elif cmd in ("/tasks", "/resume", "/reconcile", "/agents", "/doctor", "/compile", "/nexus") or (
+            cmd == "/research" and len(parts) > 1 and parts[1].lower() in ("show", "verify")):
+        print("\n" + run_capability_command(cmd, line_clean[len(parts[0]):].strip()) + "\n")
     elif cmd in ("/help", "help", "?"):
         display_help()
     elif otc is not None and otc.run_command(line_clean):
@@ -2760,6 +2918,33 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
     else:
         # Multi-line text that happens to start with "/" (a pasted log) is conversation.
         handle_livlm_prompt(state, line_clean)
+
+
+def _speaking_gate_reading():
+    living = get_living()
+    g = living.gate()
+    return g["open"], living.gate_note(g)
+
+
+def run_capability_command(cmd: str, rest: str) -> str:
+    """S118 P1: /tasks, /resume, /reconcile, /agents, /doctor, /compile, /nexus and /research show|verify,
+    each an adapter over an existing module (osiris_cli/repl_capabilities.py)."""
+    from osiris_cli import repl_capabilities as caps
+    if cmd == "/tasks":
+        return caps.tasks(rest)
+    if cmd == "/resume":
+        return caps.resume(rest)
+    if cmd == "/reconcile":
+        return caps.reconcile(rest)
+    if cmd == "/agents":
+        return caps.agents(rest)
+    if cmd == "/doctor":
+        return caps.doctor(rest, workspace=os.getcwd(), gate=_speaking_gate_reading)
+    if cmd == "/compile":
+        return caps.compile_command(rest, root=os.getcwd())
+    if cmd == "/nexus":
+        return caps.nexus(rest)
+    return caps.research(rest)
 
 
 def capsule_command_argv(line: str) -> Optional[List[str]]:
@@ -2849,6 +3034,10 @@ def boot_repl() -> None:
         try:
             if viewport is not None:
                 line = viewport.read_input()
+                if otc is not None and hasattr(otc, "_last_input"):
+                    # The inline reader records its own transport; without this the console's
+                    # last value -- possibly from an earlier prompt -- decided typed vs pasted.
+                    otc._last_input["pasted"] = getattr(viewport, "last_transport", "typed") == "bracketed_paste"
             elif otc is not None:
                 print(prompt, end="", flush=True)
                 line = otc.collect_multiline_input()
@@ -2913,6 +3102,10 @@ def main(argv: Optional[List[str]] = None) -> None:
         q_rc = dispatch_quantinuum_argv(list(argv))
         if q_rc is not None:
             sys.exit(q_rc)
+    if argv and argv[0] in ("architecture", "/architecture"):
+        # Verification-aware Cartographer; runs before any REPL / Ollama startup.
+        from osiris_cli.architecture.renderer import architecture_cli
+        sys.exit(architecture_cli(list(argv[1:])))
     if argv and argv[0] == "train":
         from osiris_cli import train as osiris_train
         osiris_train.main(argv[1:])
@@ -2939,6 +3132,12 @@ def main(argv: Optional[List[str]] = None) -> None:
     if argv and argv[0] in ("retrieval", "/retrieval"):
         from osiris_cli import retrieval
         sys.exit(retrieval.main(argv[1:]))
+    if argv and argv[0] in ("google", "/google"):
+        from osiris_cli import google_readonly
+        sys.exit(google_readonly.main(argv[1:]))
+    if argv and argv[0] in ("ingest", "/ingest"):
+        from osiris_cli import artifact_ingest
+        sys.exit(artifact_ingest.run_ingest_cli(argv[1:]))
     if argv and argv[0] in ("provision", "/provision", "edge", "/edge"):
         from osiris_cli import edge_provisioner
         sys.exit(edge_provisioner.run_provision_command(argv[1:]))

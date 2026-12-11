@@ -1,0 +1,90 @@
+{
+  "classification": "CLASSICAL_REFERENCE",
+  "g1_gate": "PENDING_INDEPENDENT_REVIEW",
+  "issues": [],
+  "note": "Clean-room code (no shared implementation) written by the same agent that wrote G0; a reviewer other than the G0 author must sign off before G1 is marked complete. No hardware was used.",
+  "numerical_check": "PASS",
+  "predictions_sha256": "f58903d079d6b402dfeec0b0c7d34296b54d799e72dddb3b6be73e1e5ec2358c",
+  "results": {
+    "NP-01": {
+      "continuous_time_reference": {
+        "across": [
+          0.0,
+          0.039849,
+          0.156651,
+          0.333442,
+          0.47679,
+          0.372145,
+          0.214243,
+          0.129593,
+          0.115302
+        ],
+        "within": [
+          0.0,
+          0.002476,
+          0.009619,
+          0.020592,
+          0.034071,
+          0.048407,
+          0.061894,
+          0.073124,
+          0.081302
+        ]
+      },
+      "endpoints_max_abs_diff_micro": 1,
+      "endpoints_recomputed": {
+        "contrast_at_peak_micro": 448376,
+        "peak_prominence_micro": 268284,
+        "peak_t_milli": 400,
+        "t0_rate_max_micro": 0,
+        "within_min_step_change_micro": 2501
+      },
+      "max_abs_diff_micro_files": {
+        "across": 0,
+        "within": 0
+      },
+      "max_abs_diff_micro_hamiltonian": {
+        "across": 0,
+        "within": 0
+      }
+    },
+    "NP-02": {
+      "disorder": {
+        "h": [
+          -2.6305,
+          0.5813,
+          -1.1381,
+          0.8891,
+          -2.2144,
+          0.231,
+          0.8511,
+          -3.07
+        ],
+        "theta": [
+          -0.8545,
+          -0.8932,
+          -1.3408,
+          -2.2245,
+          -1.1179,
+          -2.1291,
+          -1.8684
+        ],
+        "within_preregistered_ranges": true
+      },
+      "endpoints_max_abs_diff_micro": 0,
+      "endpoints_recomputed": {
+        "control_t10_micro": -357231,
+        "interacting_min_micro": 560069,
+        "interacting_t10_micro": 631771,
+        "mean_late_gap_micro": 696877,
+        "t0_min_micro": 1000000
+      },
+      "max_abs_diff_micro": {
+        "control": 0,
+        "interacting": 0
+      }
+    }
+  },
+  "schema": "osiris.np_pathway.g1_clean_room/1",
+  "tolerance_micro": 1
+}

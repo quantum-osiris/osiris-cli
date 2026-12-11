@@ -100,8 +100,8 @@ REGISTER: Tuple[Claim, ...] = (
             "definition"), HONEST, GUIDE, DNALANG),
           (r"(τ|tau)[\s_-]*phase", r"φ\s*\^?\s*8|φ⁸|phi\s*\^\s*8", _TAU46,
            r"golden[- ]ratio (anomaly|decoherence)"),
-          testable="A pre-registered τ-sweep with controlled idle delays (K₈), as written in "
-                   "10.5281/zenodo.22863245 -- not yet run."),
+          testable="Completed on ibm_fez (Job dbiobimne4hc73bf2am0, Oct 2026; 10.5281/zenodo.23832283): "
+                   "3-basis tomography refuted revival (see K8_REVIVAL)."),
     Claim("K8_REVIVAL", "Bell-fidelity revival near τ ≈ 47 µs (the K₈ causality discriminator)", "REFUTED",
           "Tested on hardware in February and October 2026: the 'revival' is T1 amplitude damping (R² = 0.971–0.976), "
           "not a coherent oscillation. Full 3-basis tomography (ZZ, XX, YY) on ibm_fez (job dbiobimne4hc73bf2am0) "

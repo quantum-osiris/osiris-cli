@@ -31,7 +31,7 @@ Executable: `tests/test_dialect_matrix.py`; fixtures in `tests/fixtures/dialects
    (document grammar) have a real grammar, semantic checks and canonical content hashes; they are
    separate languages that happen to share the `organism NAME {` opening and the `.dna` extension.
    A legacy "accepts" most things because it ignores bodies (⚠ ≠ understood).
-2. Comment syntax differs (`#` in A vs `//` and `/* */` in B and E), so the same file can be valid
+2. Comment syntax differs (`#` in A, `//` and `/* */` in B, `//` only in E), so the same file can be valid
    in one and a SyntaxError in the other.
 3. The loop (A-strict) and dnalang-core (B) do not share any genome syntax; `.dna` produced by the
    loop is not parseable by B. RFC-0001's agent genes are B-shaped; the loop's candidates are A-shaped.

@@ -695,6 +695,18 @@ def execute_skills_command(
             for rec in invalid:
                 for iss in rec.issues:
                     lines.append(_truncate_line(f"  - {rec.name} [{iss.code}]: {iss.message}", max_w))
+            fixable = sorted({rec.name for rec in invalid
+                              if any(i.code in ("NON_UNIVERSAL_KEYS", "MALFORMED_YAML_LINE") for i in rec.issues)})
+            if fixable:
+                lines.append("")
+                lines.append(_truncate_line(
+                    f"Fix: {len(fixable)} of these carry upstream frontmatter keys. Write a universal copy "
+                    "(nothing upstream changes, nothing runs):", max_w))
+                lines.append(_truncate_line(
+                    "  python -m osiris_cli.skill_normalizer <skill-dir> ./.agents/skills --dry-run", max_w))
+                lines.append(_truncate_line(
+                    "  (drop --dry-run to write it; a skill with allowed-tools/hooks is refused unless "
+                    "--carry-security-metadata)", max_w))
         else:
             lines.append("")
             lines.append(f"Audit: PASS ({len(all_recs)} valid skill(s), 0 schema issues).")
@@ -1052,6 +1064,19 @@ class InlineViewport:
             def _on_ctrl_g(event: Any) -> None:
                 self.handle_ctrl_g(event)
 
+            try:
+                from prompt_toolkit.keys import Keys
+
+                @kb.add(Keys.BracketedPaste)
+                def _on_paste(event: Any) -> None:
+                    # Record that this prompt's input was pasted (S118 P0-07): typed_only commands
+                    # such as /apply must be typed, and the REPL decides from this transport.
+                    self._pasted_this_prompt = True
+                    data = event.data.replace("\r\n", "\n").replace("\r", "\n")
+                    event.current_buffer.insert_text(data)
+            except ImportError:  # pragma: no cover - prompt_toolkit without Keys
+                pass
+
             self._key_bindings = kb
             self._session = PromptSession(key_bindings=kb)
         return self._session
@@ -1068,15 +1093,19 @@ class InlineViewport:
         )
         plain_forced = os.environ.get("OSIRIS_TUI", "").strip().lower() in ("plain", "off", "0", "false")
 
+        self._pasted_this_prompt = False
+        self.last_transport = "typed"
         if is_tty and not plain_forced and HAS_PROMPT_TOOLKIT and NestedCompleter is not None:
             session = self._ensure_pt_session()
             if session is not None:
                 completer = NestedCompleter.from_nested_dict(self.build_completer_tree())
-                return session.prompt(
+                text = session.prompt(
                     self.prompt_text,
                     completer=completer,
                     bottom_toolbar=self.render_footer,
                 )
+                self.last_transport = "bracketed_paste" if self._pasted_this_prompt else "typed"
+                return text
 
         # Safe fallback (works without prompt_toolkit, on OSIRIS_TUI=plain, and on non-TTY pipes)
         if is_tty and not plain_forced:
@@ -1089,6 +1118,9 @@ class InlineViewport:
         raw = in_stream.readline()
         if raw == "":
             raise EOFError
+        if "\x1b[200~" in raw or "\x1b[201~" in raw:   # a paste the terminal bracketed
+            self.last_transport = "bracketed_paste"
+            raw = raw.replace("\x1b[200~", "").replace("\x1b[201~", "")
         return raw.rstrip("\r\n")
 
 

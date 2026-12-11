@@ -146,8 +146,12 @@ def _load_bench_scorecard(bench_dir: Optional[str] = None) -> Dict[str, Any]:
         return {}
 
 
-def _load_calibration_by_model(osiris_home: PathArg = None) -> Dict[str, Tuple[int, float, float]]:
-    """Return `mentor_id -> (num_samples, brier_score, overconfidence)`."""
+def _load_calibration_by_model(osiris_home: PathArg = None) -> Dict[str, Tuple[int, float, float, bool]]:
+    """Return `mentor_id -> (num_samples, brier_score, overconfidence, informative)`.
+
+    `informative` is False when a Brier of 0 only reflects one outcome class
+    predicted at the matching extreme (e.g. never claimed success, never
+    succeeded): that says nothing about calibration."""
     try:
         from . import calibration
 
@@ -166,6 +170,7 @@ def _load_calibration_by_model(osiris_home: PathArg = None) -> Dict[str, Tuple[i
                     rep.num_samples,
                     float(rep.brier_score_str),
                     float(rep.overconfidence_str),
+                    not calibration.is_uninformative(rep),
                 )
         return out
     except Exception:
@@ -249,6 +254,26 @@ def rank_models(
     lat_map = _load_median_latencies(living_home=living_home)
     task_bucket = _infer_task_bucket(task_text)
     avoid_fam = model_family(avoid_model) if avoid_model else ""
+    # Bench evidence moves a model only where it separates (S118: "Do not promote a model from
+    # insufficient samples"): a leader's 95% Wilson interval must clear every rival's, a laggard's
+    # must sit below another's. Overlapping intervals and small samples leave the role prior alone.
+    sep: Dict[str, Any] = {"leader": None, "laggards": set()}
+    task_sep: Dict[str, Any] = {"leader": None, "laggards": set()}
+    min_cal = 9
+    try:
+        import protege
+
+        min_cal = protege.MIN_MENTOR_CANDIDATES
+        if card:
+            sep = protege.separation(card)
+            if task_bucket:
+                task_sep = protege.separate(
+                    {k: tuple(v["tasks"][task_bucket]) for k, v in card.items()
+                     if task_bucket in (v.get("tasks") or {})},
+                    protege.MIN_TASK_CANDIDATES,
+                )
+    except Exception:
+        pass
 
     scored: List[ModelCandidateScore] = []
     for mname in dict.fromkeys(model_list):
@@ -270,34 +295,40 @@ def rank_models(
                 import protege
 
                 w_lb = round(float(protege.wilson_lower(n_ver, n_cands)), 4)
+                w_ub = float(protege.wilson_upper(n_ver, n_cands))
             except Exception:
-                w_lb = round(n_ver / n_cands, 4)
-            if n_ver > 0:
+                w_lb, w_ub = 0.0, 1.0
+            if mentor_key == sep.get("leader"):
                 pass_rate = n_ver / n_cands
                 bench_bonus += 0.30 * w_lb + 0.22 * pass_rate
-                reasons.append(f"bench={n_ver}/{n_cands} (Wilson_lb={w_lb:.2f}, +{bench_bonus:.2f})")
-                if task_bucket:
-                    tstats = (mstats.get("by_task") or {}).get(task_bucket) or {}
-                    if tstats.get("verified", 0) > 0:
-                        bench_bonus += 0.12
-                        reasons.append(f"task[{task_bucket}] verified (+0.12)")
-            elif n_cands >= 3:
+                reasons.append(f"bench leader {n_ver}/{n_cands} (Wilson {w_lb:.2f}-{w_ub:.2f}, separated, "
+                               f"+{bench_bonus:.2f})")
+            elif mentor_key in sep.get("laggards", ()):
                 demoted = True
                 bench_bonus -= 0.32
-                reasons.append(f"demoted: 0/{n_cands} verified passes (-0.32)")
+                reasons.append(f"demoted: {n_ver}/{n_cands} (Wilson upper {w_ub:.2f} is below another "
+                               f"model's lower bound, -0.32)")
+            else:
+                reasons.append(f"bench {n_ver}/{n_cands} (Wilson {w_lb:.2f}-{w_ub:.2f}): not separated, "
+                               f"no adjustment")
+            if task_bucket and mentor_key == task_sep.get("leader"):
+                bench_bonus += 0.12
+                reasons.append(f"task[{task_bucket}] separated leader (+0.12)")
 
         cal_adj = 0.0
         overconf_val: Optional[float] = None
         if mentor_key in cal_map:
-            cal_n, brier, overconf = cal_map[mentor_key]
+            cal_n, brier, overconf, informative = cal_map[mentor_key]
             overconf_val = round(overconf, 4)
-            if cal_n >= 3:
+            if cal_n >= min_cal:
                 if overconf > 0.15:
                     cal_adj = -round(0.18 * overconf, 4)
                     reasons.append(f"false-conf penalty ({overconf:+.2f} overconf -> {cal_adj:+.2f})")
-                elif brier <= 0.15:
+                elif brier <= 0.15 and informative:
                     cal_adj = 0.05
                     reasons.append(f"well-calibrated (Brier={brier:.2f} -> +0.05)")
+                elif not informative:
+                    reasons.append("calibration uninformative (one outcome class, no adjustment)")
 
         lat_adj = 0.0
         med_lat = lat_map.get(mname)
@@ -355,8 +386,19 @@ def rank_models(
             )
         )
 
+    def independence(c: ModelCandidateScore) -> int:
+        # The L5 critic must be independent of the proposer: a different family beats the same family,
+        # which beats the proposer itself, whatever the scores (bench evidence must never make a model
+        # its own critic).
+        if norm_role != "critic" or not avoid_model:
+            return 0
+        if c.model == avoid_model:
+            return -2
+        return -1 if avoid_fam and c.family == avoid_fam else 0
+
     scored.sort(
         key=lambda c: (
+            independence(c),
             not c.demoted,
             c.total_score,
             c.verified_passes,
@@ -410,6 +452,40 @@ def resolve_role_matrix(
     return {"architect": arch, "code": code, "critic": critic, "voice": voice}
 
 
+def _in_use_lines() -> List[str]:
+    """What the running console actually calls, and why (empty outside the REPL).
+
+    Read from the already-imported console module only: importing it here would
+    probe Ollama and re-resolve the models as a side effect of a read-only view."""
+    import sys
+
+    otc = sys.modules.get("osiris_termux_console")
+    routing = getattr(otc, "MODEL_ROUTING", None) if otc is not None else None
+    if not isinstance(routing, dict):
+        return []
+    out = []
+    for role, label in (("chat", "chat/answers"), ("code", "drafts/code")):
+        model, source = routing.get(role, (None, ""))
+        if model:
+            out.append(f"  in use now: {label:<12} -> {model} ({source})")
+    return out
+
+
+def _bench_separation_line(bench_dir: Optional[str] = None) -> str:
+    card = _load_bench_scorecard(bench_dir=bench_dir)
+    if not card:
+        return "no scored candidates on the current suite and runner"
+    try:
+        import protege
+
+        sep = protege.separation(card)
+    except Exception as exc:  # pragma: no cover - protege ships with the package
+        return f"unavailable ({type(exc).__name__})"
+    if sep["leader"]:
+        return f"{sep['leader']} is separated from every other measured model"
+    return "no leader -- " + sep["reason"]
+
+
 def format_routing_overview(
     *,
     task_text: str = "",
@@ -437,8 +513,10 @@ def format_routing_overview(
     lines = [
         "EVIDENCE-WEIGHTED MODEL ROUTER" + (f" · task={task_text[:48]!r}" if task_text else ""),
         f"  cloud provider (gemini): {cloud_status}",
-        "  active role matrix:",
     ]
+    lines += _in_use_lines()
+    lines.append("  bench evidence: " + _bench_separation_line(bench_dir))
+    lines.append("  active role matrix:")
     for rname in ("architect", "code", "critic", "voice"):
         pick = matrix.get(rname)
         if pick is None:

@@ -142,8 +142,13 @@ def _detect_installed_ollama_models(timeout: float = 1.0) -> list:
 
 
 def _protege_mentor_ranking(installed: list, bench_dir: str = None) -> tuple:
-    """Consult verified bench ledger (`protege.py`) to prefer mentors with verified passes
-    and demote models with >=3 scored candidates and 0 verified passes."""
+    """Consult the verified bench ledger (`protege.py`) for a routing change.
+
+    Returns (ranked, demoted). `ranked` holds the overall leader only when the
+    evidence separates it from every other model with enough scored candidates
+    (protege.separation); `demoted` holds the models the evidence separates
+    below another. Overlapping intervals and small samples change nothing:
+    0/3 is not evidence that a model is worse than an unmeasured one."""
     if not installed:
         return [], set()
     try:
@@ -158,29 +163,10 @@ def _protege_mentor_ranking(installed: list, bench_dir: str = None) -> tuple:
         card = protege.scorecard(cands)
         if not card:
             return [], set()
-        _picks, overall = protege.route(card)
-        ranked = []
-        if overall and overall.startswith("ollama/"):
-            lead = overall.split("/", 1)[1]
-            if lead in installed:
-                ranked.append(lead)
-        scored_verified = []
-        demoted = set()
-        for mentor_id, stats in card.items():
-            if not mentor_id.startswith("ollama/"):
-                continue
-            mname = mentor_id.split("/", 1)[1]
-            if mname not in installed:
-                continue
-            if stats.get("verified", 0) > 0:
-                lb = protege.wilson_lower(stats["verified"], stats["candidates"])
-                scored_verified.append((lb, stats["verified"], -stats.get("false_confidence", 0), mname))
-            elif stats.get("candidates", 0) >= 3 and stats.get("verified", 0) == 0:
-                demoted.add(mname)
-        scored_verified.sort(reverse=True)
-        for _lb, _v, _fc, mname in scored_verified:
-            if mname not in ranked:
-                ranked.append(mname)
+        sep = protege.separation(card)
+        local = lambda mentor: mentor.split("/", 1)[1] if mentor and mentor.startswith("ollama/") else None
+        ranked = [local(sep["leader"])] if local(sep["leader"]) in installed else []
+        demoted = {local(m) for m in sep["laggards"]} & set(installed)
         return ranked, demoted
     except Exception:
         return [], set()
@@ -209,8 +195,18 @@ def _pick_preferred_model(installed: list, preferences: tuple, ranked: list, dem
     return (non_demoted or installed)[0]
 
 
+# How the current CHAT_MODEL / CODE_MODEL were chosen, for /models and /status:
+# role -> (model, source). Sources: "pinned" (OSIRIS_*_MODEL), "separated bench leader",
+# "evidence router", "preference default", "built-in default".
+MODEL_ROUTING = {"chat": (CHAT_MODEL, "built-in default"), "code": (CODE_MODEL, "built-in default")}
+
+
 def _resolve_active_models(installed: list = None, bench_dir: str = None):
     global CHAT_MODEL, CODE_MODEL
+    if os.environ.get("OSIRIS_CHAT_MODEL"):
+        MODEL_ROUTING["chat"] = (CHAT_MODEL, "pinned by OSIRIS_CHAT_MODEL")
+    if os.environ.get("OSIRIS_CODE_MODEL"):
+        MODEL_ROUTING["code"] = (CODE_MODEL, "pinned by OSIRIS_CODE_MODEL")
     # If user explicitly specified via env var, honor it
     if os.environ.get("OSIRIS_CHAT_MODEL") and os.environ.get("OSIRIS_CODE_MODEL"):
         return
@@ -229,17 +225,23 @@ def _resolve_active_models(installed: list = None, bench_dir: str = None):
     if not os.environ.get("OSIRIS_CHAT_MODEL"):
         if ranked:
             CHAT_MODEL = _pick_preferred_model(installed, ARCHITECT_PREFERENCES, ranked, demoted, prefer_ranked_first=True)
+            MODEL_ROUTING["chat"] = (CHAT_MODEL, "separated bench leader")
         elif arch_pick is not None:
             CHAT_MODEL = arch_pick.model
+            MODEL_ROUTING["chat"] = (CHAT_MODEL, "evidence router")
         else:
             CHAT_MODEL = _pick_preferred_model(installed, ARCHITECT_PREFERENCES, ranked, demoted, prefer_ranked_first=False)
+            MODEL_ROUTING["chat"] = (CHAT_MODEL, "preference default")
     if not os.environ.get("OSIRIS_CODE_MODEL"):
         if ranked:
             CODE_MODEL = _pick_preferred_model(installed, SYNTHESIZER_PREFERENCES, ranked, demoted, prefer_ranked_first=True)
+            MODEL_ROUTING["code"] = (CODE_MODEL, "separated bench leader")
         elif code_pick is not None:
             CODE_MODEL = code_pick.model
+            MODEL_ROUTING["code"] = (CODE_MODEL, "evidence router")
         else:
             CODE_MODEL = _pick_preferred_model(installed, SYNTHESIZER_PREFERENCES, ranked, demoted, prefer_ranked_first=True)
+            MODEL_ROUTING["code"] = (CODE_MODEL, "preference default")
 
 try:
     _resolve_active_models()
@@ -1650,6 +1652,28 @@ def _runs_orphans():
     print()
 
 
+def _check_probes(args):
+    """'/check <probe>... [path]' (S118 P0-01): the read-only probes named in the command registry, through
+    the deterministic probes.run_check_command, so this router accepts the forms /help advertises. A word
+    that is not a probe name is a workspace path, read through SafePathGuard."""
+    from osiris_cli import command_registry
+    from osiris_cli.probes import run_check_command
+    probe_names = command_registry.BY_NAME["/check"].subcommands
+    chosen = [a for a in args if a.lower() in probe_names]
+    paths = [a for a in args if a.lower() not in probe_names]
+    receipts = []
+    for name in chosen or ["all"]:
+        receipts += run_check_command(name.lower(), target=None)
+    for path in paths[:1]:
+        if path.lower() != "all":
+            receipts += run_check_command(path)   # a non-probe word is read as a confined workspace path
+    for r in receipts:
+        flag = " BLOCKED" if r.blocked else ""
+        print(f"\n$ {r.probe} {r.target}  (exit {r.exit_code}{flag}, sha256 {r.output_sha256[:12]})")
+        print(r.summary.rstrip())
+    print()
+
+
 def _check():
     """'/check': runs CHECK_COMMANDS, prints their output, then one summary
     line, also sent as a notification. No model call; nothing proposed."""
@@ -2017,8 +2041,9 @@ def _next_best():
                 cmd = "/bench" if chosen == BENCH_DEFAULT_MODEL else f"/bench {chosen}"
                 return dict(label=f"Benchmark {chosen} on 3 tasks", cmd=cmd,
                             why="no model has been measured yet, so no model advice is possible",
-                            will="3 local tasks, 1 attempt each, scored by hidden tests (minutes on a phone)",
-                            wont="change code, use cloud quota, or change which model OSIRIS calls")
+                            will=f"3 local tasks, 1 attempt each, scored by hidden tests (minutes {_where()})",
+                            wont="change code, use cloud quota, or change the models OSIRIS calls (a later "
+                                 "separated result can)")
         nb = _next_mentor_round(protege)
         if nb:
             return nb
@@ -2034,6 +2059,43 @@ BENCH_LOCAL_MENTORS = (
     "gemma-3-270m", "gemma-2-2b",
     "qwen2.5-coder:7b", "deepseek-coder", "llama3.2:1b",
 )
+
+
+def _on_phone() -> bool:
+    """True on Node Alpha (Android/Termux). Unknown substrate: False, so a workstation is never
+    told it is a phone (the S118 session on Node Beta read "minutes on a phone")."""
+    try:
+        from osiris.substrate import node_type
+        return node_type() == "NODE_ALPHA_MOBILE"
+    except Exception:  # noqa: BLE001 - no substrate module: say nothing rather than guess
+        return False
+
+
+def _where() -> str:
+    return "on a phone" if _on_phone() else "on this machine"
+
+
+def _mentor_round_order() -> tuple:
+    """Which installed mentors the next bench round should measure first. On the phone, the
+    small-model list as written. On a workstation the models OSIRIS actually calls come first
+    and sub-2B models last: a round on gemma3:1b says nothing about the 7-8B models drafting
+    code there, which need 9 candidates each before any comparison can separate them."""
+    if _on_phone():
+        return BENCH_LOCAL_MENTORS
+    in_use = tuple(dict.fromkeys(m for m in (CODE_MODEL, CHAT_MODEL) if m))
+    rest = [m for m in BENCH_LOCAL_MENTORS if m not in in_use]
+    tiny = [m for m in rest if estimate_param_b(m) < 2.0]
+    return in_use + tuple(m for m in rest if m not in tiny) + tuple(tiny)
+
+
+def estimate_param_b(model: str) -> float:
+    """Parameter count in billions from the tag ("gemma3:1b" 1.0, "gemma-3-270m" 0.27);
+    3.0 when the tag does not say, so an unknown size sorts with the mid-size models."""
+    sizes = re.findall(r"(?<![a-z0-9.])(\d+(?:\.\d+)?)([bm])(?![a-z0-9])", (model or "").lower().replace(":", "-"))
+    if not sizes:
+        return 3.0
+    num, unit = sizes[-1]
+    return float(num) / (1000.0 if unit == "m" else 1.0)
 
 
 def canonicalize_ollama_tag(model: str) -> str:
@@ -2089,17 +2151,23 @@ def _next_mentor_round(protege):
     card = protege.scorecard(protege.candidates(entries, protege.current_suite(), protege.current_runner())[0])
     have = lambda m: m in installed or f"{m}:latest" in installed
     n = lambda m: card.get(f"ollama/{m}", {}).get("candidates", 0)
-    measured = [f"{m} {card[f'ollama/{m}']['verified']}/{n(m)}" for m in BENCH_LOCAL_MENTORS if n(m)]
+    measured = [f"{m} {card[f'ollama/{m}']['verified']}/{n(m)}" for m in _mentor_round_order() if n(m)]
     done = ("measured so far: " + ", ".join(measured) + " hidden-test passes") if measured else "nothing measured"
-    for need, scope, cmd_tail, will in ((3, "the same 3 tasks", "", "3 local tasks, 1 attempt each"),
-                                        (MIN_EVIDENCE_PER_MENTOR, "all 9 tasks", " all", "9 local tasks, 1 attempt each")):
-        for m in BENCH_LOCAL_MENTORS:
-            if have(m) and n(m) < need:
-                return dict(label=f"Benchmark {m} on {scope}", cmd=f"/bench {m}{cmd_tail}".replace(
-                            f"/bench {BENCH_DEFAULT_MODEL}", "/bench"),
-                            why=f"{done}; {m} has {n(m)} of the {need} candidates a fair comparison needs",
-                            will=f"{will}, scored by the same hidden tests (minutes to tens of minutes on a phone)",
-                            wont="change code, use cloud quota, or change which model OSIRIS calls")
+    rounds = ((3, "the same 3 tasks", "", "3 local tasks, 1 attempt each"),
+              (MIN_EVIDENCE_PER_MENTOR, "all 9 tasks", " all", "9 local tasks, 1 attempt each"))
+    order = _mentor_round_order()
+    in_use = () if _on_phone() else tuple(m for m in (CODE_MODEL, CHAT_MODEL) if m in order)
+    # On a workstation the models in use get their full 9 before anything else is measured.
+    plan = [(r, m) for m in dict.fromkeys(in_use) for r in rounds]
+    plan += [(r, m) for r in rounds for m in order if m not in in_use]
+    for (need, scope, cmd_tail, will), m in plan:
+        if have(m) and n(m) < need:
+            return dict(label=f"Benchmark {m} on {scope}", cmd=f"/bench {m}{cmd_tail}".replace(
+                        f"/bench {BENCH_DEFAULT_MODEL}", "/bench"),
+                        why=f"{done}; {m} has {n(m)} of the {need} candidates a fair comparison needs",
+                        will=f"{will}, scored by the same hidden tests (minutes to tens of minutes {_where()})",
+                        wont="change code, use cloud quota, or change the models OSIRIS calls (a later "
+                             "separated result can)")
     return None
 
 
@@ -2222,11 +2290,12 @@ def _english_evidence(want_round=True):
         paras.append(s_)
     _picks, overall = protege.route(card)
     if overall:
-        paras.append(f"On this evidence {_short(overall)} leads -- as advice only; OSIRIS has not changed which "
-                     f"model it calls.")
+        paras.append(f"On this evidence {_short(overall)} is ahead of every other measured model (the 95% "
+                     f"intervals do not overlap), so OSIRIS uses it as its default chat and draft model unless "
+                     f"OSIRIS_CHAT_MODEL / OSIRIS_CODE_MODEL pin another.")
     elif len(card) >= 2:
-        paras.append("That is too little evidence to call either model better; more rounds on the same tasks "
-                     "are needed.")
+        paras.append("That is too little evidence to call either model better (the 95% intervals overlap); "
+                     "OSIRIS keeps its default models. More rounds on the same tasks are needed.")
     elif card:
         paras.append("There is no second model measured on the same tasks yet, so there is nothing to compare.")
     rnd = protege.latest_round(entries) if want_round else None
@@ -3259,6 +3328,15 @@ def _ask_brief_field(field, ask, rules=None):
         print(f"   ▲ {problem}\n     e.g. {rules.EXAMPLES[field]}  (0 cancels)")
 
 
+def _note_operation(subject, state, detail=""):
+    """Tell the conversation what code observed (osiris_cli.operation_states); never fatal."""
+    try:
+        from osiris_cli import operation_states
+        operation_states.note(subject, state, detail)
+    except Exception:  # noqa: BLE001 - a record of the session must not break the console
+        pass
+
+
 def _experiment(text: str = ""):
     """'/experiment [question]': a guided, simulator-first experiment brief
     (experiments.py). Six short answers; 0 cancels. Saved as a draft plan --
@@ -3335,6 +3413,7 @@ def _experiment(text: str = ""):
                                                                   "One per line, empty line when done."))
     except KeyboardInterrupt:
         print("[*] Brief cancelled -- nothing saved.\n")
+        _note_operation("experiment brief", "CANCELED", "brief cancelled, nothing saved")
         return
     b = experiments.new_brief(question, hypothesis, system, variables, metric, controls)
     probs = experiments.problems(b)
@@ -3348,8 +3427,10 @@ def _experiment(text: str = ""):
     print(ui.panel("EXPERIMENT BRIEF", inner.facts(rows).split("\n"), tone="model"))
     if _ask(" [1] Save brief  [0] Discard: ") != "1":
         print("[*] Discarded -- nothing saved.\n")
+        _note_operation("experiment brief", "CANCELED", "discarded, nothing saved")
         return
     b = experiments.save(b)
+    _note_operation("experiment brief", "PROPOSED", f"draft brief #{b['id']} saved; nothing was run")
     session_state.set_focus(b["question"], "research", f"experiment brief #{b['id']}")
     print(f"\n[*] Saved experiment brief #{b['id']}{' (incomplete)' if probs else ''}. Nothing was run.")
     _pending_suggestions.clear()
@@ -3657,7 +3738,7 @@ def _bench_preflight(command, argv, label, ui):
     if _bench_refused(argv[3], argv[argv.index("--model") + 1] if "--model" in argv else BENCH_DEFAULT_MODEL, ui):
         return
 
-    est, base = "a few minutes per task on a phone", "no earlier round to compare with"
+    est, base = f"a few minutes per task {_where()} (no earlier round timed)", "no earlier round to compare with"
     entries, problem = protege.load_ledger()
     if not problem:
         rnd = protege.latest_round(entries)
@@ -4936,6 +5017,26 @@ def _apply_pending_write():
     if not _qverdict.allowed:
         print(f"\n[!] /apply refused (quarantine gate): {_qverdict.reason}\n")
         return
+    # /code proposals carry the digest of the candidate the proposal firewall screened and the
+    # commit they were made against (P0-02/P0-03). Nothing else may be written in their place.
+    _screened = _pending_write.get("candidate_digest")
+    if _pending_write.get("firewall") is not None and (
+            not isinstance(content, str)
+            or hashlib.sha256(content.encode("utf-8")).hexdigest() != _screened):
+        print("\n[!] /apply refused: the pending content is not the candidate the proposal "
+              "firewall screened. Nothing written.\n")
+        _discard_pending_write()
+        return
+    if _pending_write.get("base_commit"):
+        from osiris_cli import code_workspace as _cws
+        _ident = _cws.git_identity(_pending_write.get("workspace_root") or os.getcwd())
+        _head = (_ident or {}).get("base_commit")
+        if _head != _pending_write["base_commit"]:
+            print(f"\n[!] /apply refused: repository HEAD moved from "
+                  f"{_pending_write['base_commit'][:12]} to {(_head or 'nothing')[:12]} since this "
+                  f"proposal was made. Nothing written; ask /code again.\n")
+            _discard_pending_write()
+            return
     if "base_sha256" in _pending_write and _sha256_of(path) != _pending_write["base_sha256"]:
         # The target changed (edited, created or deleted) after the diff was
         # shown: applying now would overwrite changes nobody reviewed.
@@ -5175,7 +5276,17 @@ def _detect_proot(status_path: str = "/proc/self/status") -> str:
 
 
 def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
-    """Structured read-only PRoot containment diagnostic (`SANDBOX_READY` vs `SANDBOX_BLOCKED`)."""
+    """Structured read-only containment diagnostic.
+
+    Never labels a CPython audit-hook fallback as ``SANDBOX_READY``:
+    - ``SANDBOX_READY`` requires OS-level ``proot`` path virtualization (``os_isolation=True``,
+      ``untrusted_execution_allowed=True``, ``security_class="OS_CONTAINMENT"``).
+    - Without ``proot`` off Termux (e.g. WSL2), returns ``status="DEFENSE_IN_DEPTH_ONLY"``
+      (``containment_mode="CPYTHON_AUDIT_HOOK"``, ``os_isolation=False``,
+      ``untrusted_execution_allowed=False``, ``security_class="DEFENSE_IN_DEPTH"``).
+    - Nested ptrace, unwritable ``PROOT_TMP_DIR``, or missing ``proot`` on Termux returns
+      ``status="SANDBOX_BLOCKED"``.
+    """
     tracer_pid = _read_tracer_pid(status_path)
     raw_proot = _find_raw_proot_binary()
     is_termux = os.path.exists("/data/data/com.termux/files")
@@ -5186,6 +5297,11 @@ def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
     if tracer_pid != 0:
         return {
             "status": "SANDBOX_BLOCKED",
+            "mode": "none",
+            "containment_mode": "NONE",
+            "os_isolation": False,
+            "untrusted_execution_allowed": False,
+            "security_class": "BLOCKED",
             "reason": f"nested ptrace detected (TracerPid={tracer_pid}); proot cannot nest",
             "proot_bin": raw_proot,
             "tracer_pid": tracer_pid,
@@ -5196,6 +5312,11 @@ def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
         if not tmp_writable:
             return {
                 "status": "SANDBOX_BLOCKED",
+                "mode": "none",
+                "containment_mode": "NONE",
+                "os_isolation": False,
+                "untrusted_execution_allowed": False,
+                "security_class": "BLOCKED",
                 "reason": f"PROOT_TMP_DIR {tmp_dir!r} is missing or not writable",
                 "proot_bin": raw_proot,
                 "tracer_pid": 0,
@@ -5205,6 +5326,10 @@ def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
         return {
             "status": "SANDBOX_READY",
             "mode": "proot",
+            "containment_mode": "PROOT_OS_SANDBOX",
+            "os_isolation": True,
+            "untrusted_execution_allowed": True,
+            "security_class": "OS_CONTAINMENT",
             "isolation": "proot path virtualization + CPython audit hook",
             "proot_bin": raw_proot,
             "tracer_pid": 0,
@@ -5214,18 +5339,31 @@ def diagnose_proot_sandbox(status_path: str = "/proc/self/status") -> dict:
     if is_termux:
         return {
             "status": "SANDBOX_BLOCKED",
+            "mode": "none",
+            "containment_mode": "NONE",
+            "os_isolation": False,
+            "untrusted_execution_allowed": False,
+            "security_class": "BLOCKED",
             "reason": "proot binary missing on Termux substrate (unsandboxed fallback forbidden)",
             "proot_bin": "",
             "tracer_pid": 0,
             "tmp_dir": tmp_dir,
             "tmp_writable": tmp_writable,
         }
-    # No proot off Termux (e.g. WSL): CPython audit hooks only. They stop naive writes, process
-    # creation and sockets, but Python documents them as unsuitable for a sandbox; this mode is
-    # defense in depth for model-written tests, not containment of hostile code.
+    # No proot off Termux (e.g. WSL): CPython audit hooks only. Python documents sys.addaudithook
+    # as unsuitable for an OS security boundary; classify truthfully as DEFENSE_IN_DEPTH_ONLY and
+    # refuse untrusted code execution unless real OS containment is present.
     return {
-        "status": "SANDBOX_READY",
+        "status": "DEFENSE_IN_DEPTH_ONLY",
         "mode": "cpython_audithook",
+        "containment_mode": "CPYTHON_AUDIT_HOOK",
+        "os_isolation": False,
+        "untrusted_execution_allowed": False,
+        "security_class": "DEFENSE_IN_DEPTH",
+        "reason": (
+            "OS containment (proot) unavailable; CPython audit hook provides "
+            "defense-in-depth only (os_isolation=False, untrusted execution blocked)"
+        ),
         "isolation": "best effort: CPython audit hook only (not an OS sandbox)",
         "proot_bin": "",
         "tracer_pid": 0,
@@ -5339,22 +5477,35 @@ SANDBOX_LOG_DIR = _get_sandbox_log_dir()
 _last_sandbox = {"path": None, "passed": None}
 
 
-def _sandbox_probe(timeout: int = 20):
+def _os_isolation_required(untrusted: bool) -> bool:
+    return bool(untrusted) or os.environ.get("OSIRIS_REQUIRE_OS_SANDBOX", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def _sandbox_probe(timeout: int = 20, *, untrusted: bool = False):
     """Runs a trivial script through the same proot command the gate uses.
-    Returns None if the sandbox works, else a one-line reason. Inside a
-    proot-distro session proot cannot start a nested proot ("the loader was
-    not found"), so every candidate -- references included -- 'fails'; a
-    caller that scores candidates must probe first, or it reports an
-    environment problem as a code regression (2026-09-23: osiris_bench --check
-    said "Suite INVALID" in proot-distro, "Suite valid." in native Termux)."""
+    Returns None if the execution harness works for the requested trust level,
+    else a one-line reason. When ``untrusted=True`` (or ``OSIRIS_REQUIRE_OS_SANDBOX=1``),
+    ``DEFENSE_IN_DEPTH_ONLY`` (CPython audit hook without ``proot``) is refused."""
+    diag = diagnose_proot_sandbox()
+    if diag["status"] == "SANDBOX_BLOCKED":
+        return f"{diag['status']}: {diag['reason']}"
+    if _os_isolation_required(untrusted) and not diag.get("untrusted_execution_allowed", False):
+        return (
+            f"SANDBOX_BLOCKED: OS containment required for untrusted execution "
+            f"({diag['status']}: {diag.get('reason', 'os_isolation=False')})"
+        )
+    if diag["status"] not in ("SANDBOX_READY", "DEFENSE_IN_DEPTH_ONLY"):
+        return f"{diag['status']}: {diag.get('reason', 'unknown containment status')}"
+
     import tempfile
     tmpdir = tempfile.mkdtemp(prefix="osiris_probe_")
     decoy_home = os.path.join(tmpdir, "_decoy_home")
     os.makedirs(decoy_home, exist_ok=True)
-    diag = diagnose_proot_sandbox()
-    if diag["status"] != "SANDBOX_READY":
-        shutil.rmtree(tmpdir, ignore_errors=True)
-        return f"{diag['status']}: {diag['reason']}"
     try:
         proot_bin = PROOT_BIN or _detect_proot()
         if proot_bin:
@@ -5378,19 +5529,39 @@ def _sandbox_probe(timeout: int = 20):
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def _run_sandboxed_test(module_basename: str, patched_content: str, test_code: str, timeout: int = 20):
+def _run_sandboxed_test(
+    module_basename: str,
+    patched_content: str,
+    test_code: str,
+    timeout: int = 20,
+    *,
+    untrusted: bool = False,
+):
     """Runs _run_sandboxed_test_inner and writes the COMPLETE outcome (proposed
     module, test, full output) to ~/.osiris/sandbox_logs/, so a failure can be
     diagnosed with /why -- callers only print the first 150 chars, which left
     story #21's failure (2026-09-23) undiagnosable. Logging never changes the
     verdict; a log write failure is reported and ignored."""
-    passed, output = _run_sandboxed_test_inner(module_basename, patched_content, test_code, timeout)
+    diag = diagnose_proot_sandbox()
+    passed, output = _run_sandboxed_test_inner(
+        module_basename,
+        patched_content,
+        test_code,
+        timeout,
+        untrusted=untrusted,
+    )
     try:
         os.makedirs(SANDBOX_LOG_DIR, exist_ok=True)
         name = f"{time.strftime('%Y%m%dT%H%M%S')}_{module_basename}_{'pass' if passed else 'fail'}.log"
         path = os.path.join(SANDBOX_LOG_DIR, name)
         with open(path, "w", encoding="utf-8") as f:
-            f.write(f"module: {module_basename}\nverdict: {'PASS' if passed else 'FAIL'}\n\n")
+            f.write(
+                f"module: {module_basename}\n"
+                f"verdict: {'PASS' if passed else 'FAIL'}\n"
+                f"containment_status: {diag.get('status')}\n"
+                f"containment_mode: {diag.get('containment_mode')}\n"
+                f"os_isolation: {diag.get('os_isolation')}\n\n"
+            )
             f.write(f"=== output ===\n{output}\n\n=== test ===\n{test_code}\n\n"
                     f"=== proposed module ===\n{patched_content}\n")
         _last_sandbox.update(path=path, passed=passed)
@@ -5476,7 +5647,14 @@ def _run_limited(cmd, cwd, env, timeout):
         return proc.returncode, out or "", True
 
 
-def _run_sandboxed_test_inner(module_basename: str, patched_content: str, test_code: str, timeout: int = 20):
+def _run_sandboxed_test_inner(
+    module_basename: str,
+    patched_content: str,
+    test_code: str,
+    timeout: int = 20,
+    *,
+    untrusted: bool = False,
+):
     """Test-driven auto-enhance gate: apply a proposed diff to a TEMP COPY of the
     target (the real file is never touched here) plus the proposed test function,
     and execute the test in a SEPARATE SUBPROCESS with its own tempdir as cwd, so
@@ -5513,6 +5691,18 @@ def _run_sandboxed_test_inner(module_basename: str, patched_content: str, test_c
     if test_reason:
         return False, f"placeholder gate rejected test: {test_reason}"
 
+    diag = diagnose_proot_sandbox()
+    if diag["status"] == "SANDBOX_BLOCKED":
+        return False, f"{diag['status']}: {diag['reason']}"
+    if _os_isolation_required(untrusted) and not diag.get("untrusted_execution_allowed", False):
+        return (
+            False,
+            f"SANDBOX_BLOCKED: OS containment required for untrusted execution "
+            f"({diag['status']}: {diag.get('reason', 'os_isolation=False')})",
+        )
+    if diag["status"] not in ("SANDBOX_READY", "DEFENSE_IN_DEPTH_ONLY"):
+        return False, f"{diag['status']}: {diag.get('reason', 'unknown containment status')}"
+
     import subprocess
     import tempfile
     tmpdir = tempfile.mkdtemp(prefix="osiris_sandbox_")
@@ -5523,9 +5713,6 @@ def _run_sandboxed_test_inner(module_basename: str, patched_content: str, test_c
             f.write(patched_content)
         with open(os.path.join(tmpdir, "test_proposal.py"), "w", encoding="utf-8") as f:
             f.write(test_code)
-        diag = diagnose_proot_sandbox()
-        if diag["status"] != "SANDBOX_READY":
-            return False, f"{diag['status']}: {diag['reason']}"
         runner = os.path.join(tmpdir, "_sandbox_runner.py")
         real_protected = os.path.realpath(SANDBOX_PROTECTED_PREFIX)
         real_tmpdir = os.path.realpath(tmpdir)
@@ -5846,7 +6033,10 @@ def query_model(prompt: str, model: str, stream: bool = True, timeout: float = N
                 fmt: dict = None) -> str:
     if timeout is None:
         timeout = inference_timeout_s()
-    _last_backend.update(name=None, requested_model=model, model=None, substituted=False, is_mock=False, error=None)
+    _last_backend.update(name=None, requested_model=model, model=None, substituted=False, is_mock=False, error=None,
+                         done_reason=None, eval_count=None, prompt_eval_count=None, num_predict=None,
+                         num_ctx=None, compact_retry=False, think=None, load_duration_ns=None,
+                         prompt_eval_duration_ns=None, eval_duration_ns=None, total_duration_ns=None)
     # First: attempt through OSIRIS BaseModelProvider when live (or when mock is explicitly opted in)
     try:
         from osiris_cli.providers import ProviderRequest, get_active_provider
@@ -5899,6 +6089,11 @@ def query_model(prompt: str, model: str, stream: bool = True, timeout: float = N
     }
     if fmt:
         payload["format"] = fmt  # Ollama constrains decoding to this JSON schema
+        # A thinking model (qwen3) otherwise spends num_predict on hidden reasoning and returns
+        # an empty answer: 9/9 bench tasks on 2026-12-10 ended done_reason=length, eval_count=2048,
+        # response "". A structured proposal asks for the answer only. Ollama (0.40.15, checked
+        # with gemma3:1b and mistral:7b) accepts think=false from models that do not think.
+        payload["think"] = False
 
     def _build_req(body_dict: dict):
         return urllib.request.Request(
@@ -5931,6 +6126,17 @@ def query_model(prompt: str, model: str, stream: bool = True, timeout: float = N
                     body = json.loads(resp.read().decode("utf-8", errors="ignore"))
                     if body.get("model"):
                         _last_backend["model"] = body["model"]
+                    # What Ollama says about this reply: done_reason "length" means num_predict
+                    # cut it off; compact_retry means the options below were not the first ones.
+                    opts = payload.get("options") or {}
+                    _last_backend.update(done_reason=body.get("done_reason"), eval_count=body.get("eval_count"),
+                                         prompt_eval_count=body.get("prompt_eval_count"),
+                                         num_predict=opts.get("num_predict"), num_ctx=opts.get("num_ctx"),
+                                         compact_retry=attempt_idx == 1, think=payload.get("think"),
+                                         load_duration_ns=body.get("load_duration"),
+                                         prompt_eval_duration_ns=body.get("prompt_eval_duration"),
+                                         eval_duration_ns=body.get("eval_duration"),
+                                         total_duration_ns=body.get("total_duration"))
                     return body.get("response", "")
                 break
         except urllib.error.HTTPError as he:
@@ -6167,12 +6373,7 @@ def _is_unknown_command(text: str) -> bool:
 
 def _charger_note() -> list:
     """The charger reminder, only on the phone (Node Alpha); a desktop has no battery to drain."""
-    try:
-        from osiris.substrate import node_type
-        on_phone = node_type() == "NODE_ALPHA_MOBILE"
-    except Exception:  # noqa: BLE001 - no substrate module: say nothing rather than guess
-        on_phone = False
-    return ["", "Plug in the charger: the phone works hard for the whole round."] if on_phone else []
+    return ["", "Plug in the charger: the phone works hard for the whole round."] if _on_phone() else []
 
 
 def _unknown_command(text: str):
@@ -6580,6 +6781,9 @@ def run_command(user_input: str) -> bool:
         return True
     if user_input.strip().lower() == "/check":
         _check()
+        return True
+    if user_input.strip().lower().split()[:1] == ["/check"]:
+        _check_probes(user_input.strip().split()[1:])
         return True
     if user_input.strip().lower() in ("/home", "/home stories"):
         _home(user_input.strip())

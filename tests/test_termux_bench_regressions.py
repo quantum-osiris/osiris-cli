@@ -303,5 +303,8 @@ def test_the_runner_the_scorecard_compares_by_is_pinned_and_previous_runners_sta
     """osiris_bench.py is part of runner_sha256; the mistral-backend bump is deliberate, so the new
     hash is pinned here and the previous runners stay comparable via protege.COMPATIBLE_RUNNERS
     (the audited pin history lives in tests/test_sprint0_routing_and_code_agent.py)."""
-    assert osiris_bench.runner_sha256() == "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322"
+    assert osiris_bench.runner_sha256() == "d6d6e56c46910fd6384ff461b1258cccbe813de1df858b4ffa488ae85c9f78ca"
     assert "af49b2bd7707c36ff94cc0f87d307846294afefb5a35cb808f8524d41e53264c" in protege.COMPATIBLE_RUNNERS
+    assert "e8a33573a378a0b5c22a845732c23eeccc6783b638534f120f74db588c017322" in protege.COMPATIBLE_RUNNERS  # P0-04: adds evidence only
+    assert "c1ccb2771a4b68d9983142d09e5a93cebf90939768522c0317363fc1d29351dd" not in protege.COMPATIBLE_RUNNERS  # qwen3 rows measured a thinking budget
+    assert "b7b6d67b3878a4a426a8b3bc4304966a27ed749d5ef567a3a449b79792464bfc" in protege.COMPATIBLE_RUNNERS  # S118 P1: timing and resources only

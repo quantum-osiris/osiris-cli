@@ -1,4 +1,4 @@
-# AGENTS.md - OSIRIS Sovereign Runtime Governance (v6.0.0)
+# AGENTS.md - OSIRIS Sovereign Runtime Governance (v6.2.5)
 
 This file is the repository-local agent governance reference for coding CLIs and runtimes operating in `osiris-cli` (`Claude Code`, `Google Antigravity / agy`, `Mistral Vibe`, `GitHub Copilot CLI`, and `osiris-cli`). `CLAUDE.md` is a relative symlink to `AGENTS.md` - edit `AGENTS.md` directly so both remain byte-identical. Where `GEMINI.md` Gate-0 rules are stricter than any rule here, `GEMINI.md` wins.
 

@@ -1,0 +1,112 @@
+"""A minimal, safe file toolset for ACP sessions.
+
+Only read-only operations are provided here; they are confined to the session working
+directory and reject any path that escapes it. Writable, terminal and code-execution
+tools belong to the governed runtime and are wired by the operator, not defaulted on.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from .server import ACPTool
+
+_MAX_READ_BYTES = 256_000
+_SECRET_DIR_NAMES = frozenset({".ssh", ".gnupg", ".aws", ".kube"})
+_SECRET_SUBPATH_PAIRS = (
+    (".osiris", "keys"),
+    (".osiris", "enclave"),
+    (".config", "gcloud"),
+)
+_SECRET_EXACT_NAMES = frozenset(
+    {
+        ".env",
+        ".netrc",
+        "credentials.db",
+        "trusted_clients.json",
+        "id_rsa",
+        "id_ed25519",
+        "id_ecdsa",
+        "id_dsa",
+    }
+)
+_SECRET_SUFFIXES = (".seed", ".key", ".pem", ".p12", ".pfx", ".keystore", ".jks")
+
+
+def is_secret_path(target: Path) -> bool:
+    """Return True if target matches SYS-025 secret/credential path denylist."""
+    parts = [p.lower() for p in target.parts]
+    name = target.name.lower()
+    if any(p in _SECRET_DIR_NAMES for p in parts):
+        return True
+    for i in range(len(parts) - 1):
+        if (parts[i], parts[i + 1]) in _SECRET_SUBPATH_PAIRS:
+            return True
+    if name in _SECRET_EXACT_NAMES:
+        return True
+    if name.startswith(".env.") or name.startswith("github-recovery-codes"):
+        return True
+    if "apikey" in name and name.endswith(".json"):
+        return True
+    if any(name.endswith(sfx) for sfx in _SECRET_SUFFIXES):
+        return True
+    return False
+
+
+def _resolve_within(cwd: Optional[str], relative: str) -> Path:
+    if not cwd:
+        raise ValueError("this tool requires a session working directory")
+    if not isinstance(relative, str) or "\x00" in relative:
+        raise ValueError("path must be a string without NUL bytes")
+    root = Path(cwd).resolve()
+    target = (root / relative).resolve()
+    if target != root and root not in target.parents:
+        raise ValueError(f"path escapes the session directory: {relative!r}")
+    if is_secret_path(target):
+        raise PermissionError(f"SYS-025 blocked secret/credential path: {target.name!r}")
+    return target
+
+
+def _read_file(arguments: Dict[str, Any], *, cwd: Optional[str] = None) -> str:
+    target = _resolve_within(cwd, arguments.get("path", ""))
+    if not target.is_file():
+        raise FileNotFoundError(f"not a file: {target.name}")
+    data = target.read_bytes()[:_MAX_READ_BYTES]
+    return data.decode("utf-8", errors="replace")
+
+
+def _list_files(arguments: Dict[str, Any], *, cwd: Optional[str] = None) -> List[str]:
+    target = _resolve_within(cwd, arguments.get("path", "."))
+    if not target.is_dir():
+        raise NotADirectoryError(f"not a directory: {target.name}")
+    return sorted(entry.name for entry in target.iterdir())
+
+
+def read_only_file_tools() -> List[ACPTool]:
+    """Return the default read-only file tools, confined to the session cwd."""
+    return [
+        ACPTool(
+            name="read_file",
+            description="Read a UTF-8 text file from the session workspace (read-only, size-capped).",
+            input_schema={
+                "type": "object",
+                "properties": {"path": {"type": "string", "description": "Path relative to the session cwd."}},
+                "required": ["path"],
+            },
+            handler=_read_file,
+            toolset="file",
+            wants_cwd=True,
+        ),
+        ACPTool(
+            name="list_files",
+            description="List entries of a directory in the session workspace (read-only).",
+            input_schema={
+                "type": "object",
+                "properties": {"path": {"type": "string", "description": "Directory relative to the session cwd; defaults to '.'."}},
+            },
+            handler=_list_files,
+            toolset="file",
+            wants_cwd=True,
+        ),
+    ]

@@ -18,7 +18,7 @@ import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional
 
 HOME = os.path.expanduser("~")
 REPOS = ("osiris-cli", "organism_sim", "dnalang-core", "bridge")
@@ -304,6 +304,16 @@ def resolve_osiris_home(
     return (base_home / ".osiris").resolve()
 
 
+def package_repo_root() -> Path | None:
+    """The git checkout this osiris_cli package was imported from, if any.
+
+    An installed `osiris` started from ~ (or any directory outside the repos)
+    still knows where its own source lives; its parent is the workspace that
+    holds the sibling repos (AGENTS.md §3.2 `repo_root.parent`)."""
+    root = Path(__file__).resolve().parent.parent
+    return root if (root / ".git").exists() else None
+
+
 def resolve_sibling_repo(
     repo_name: str,
     workspace_root: Path | str | None = None,
@@ -322,10 +332,12 @@ def resolve_sibling_repo(
     ws_arg = workspace_root if workspace_root is not None else repo_root
     ws = Path(ws_arg).expanduser().resolve() if ws_arg else Path.cwd().resolve()
 
+    pkg_root = package_repo_root()
     candidates = [
         home_dir / "osiris-repos" / clean_name,
         ws.parent / clean_name,
         active_osiris / "src" / clean_name,
+        *([pkg_root.parent / clean_name] if pkg_root is not None else []),
         home_dir / "osiris-assessment" / "work" / clean_name,
         home_dir / clean_name,
     ]
@@ -1050,6 +1062,56 @@ def probe_git(workspace_root: Path | str | None = None) -> ProbeReceipt:
     return _make_receipt("git", "HEAD", 0, "\n".join(summary_lines))
 
 
+def exchange_counter_drift(living_home: Path | str) -> Optional[Dict[str, Any]]:
+    """Read-only comparison of the exchange ledger's row count with stats.json's counter.
+
+    ``stats.json['exchanges']`` is a lazily-saved per-process number while
+    ``exchanges.jsonl`` is the append-only record, so a live console can leave them apart.
+    Returns None when neither file exists, else the counts and their delta. Never writes.
+    """
+    home = Path(living_home).expanduser()
+    log_path = home / "exchanges.jsonl"
+    stats_path = home / "stats.json"
+    if not log_path.exists() and not stats_path.exists():
+        return None
+    rows = 0
+    if log_path.is_file():
+        try:
+            with open(log_path, "rb") as f:
+                rows = sum(1 for line in f if line.strip())
+        except OSError:
+            rows = 0
+    counter: Optional[int] = None
+    if stats_path.is_file():
+        try:
+            raw = json.loads(stats_path.read_text(encoding="utf-8", errors="replace"))
+            counter = int(raw.get("exchanges", 0))
+        except (OSError, ValueError, TypeError):
+            counter = None
+    delta = None if counter is None else rows - counter
+    return {"ledger_rows": rows, "stats_exchanges": counter, "delta": delta, "matched": delta == 0}
+
+
+def _exchange_counter_lines(living_home: Path | str) -> list[str]:
+    """The read-only drift lines for a probe: OK, the exact delta, or why it cannot compare."""
+    drift = exchange_counter_drift(living_home)
+    if drift is None:
+        return []
+    if drift["stats_exchanges"] is None:
+        return [f"Exchange Counter: unavailable (stats.json missing or unreadable; ledger has "
+                f"{drift['ledger_rows']} rows)"]
+    if drift["matched"]:
+        return [f"Exchange Counter: OK ({drift['ledger_rows']} ledger rows = stats.json)"]
+    sign = "+" if drift["delta"] > 0 else ""
+    home = str(Path(living_home).expanduser())
+    return [
+        f"Exchange Counter: DRIFT ({drift['ledger_rows']} ledger rows vs {drift['stats_exchanges']} "
+        f"in stats.json, delta {sign}{drift['delta']}) -- informational; the chain above is unaffected",
+        "  Offline fix (exit the console first): python -c \"from osiris_cli.living import Osiris; "
+        f"print(Osiris(home={home!r}).reconcile_exchange_counter(apply=True))\"",
+    ]
+
+
 def probe_ledger(osiris_home: Path | str | None = None) -> ProbeReceipt:
     """Verify canonical OSIRIS JSONL ledgers in O(1) tail time and check orphan runs."""
     home = resolve_osiris_home(osiris_home)
@@ -1067,6 +1129,8 @@ def probe_ledger(osiris_home: Path | str | None = None) -> ProbeReceipt:
             all_ok = False
         state = "INTACT" if report.intact else "BROKEN"
         lines.append(f"{label}_ledger: {state} ({report.detail})")
+
+    lines.extend(_exchange_counter_lines(home / "living"))
 
     orphan_count, orphan_names = _count_orphan_runs(home)
     if orphan_count > 0:
@@ -1461,6 +1525,7 @@ class Probes:
                 "Note:         no exchange log here yet; a console that has talked before is "
                 "reading another data home"
             )
+        out_lines.extend(_exchange_counter_lines(self.living_home))
         return {
             "name": "ledger",
             "cmd": f"verify {resolved_path} hash chain",
@@ -1471,13 +1536,25 @@ class Probes:
             "exit_code": int(v["exit_code"]),
         }
 
-    def _resolve_subpath(self, rel: str, want_git: bool = False, want_dir: bool = False) -> Optional[str]:
-        roots = (
+    def _roots(self) -> List[str]:
+        """Where the repos may live, independent of the current directory: the home layouts, the
+        workspace holding this package's own checkout, and $OSIRIS_HOME/src."""
+        roots = [
             self.base,
             os.path.join(self.base, "osiris-repos"),
             os.path.join(self.base, "osiris-assessment", "work"),
-        )
-        for root in roots:
+        ]
+        pkg_root = self.package_root()
+        if pkg_root is not None:
+            roots.append(str(pkg_root.parent))
+        roots.append(str(resolve_osiris_home() / "src"))
+        return list(dict.fromkeys(roots))
+
+    def package_root(self) -> Optional[Path]:
+        return package_repo_root()
+
+    def _resolve_subpath(self, rel: str, want_git: bool = False, want_dir: bool = False) -> Optional[str]:
+        for root in self._roots():
             cand = os.path.join(root, rel)
             if want_git and os.path.exists(os.path.join(cand, ".git")):
                 return cand
@@ -1485,21 +1562,32 @@ class Probes:
                 return cand
         return None
 
+    def _repo_dir(self, repo: str) -> Optional[str]:
+        # osiris-cli is also wherever this package runs from (a worktree may carry another name).
+        if repo == "osiris-cli":
+            pkg_root = self.package_root()
+            if pkg_root is not None:
+                return str(pkg_root)
+        return self._resolve_subpath(repo, want_git=True)
+
     def git(self, _msg: str = "") -> Dict[str, str]:
         parts = []
         for repo in REPOS:
-            d = self._resolve_subpath(repo, want_git=True)
+            d = self._repo_dir(repo)
             if d is None:
                 continue
-            branch = _run(["git", "-C", d, "branch", "--show-current"])
+            branch = _run(["git", "-C", d, "branch", "--show-current"]) or "detached"
             log = _run(["git", "-C", d, "log", "--oneline", "-3", "--format=%h %ad %s", "--date=short"])
             dirty = _run(["git", "-C", d, "status", "--short", "--untracked-files=no"])
             n = len([x for x in dirty.splitlines() if x.strip()])
-            parts.append(f"{repo} ({branch}, {n} modified tracked files):\n{log}")
+            parts.append(f"{repo} ({branch}, {n} modified tracked files) at {d}:\n{log}")
         return {
             "name": "git",
             "cmd": "git log --oneline -3; git status --short (per repo)",
-            "out": "\n\n".join(parts) or "(no repos found)",
+            "out": "\n\n".join(parts) or (
+                "(no repos found under " + ", ".join(self._roots()) + "; clone them next to osiris-cli "
+                "or under $OSIRIS_HOME/src)"
+            ),
         }
 
     def system(self, _msg: str = "") -> Dict[str, str]:
@@ -1524,7 +1612,8 @@ class Probes:
         try:
             names = sorted(n for n in os.listdir(d) if n.endswith(".json"))
         except OSError:
-            return {"name": "evidence", "cmd": f"ls {RESULTS_DIR}", "out": "(no results directory)"}
+            return {"name": "evidence", "cmd": f"ls {RESULTS_DIR}",
+                    "out": f"(no {RESULTS_DIR} directory under " + ", ".join(self._roots()) + ")"}
         text = msg
         for rx, repl in EXPERIMENT_ALIASES:
             text = rx.sub(repl, text)

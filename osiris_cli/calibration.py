@@ -549,6 +549,31 @@ def _drop_excluded(obs: List[CalibrationObservation], exclude_ids: FrozenSet[str
     return kept, len(obs) - len(kept)
 
 
+def is_uninformative(rep: "CalibrationReport") -> bool:
+    """True when the report's numbers cannot speak to calibration.
+
+    A Brier score of 0 over a single outcome class (every attempt failed and
+    none was claimed, or every attempt passed and all were claimed) is a
+    perfect score only by construction: the confidence never had to
+    discriminate between outcomes. Empty reports are uninformative too."""
+    if rep.num_samples == 0:
+        return True
+    return rep.brier_score == _ZERO and Decimal(rep.mean_accuracy_str) in (_ZERO, Decimal(1))
+
+
+def _uninformative_reason(rep: "CalibrationReport") -> str:
+    if rep.num_samples == 0 or not is_uninformative(rep):
+        return ""
+    if Decimal(rep.mean_accuracy_str) == _ZERO:
+        return "no attempt passed and none claimed to"
+    return "every attempt passed and claimed to"
+
+
+def _uninformative_note(rep: "CalibrationReport") -> str:
+    reason = _uninformative_reason(rep)
+    return f" (uninformative: {reason})" if reason else ""
+
+
 def _excluded_note(n: int) -> str:
     return (f" · {n} attempt(s) with no output left out (availability failures, not predictions)"
             if n else "")
@@ -574,10 +599,12 @@ def format_summary(
     by_model: List[str] = []
     for m in models[:4]:
         m_rep = compute_calibration(obs, num_bins=10, model_filter=m)
-        by_model.append(f"{m} n={m_rep.num_samples} Brier={m_rep.brier_score_str} ECE={m_rep.ece_str}")
+        by_model.append(f"{m} n={m_rep.num_samples} Brier={m_rep.brier_score_str} ECE={m_rep.ece_str}"
+                        + _uninformative_note(m_rep))
     head = (
         f"Calibration ({rep.num_samples} scored): Brier={rep.brier_score_str} · "
         f"ECE={rep.ece_str} · conf={rep.mean_confidence_str} vs acc={rep.mean_accuracy_str}"
+        + _uninformative_note(rep)
         + _excluded_note(n_excluded)
     )
     if len(models) > 1 or (models and not model_filter):
@@ -611,6 +638,9 @@ def format_detailed(
     if rep.num_samples == 0:
         lines.append("  No paired confidence/outcome observations recorded yet.")
         return "\n".join(lines)
+    reason = _uninformative_reason(rep)
+    if reason:
+        lines.append(f"  NOTE: uninformative -- {reason}; Brier 0 here is not evidence of good calibration.")
     lines.append("  Bin          Count  Correct  MeanConf   EmpAcc     |Gap|")
     for b in rep.bins:
         if b.count == 0:

@@ -143,13 +143,25 @@ class Held(str):
     paste markers, which may be a paste whose markers never arrived and are never trained on."""
     pasted: bool = False
     transport: str = "typed"
+    artifact_sha256: Optional[str] = None
+    artifact_path: Optional[str] = None
 
-    def __new__(cls, text: str, pasted: bool = False, transport: Optional[str] = None):
+    def __new__(
+        cls,
+        text: str,
+        pasted: bool = False,
+        transport: Optional[str] = None,
+        *,
+        artifact_sha256: Optional[str] = None,
+        artifact_path: Optional[str] = None,
+    ):
         if transport not in (None, "typed", "unknown"):
             raise ValueError(f"held transport {transport!r} is not 'typed' or 'unknown'")
         s = super().__new__(cls, text)
         s.pasted = pasted
         s.transport = "bracketed_paste" if pasted else (transport or "typed")
+        s.artifact_sha256 = artifact_sha256
+        s.artifact_path = artifact_path
         return s
 
 
@@ -468,6 +480,10 @@ class GroundingAudit:
     phantom_files: Tuple[str, ...]
     unverified_numbers: Tuple[str, ...]
     contradictions: Tuple[str, ...] = ()
+    #: First-person claims of operational work with no receipt this exchange (P0-05).
+    unbacked_actions: Tuple[str, ...] = ()
+    #: Misstatements of a fact code owns: the SYS-026 gate state, its unit (P0-05).
+    misstatements: Tuple[str, ...] = ()
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -475,6 +491,8 @@ class GroundingAudit:
             "phantom_files": list(self.phantom_files),
             "unverified_numbers": list(self.unverified_numbers),
             "contradictions": list(self.contradictions),
+            "unbacked_actions": list(self.unbacked_actions),
+            "misstatements": list(self.misstatements),
         }
 
     def warning_banner(self) -> str:
@@ -485,6 +503,10 @@ class GroundingAudit:
             parts.append(f"unbacked precision metrics (histogram rule): {', '.join(self.unverified_numbers)}")
         if self.contradictions:
             parts.append(f"contradicts on-record verdict(s): {', '.join(self.contradictions)}")
+        if self.unbacked_actions:
+            parts.append(f"claims work nothing ran: {'; '.join(self.unbacked_actions)}")
+        if self.misstatements:
+            parts.append(f"misstates: {'; '.join(self.misstatements)}")
         if not parts:
             return ""
         return "[GOVERNANCE WARNING] " + "; ".join(parts) + " (distill_eligible=False)\n"
@@ -538,6 +560,10 @@ def audit_mentor_reply(
     retrieved_files: Sequence[str] | Set[str],
     context_corpus_text: str,
     on_record: Sequence[str] = (),
+    *,
+    probe_receipts: Sequence[Dict[str, Any]] = (),
+    gate: Optional[Dict[str, Any]] = None,
+    operation_records: Sequence[Dict[str, Any]] = (),
 ) -> GroundingAudit:
     """Deterministically audit a mentor reply against retrieved files, context artifacts, and scorecard verdicts.
 
@@ -546,7 +572,12 @@ def audit_mentor_reply(
       2. Histogram procedural rule: precision metrics (bits/byte, bpb, nDCG@10, fidelity, p-value, z-score)
          appear verbatim in retrieved artifacts, pre-model claims, or probe receipts.
       3. Scorecard consistency: reply does not flip PASS/FAIL verdicts explicitly stated in `on_record`.
+      4. Tool-grounded operations (operation_states): a first-person claim of operational work
+         ("I inspected GitHub") needs a receipt from a probe that does that this exchange, and an
+         operation on record as CANCELED / NOT_RUN / FAILED may not be treated as existing.
+      5. Facts code owns: the SYS-026 gate state (when `gate` is given) and its unit, bits per byte.
     """
+    from osiris_cli import operation_states
     allowed = {_normalize_cited_file(str(p)) for p in retrieved_files if p}
     corpus = context_corpus_text or ""
 
@@ -567,13 +598,18 @@ def audit_mentor_reply(
         if num_str and num_str not in corpus and full_phrase not in unverified:
             unverified.append(full_phrase)
 
-    contradictions = tuple(_detect_scorecard_contradictions(reply or "", on_record))
-    passed = (not phantom) and (not unverified) and (not contradictions)
+    contradictions = tuple(_detect_scorecard_contradictions(reply or "", on_record)
+                           + operation_states.contradicted_records(reply or "", operation_records))
+    unbacked = tuple(operation_states.unbacked_action_claims(reply or "", probe_receipts))
+    misstated = tuple(operation_states.gate_misstatements(reply or "", gate))
+    passed = not (phantom or unverified or contradictions or unbacked or misstated)
     return GroundingAudit(
         passed=passed,
         phantom_files=phantom,
         unverified_numbers=tuple(unverified),
         contradictions=contradictions,
+        unbacked_actions=unbacked,
+        misstatements=misstated,
     )
 
 
@@ -752,6 +788,15 @@ class OllamaMentor:
                                      headers={"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=max(self.timeout, 300)).read()
 
+    @staticmethod
+    def _close_http_error(exc: BaseException) -> None:
+        close_fn = getattr(exc, "close", None)
+        if callable(close_fn):
+            try:
+                close_fn()
+            except Exception:
+                pass
+
     def stream(self, messages: List[Dict[str, str]], model: Optional[str] = None) -> Iterator[str]:
         model = model or self.model()
         if model is None:
@@ -761,16 +806,26 @@ class OllamaMentor:
         req = urllib.request.Request(self.base + "/api/chat", data=payload,
                                      headers={"Content-Type": "application/json"})
         self.last_done = None
+        deadline = time.monotonic() + float(self.timeout)
         try:
             resp = urllib.request.urlopen(req, timeout=self.timeout)
         except urllib.error.HTTPError as exc:
             # A 5xx before any text is Ollama failing to load the model, usually for memory while a
             # pull or another model holds it (Fold8, 2026-12-05: llama3.2:3b and gemma3:4b answered
             # HTTP 500 during the boot-time pull). Nothing was shown yet, so one retry is safe.
-            if exc.code < 500 or MENTOR_RETRY_5XX_S < 0:
+            self._close_http_error(exc)
+            if not (500 <= exc.code < 600) or MENTOR_RETRY_5XX_S < 0:
                 raise
-            time.sleep(MENTOR_RETRY_5XX_S)
-            resp = urllib.request.urlopen(req, timeout=self.timeout)
+            rem_before_sleep = deadline - time.monotonic()
+            if rem_before_sleep <= 0:
+                raise
+            sleep_s = min(float(MENTOR_RETRY_5XX_S), max(0.0, rem_before_sleep - 0.05))
+            if sleep_s > 0:
+                time.sleep(sleep_s)
+            retry_timeout = deadline - time.monotonic()
+            if retry_timeout <= 0:
+                raise
+            resp = urllib.request.urlopen(req, timeout=retry_timeout)
         with resp:
             for line in resp:
                 if not line.strip():
@@ -1087,6 +1142,31 @@ def _read_pending(fd: int) -> bytes:
         return b""
 
 
+def pasted_skill_hint(text: str) -> str:
+    """When a paste is a SKILL.md (YAML frontmatter with name and description), the governed way to
+    install it, built by code. A paste never installs anything: OSIRIS does not write skills from
+    conversation (S118 session: a pasted SKILL.md got only "you didn't say what to do with it")."""
+    head = text.lstrip("\ufeff")
+    if not head.startswith("---"):
+        return ""
+    try:
+        from osiris_cli.skill_normalizer import SKILL_NAME_RE, parse_skill_md
+        meta, _body = parse_skill_md(head)
+    except Exception:  # noqa: BLE001 - not parseable frontmatter: not a skill as far as this hint goes
+        return ""
+    if not isinstance(meta, dict) or not meta.get("name") or not meta.get("description"):
+        return ""
+    raw = str(meta["name"]).strip()
+    name = raw if SKILL_NAME_RE.match(raw) else "<skill-name>"
+    extra = sorted(str(k) for k in meta if k not in ("name", "description"))
+    keys = (f" Its frontmatter also has {', '.join(extra[:6])}{' ...' if len(extra) > 6 else ''}, which the "
+            "universal schema does not allow; the normalizer moves them into the body (and refuses "
+            "execution-restricting keys unless you pass --carry-security-metadata).") if extra else ""
+    return (f"\nThis looks like a SKILL.md for '{raw[:64]}'. Pasting does not install it. To install it: save "
+            f"it as <dir>/{name}/SKILL.md, then run `python -m osiris_cli.skill_normalizer "
+            f"<dir>/{name} ./.agents/skills --dry-run` (drop --dry-run to write) and `/skills audit`.{keys}")
+
+
 class TypeAhead:
     """While a reply streams or a command prints, keys typed are captured instead of
     echoed into the output (2026-09-29: questions typed during a slow reply appeared
@@ -1134,7 +1214,16 @@ class TypeAhead:
 class paused:
     """Normal echoed line input for one read inside a capture. Keys typed before the
     question appeared stay with the capture (shown afterwards, never fed into the
-    answer); everything typed after it is the answer. Outside a capture: no-op."""
+    answer); everything typed after it is the answer. Outside a capture: no-op.
+
+    drain=False is for a read that continues an answer already being read -- the rest
+    of an open bracketed paste. Those bytes are the answer, not type-ahead (S118 P0-07:
+    a multi-line paste into an /experiment field had its tail, paste-end marker included,
+    drained into the capture; the field waited for an end that never came, Ctrl-C
+    cancelled the form, and the tail went to the conversation)."""
+
+    def __init__(self, drain: bool = True):
+        self._drain = drain
 
     def __enter__(self):
         self._outer = _TYPEAHEAD_STACK[0] if _TYPEAHEAD_STACK else None
@@ -1142,7 +1231,8 @@ class paused:
             return self
         import termios
         fd = sys.stdin.fileno()
-        _TYPEAHEAD_STACK[-1]._raw += _read_pending(fd)
+        if self._drain:
+            _TYPEAHEAD_STACK[-1]._raw += _read_pending(fd)
         termios.tcsetattr(fd, termios.TCSANOW, self._outer._saved)
         return self
 
@@ -1159,22 +1249,39 @@ class paused:
 
 class PausingStdin:
     """sys.stdin stand-in for the duration of a captured command: every read pauses
-    the capture, so forms and confirmations behave exactly as without it."""
+    the capture, so forms and confirmations behave exactly as without it. While a
+    bracketed paste this reader has started returning is still open, the next read
+    continues it and drains nothing into the capture (see `paused`)."""
 
     def __init__(self, real):
         self._real = real
+        self._paste_open = False
+
+    def _pause(self):
+        return paused(drain=False) if self._paste_open else paused()
+
+    def _track(self, text):
+        if text:
+            start, end = text.rfind(PASTE_START), text.rfind(PASTE_END)
+            if start > end:
+                self._paste_open = True
+            elif end > start:
+                self._paste_open = False
+        return text
 
     def readline(self, *args):
-        with paused():
-            return self._real.readline(*args)
+        with self._pause():
+            return self._track(self._real.readline(*args))
 
     def read(self, *args):
-        with paused():
-            return self._real.read(*args)
+        with self._pause():
+            return self._track(self._real.read(*args))
 
     def readlines(self, *args):
-        with paused():
-            return self._real.readlines(*args)
+        with self._pause():
+            lines = self._real.readlines(*args)
+        self._track("".join(lines))
+        return lines
 
     def __iter__(self):
         return self
@@ -1205,7 +1312,7 @@ def keys_typed(raw: str) -> str:
         if ch in "\x7f\x08":
             if kept and kept[-1] not in ("\n", "\r", PASTE_START, PASTE_END):
                 kept.pop()
-        elif ch in "\n\r" or ch.isprintable():
+        elif ch in "\n\r\t" or ch.isprintable():
             kept.append(ch)
     return "".join(kept)
 
@@ -1334,6 +1441,34 @@ class Osiris:
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self.stats, f)
             os.replace(tmp, self.stats_path)
+
+    def ledger_exchange_count(self) -> int:
+        """Rows in the exchange ledger, the append-only record of every exchange (0 if unreadable)."""
+        try:
+            with open(self.log_path, "rb") as f:
+                return sum(1 for line in f if line.strip())
+        except OSError:
+            return 0
+
+    def reconcile_exchange_counter(self, apply: bool = False) -> dict:
+        """Report the gap between ``stats['exchanges']`` and the exchange ledger's row count.
+
+        The counter is a lazily-saved per-process number; the ledger is the record. With
+        ``apply=True`` the counter is raised to the ledger's count and saved -- it is never
+        lowered, because it decides which exchanges are held out (``index % HELDOUT_EVERY``),
+        so shrinking it must be an operator decision, not a side effect. Apply only while no
+        console is running: a live console saves its own in-memory counter over this on its
+        next exchange. Returns the numbers either way.
+        """
+        ledger_rows = self.ledger_exchange_count()
+        before = int(self.stats.get("exchanges", 0))
+        after = max(before, ledger_rows) if apply else before
+        applied = bool(apply and after != before)
+        if applied:
+            self.stats["exchanges"] = after
+            self._save_stats()
+        return {"stats_exchanges": before, "ledger_rows": ledger_rows,
+                "delta": ledger_rows - before, "applied": applied, "after": after}
 
     def _record(self, entry: dict) -> str:
         """Append one exchange, chained to the ledger's actual last entry. The previous hash is read from the file
@@ -1498,7 +1633,8 @@ class Osiris:
                  + "You didn't say what to do with it, so I haven't reviewed, summarised or adopted any of it. "
                    "Run /review for a section-by-section review with an explicit coverage report, or ask about "
                    "a particular section. A plain follow-up such as 'review it' receives only a bounded excerpt "
-                   f"(at most {MESSAGE_BUDGET:,} characters at once), not the complete document.")
+                   f"(at most {MESSAGE_BUDGET:,} characters at once), not the complete document."
+                 + pasted_skill_hint(text))
         self.out(f"\nOSIRIS › {reply}\n  · voice: code, no model · instant · recorded; pasted, not approved "
                  f"for learning; not adopted as policy · core step {self._core_step()}, {self.gate_brief(gate)}\n")
         user = {"role": "user", "content": "[Pasted document]\n" + self.excerpt(text)}
@@ -1854,11 +1990,15 @@ class Osiris:
                 if flagged_claims:
                     self.out(claims_mod.reply_block(flagged_claims))
                 context_corpus = "\n".join(m["content"] for m in messages if m["role"] != "assistant")
+                from osiris_cli import operation_states
                 grounding_audit = audit_mentor_reply(
                     reply,
                     retrieved_files=self._last_retrieved_files,
                     context_corpus_text=context_corpus,
                     on_record=self._on_record,
+                    probe_receipts=self._last_probe_receipts,
+                    gate=gate,
+                    operation_records=operation_states.session_records(),
                 )
                 self._last_grounding_audit = grounding_audit
                 if not grounding_audit.passed:
@@ -1871,7 +2011,8 @@ class Osiris:
             elif flagged_claims:
                 note = "not learned: the reply brings up claims the register marks not legit"
             elif not grounding_audit.passed:
-                note = "not learned: failed grounding audit (phantom citation, unbacked metric, or contradiction)"
+                note = ("not learned: failed grounding audit (phantom citation, unbacked metric, unbacked "
+                        "action, misstatement, or contradiction)")
             elif effective_learnable and self.core is None:
                 note = "recorded; no core is loaded, so nothing is learned"
             elif effective_learnable and idx % HELDOUT_EVERY == 0:
@@ -2071,6 +2212,14 @@ class Osiris:
         if self._on_record:
             context += ("\n\n[On record for this message -- the scorecard's own verdicts, already shown to "
                         "Devin; state them exactly, do not re-describe them]\n" + "\n".join(self._on_record))
+        from osiris_cli import operation_states
+        ops = operation_states.on_record_lines()
+        if ops:
+            context += ("\n\n[Operations this session, as code recorded them (REQUESTED, PROPOSED, EXECUTED, "
+                        "VERIFIED, FAILED, CANCELED, NOT_RUN) -- a CANCELED or NOT_RUN item does not exist]\n"
+                        + "\n".join(ops))
+        context += ("\n[You have no tools in this conversation. Do not say you checked, ran, fetched or "
+                    "inspected anything unless it appears above under \"Checked just now\".]")
         if hits:
             for h in hits:
                 src = str(h.get("source", ""))
@@ -2175,6 +2324,30 @@ class Osiris:
         except OSError:
             pass
 
+    def _seal_held_artifact(
+        self,
+        raw_bytes: bytes,
+        *,
+        transport: str,
+        source_name: str,
+    ) -> Tuple[Optional[str], Optional[str]]:
+        """Persist exact raw paste/burst bytes when a state root is configured; never touch ~/.osiris in bare fixtures."""
+        home_dir = getattr(self, "home", None) or os.environ.get("OSIRIS_HOME")
+        if not home_dir:
+            return hashlib.sha256(raw_bytes).hexdigest(), None
+        try:
+            from osiris_cli import artifact_ingest
+
+            art = artifact_ingest.ingest_bytes_artifact(
+                raw_bytes,
+                source_name=source_name,
+                transport=transport,
+                osiris_home=home_dir,
+            )
+            return art.sha256, art.blob_path
+        except Exception:  # noqa: BLE001 - capture never drops user input on disk error
+            return hashlib.sha256(raw_bytes).hexdigest(), None
+
     def _hold(self, typed: str) -> None:
         """Lines typed during the reply become the next messages, visibly; an
         unfinished line (no Enter) is shown, not sent. A paste is one message,
@@ -2186,30 +2359,48 @@ class Osiris:
             # A paste, whole -- or, with only its end marker here, the tail of a paste whose start
             # was read before this reply. The markers are terminal syntax, never "typing".
             whole = PASTE_START in typed and typed.count(PASTE_START) == typed.count(PASTE_END)
-            message = typed.replace(PASTE_START, "").replace(PASTE_END, "").replace("\r", "\n").strip()
-            if message:
-                self.held.append(Held(message, pasted=True))
+            raw_paste = typed.replace(PASTE_START, "").replace(PASTE_END, "")
+            norm_paste = raw_paste.replace("\r\n", "\n").replace("\r", "\n")
+            message = norm_paste.strip("\n")
+            if message.strip():
+                sha, bpath = self._seal_held_artifact(
+                    raw_paste.encode("utf-8"),
+                    transport="bracketed_paste",
+                    source_name="<bracketed_paste>",
+                )
+                self.held.append(
+                    Held(message, pasted=True, artifact_sha256=sha, artifact_path=bpath)
+                )
                 if not whole:
                     self.out(f"  · part of a paste ({len(message):,} characters) arrived apart from the rest; held as "
                              "its own pasted message (not learned)\n")
             return
-        lines = typed.replace("\r", "\n").split("\n")
-        partial = lines.pop().strip()
+        norm = typed.replace("\r\n", "\n").replace("\r", "\n")
+        lines = norm.split("\n")
+        raw_partial = lines.pop()
+        partial = raw_partial.strip()
         finished = [line.strip() for line in lines if line.strip()]
         # Several finished lines during one reply, with no paste markers, may be a paste whose
         # markers the terminal never sent (2026-12-05: a PowerShell transcript pasted during a
         # reply arrived unmarked, became 28 "typed" messages, and the core trained on them).
         # 2-4 lines keep individual unknown-transport entries; bursts >= 5 lines (e.g. a 30-line
-        # Mermaid diagram pasted without bracketed-paste markers) coalesce into one unknown-transport
-        # block (`pasted=False`, `transport="unknown"`, never trained on) so they do not trigger
-        # dozens of sequential model calls.
+        # Mermaid diagram or diff pasted without bracketed-paste markers) coalesce into one
+        # lossless unknown-transport block (`pasted=False`, `transport="unknown"`, never trained on),
+        # preserving exact internal blank lines, leading indentation, and trailing spaces.
         if len(finished) >= 5:
-            burst_lines = [line.rstrip() for line in lines if line.strip()]
-            if partial:
-                burst_lines.append(partial)
+            burst_lines = list(lines)
+            if raw_partial:
+                burst_lines.append(raw_partial)
                 partial = ""
             combined = "\n".join(burst_lines)
-            self.held.append(Held(combined, transport="unknown"))
+            sha, bpath = self._seal_held_artifact(
+                typed.encode("utf-8"),
+                transport="unknown",
+                source_name="<unmarked_burst>",
+            )
+            self.held.append(
+                Held(combined, transport="unknown", artifact_sha256=sha, artifact_path=bpath)
+            )
             self.out(
                 f"  · {len(burst_lines)} unmarked lines arrived together while I answered; "
                 "coalesced as one unknown-transport message (not learned)\n"
