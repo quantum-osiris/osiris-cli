@@ -18,7 +18,11 @@ class PolicyDecision:
 
 
 class RuntimePolicy:
-    """Deterministic policy; metrics and model output are intentionally ignored."""
+    """Compatibility wrapper binding osiris.runtime.RuntimePolicy to canonical osiris_cli.runtime policy."""
+
+    def __init__(self, policy_path: Optional[str] = None) -> None:
+        from osiris_cli.runtime import load_runtime_policy
+        self.canonical_policy = load_runtime_policy(policy_path)
 
     _external = {
         ActionClass.AI_INFER,

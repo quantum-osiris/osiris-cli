@@ -39,6 +39,13 @@ def _rows(reg):
     return {r["id"]: r for r in reg.runnable()}
 
 
+def _run(reg, *args, **kwargs):
+    """A test-local operator confirmation, so ASK commands reach the kernel."""
+    kwargs.setdefault("origin", "human")
+    kwargs.setdefault("confirm", lambda *_a, **_k: True)
+    return reg.run_and_record(*args, **kwargs)
+
+
 # ------------------------------------------------------------------ dependencies
 
 
@@ -136,9 +143,9 @@ def test_operations_respect_a_live_claim(reg, tmp_path):
     _wp(reg, "A")
     reg.claim("A", "claude")
     with pytest.raises(WorkPackageError, match="claimed by claude"):
-        reg.run_and_record("A", "x", [sys.executable, "-c", "pass"], cwd=tmp_path, acceptance="exit 0", agent="agy")
-    r = reg.run_and_record("A", "x", [sys.executable, "-c", "pass"], cwd=tmp_path, acceptance="exit 0",
-                           agent="claude")
+        _run(reg, "A", "x", [sys.executable, "-c", "pass"], cwd=tmp_path, acceptance="exit 0", agent="agy")
+    r = _run(reg, "A", "x", [sys.executable, "-c", "pass"], cwd=tmp_path, acceptance="exit 0",
+             agent="claude")
     assert r["status"] == "PASSED" and r["agent"] == "claude" and r["attempt"] == 1
 
 
@@ -150,8 +157,8 @@ def test_state_is_persisted_before_the_command_runs(reg, tmp_path):
     envelope = reg.coord.task_path("A")
     probe = ("import json,sys; op=json.load(open(sys.argv[1]))['work_package']['operations'][-1]; "
              "sys.exit(0 if op['status']=='STARTED' and op['attempt']==1 else 7)")
-    r = reg.run_and_record("A", "probe", [sys.executable, "-c", probe, str(envelope)], cwd=tmp_path,
-                           acceptance="the child sees its own STARTED receipt")
+    r = _run(reg, "A", "probe", [sys.executable, "-c", probe, str(envelope)], cwd=tmp_path,
+             acceptance="the child sees its own STARTED receipt")
     assert r["status"] == "PASSED"
     op = reg.get("A")["work_package"]["operations"][-1]
     assert op["timeout_s"] == 3600.0 and op["lease_workload"] is None and op["exit_code"] == 0
@@ -163,8 +170,8 @@ def test_an_interrupted_operation_is_resumed_with_its_recorded_command(reg, tmp_
     argv = [sys.executable, "-c", f"open({str(marker)!r}, 'w').close()"]
     _set_ops(reg, "A", [{"name": "suite", "argv": argv, "cwd": str(tmp_path), "acceptance": "exit 0",
                          "status": "STARTED", "started_utc": "2026-12-10T00:00:00Z", "pid": _dead_pid(),
-                         "timeout_s": 60.0, "lease_workload": None}])
-    r = reg.resume_operation("A")
+                         "timeout_s": 60.0, "lease_workload": None, "origin": "human"}])
+    r = reg.resume_operation("A", confirm=lambda *_a, **_k: True)
     assert r["status"] == "PASSED" and r["attempt"] == 2 and marker.exists()
     ops = reg.get("A")["work_package"]["operations"]
     assert [o["status"] for o in ops] == ["INTERRUPTED", "PASSED"]
@@ -191,7 +198,7 @@ def test_resume_reuses_the_recorded_lease_and_refuses_to_guess_an_old_one(reg, t
 def test_retries_are_bounded_and_the_package_is_blocked(reg, tmp_path):
     _wp(reg, "A")
     for code in (3, 4, 5):                                          # three different failures
-        reg.run_and_record("A", "suite", [sys.executable, "-c", f"raise SystemExit({code})"], cwd=tmp_path,
+        _run(reg, "A", "suite", [sys.executable, "-c", f"raise SystemExit({code})"], cwd=tmp_path,
                            acceptance="exit 0")
     with pytest.raises(WorkPackageError, match=f"{MAX_ATTEMPTS} attempts used"):
         reg.resume_operation("A")
@@ -204,7 +211,7 @@ def test_retries_are_bounded_and_the_package_is_blocked(reg, tmp_path):
 def test_the_same_failure_twice_stops_at_once(reg, tmp_path):
     _wp(reg, "A")
     for _ in range(2):
-        reg.run_and_record("A", "suite", [sys.executable, "-c", "raise SystemExit(3)"], cwd=tmp_path,
+        _run(reg, "A", "suite", [sys.executable, "-c", "raise SystemExit(3)"], cwd=tmp_path,
                            acceptance="exit 0")
     with pytest.raises(WorkPackageError, match="same failure twice"):
         reg.resume_operation("A")
@@ -214,9 +221,9 @@ def test_the_same_failure_twice_stops_at_once(reg, tmp_path):
 def test_different_failures_may_be_retried_within_the_bound(reg, tmp_path):
     _wp(reg, "A")
     for code in (3, 4):
-        reg.run_and_record("A", "suite", [sys.executable, "-c", f"raise SystemExit({code})"], cwd=tmp_path,
+        _run(reg, "A", "suite", [sys.executable, "-c", f"raise SystemExit({code})"], cwd=tmp_path,
                            acceptance="exit 0")
-    r = reg.resume_operation("A")
+    r = reg.resume_operation("A", confirm=lambda *_a, **_k: True)
     assert r["attempt"] == 3 and r["status"] == "FAILED"
 
 

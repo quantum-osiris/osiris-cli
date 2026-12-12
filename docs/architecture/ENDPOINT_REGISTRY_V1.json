@@ -1,0 +1,146 @@
+{
+  "schema": "osiris.endpoint-registry/v1",
+  "status": "PROPOSED",
+  "recorded_utc": "2026-12-12",
+  "authority": "operator; this registry is a reviewed claim, not a live firewall rule",
+  "conflict_types": [
+    "documentation",
+    "transport",
+    "network-namespace",
+    "listener-collision",
+    "latent-listener-collision",
+    "policy"
+  ],
+  "endpoints": [
+    {
+      "id": "ime.handset",
+      "service": "OsirisSmartKeyboardService (NEXUS IME)",
+      "repo": "osiris-android",
+      "substrate": "android-handset",
+      "namespace": "handset-loopback",
+      "host": "127.0.0.1",
+      "port": 8765,
+      "protocol": "android-ipc",
+      "authentication": "android.permission.BIND_INPUT_METHOD; keyboard module has no INTERNET permission",
+      "bind_policy": "handset loopback only; never bind on Node Beta; never adb-forward",
+      "state": "declared",
+      "evidence": "keyboard/src/main/AndroidManifest.xml has no android.permission.INTERNET; ecosystem-seams.md OSIRIS-ANDROID-SPEC-001"
+    },
+    {
+      "id": "capsule.beta",
+      "service": "execution capsule handler",
+      "repo": "osiris-cli",
+      "substrate": "node-beta-wsl2",
+      "namespace": "beta-loopback",
+      "host": "127.0.0.1",
+      "port": 8788,
+      "protocol": "http",
+      "authentication": "local origin check; capsule signing handled by the worker path",
+      "bind_policy": "loopback only; no wildcard",
+      "state": "observed-listening",
+      "evidence": "ss -ltnp shows 127.0.0.1:8788; osiris_cli/execution_capsule.py documents --port 8788"
+    },
+    {
+      "id": "mobile.worker.beta",
+      "service": "mobile_cli_worker",
+      "repo": "osiris-cli",
+      "substrate": "node-beta-wsl2",
+      "namespace": "beta-loopback",
+      "host": "127.0.0.1",
+      "port": 8790,
+      "protocol": "http",
+      "authentication": "Ed25519 host identity and signed worker receipts (B10)",
+      "bind_policy": "loopback only; an adb reverse is reachability, not mutual authentication",
+      "state": "observed-listening",
+      "evidence": "ss -ltnp shows 127.0.0.1:8790; osiris_cli/mobile_cli_worker.py DEFAULT_PORT = 8790"
+    },
+    {
+      "id": "ide.api.desktop",
+      "service": "ide_api",
+      "repo": "osiris-cli",
+      "substrate": "node-beta-wsl2",
+      "namespace": "beta-loopback",
+      "host": "127.0.0.1",
+      "port": 8765,
+      "protocol": "http",
+      "authentication": "local-only bind guard in ide_api.serve; quantum-ide verifyLocalRequest at the web edge",
+      "bind_policy": "CONFLICT: default 8765 collides with the handset IME reservation; do not start until reassigned",
+      "state": "declared-conflicting-default",
+      "evidence": "osiris_cli/ide_api.py --port default 8765; quantum-ide/lib/osiris/capabilities.ts and worker-client.ts default http://127.0.0.1:8765; ss shows no 8765 listener on Node Beta"
+    },
+    {
+      "id": "edge.bridge.alpha",
+      "service": "com.osiris.edge.bridge",
+      "repo": "osiris-edge-bridge",
+      "substrate": "android-handset",
+      "namespace": "handset-loopback",
+      "host": "127.0.0.1",
+      "port": 8080,
+      "protocol": "http",
+      "authentication": "Ed25519 request verification, persisted replay guard, hash-chained bridge ledger",
+      "bind_policy": "ServerSocket(PORT, 50, 127.0.0.1) only",
+      "state": "declared",
+      "evidence": "BridgeCoreService.kt PORT = 8080 and InetAddress.getByName(\"127.0.0.1\")"
+    },
+    {
+      "id": "termux.ime.bridge",
+      "service": "osiris-mobile-termux IME bridge",
+      "repo": "osiris-mobile-termux",
+      "substrate": "node-alpha-termux",
+      "namespace": "termux-loopback",
+      "host": "127.0.0.1",
+      "port": 8420,
+      "protocol": "http",
+      "authentication": "undocumented in this checkout",
+      "bind_policy": "local interception preview only; never log keystrokes; never submit a terminal buffer",
+      "state": "declared",
+      "evidence": "ecosystem-seams.md; no live probe in this session"
+    },
+    {
+      "id": "ollama.beta",
+      "service": "Ollama",
+      "repo": "external",
+      "substrate": "node-beta-wsl2",
+      "namespace": "beta-loopback",
+      "host": "127.0.0.1",
+      "port": 11434,
+      "protocol": "http",
+      "authentication": "none on loopback; one bounded model residency; no downloads without a grant",
+      "bind_policy": "loopback only",
+      "state": "observed-listening",
+      "evidence": "ss -ltnp shows 127.0.0.1:11434; no model call made in this session"
+    },
+    {
+      "id": "adb.termux.ssh",
+      "service": "Termux sshd via ADB forward",
+      "repo": "osiris-mobile-termux",
+      "substrate": "node-beta-wsl2",
+      "namespace": "adb-forward",
+      "host": "127.0.0.1",
+      "port": 18022,
+      "protocol": "ssh",
+      "authentication": "operator SSH key; the forward itself is not an application handshake",
+      "bind_policy": "operator-managed forward to handset 8022; no adb tcpip; no port 5555",
+      "state": "declared",
+      "evidence": "ecosystem-seams.md; no adb command was run in this session"
+    }
+  ],
+  "conflicts": [
+    {
+      "id": "C-8765",
+      "type": "documentation+policy+latent-listener-collision",
+      "summary": "ide_api and quantum-ide default to 8765, the port the seam policy reserves for the handset IME. No 8765 listener exists on Node Beta now, so this is not a current collision. It becomes one if ide_api starts on 8765 or an adb reverse maps 8765 into the beta loopback.",
+      "resolution": "Do not start ide_api on 8765. Assign an operator-approved desktop port (8788 is already observed in use on this host; choose a new reviewed value) and update both defaults together.",
+      "status": "OPEN",
+      "owner": "operator"
+    },
+    {
+      "id": "C-8790-REVERSE",
+      "type": "transport+authentication",
+      "summary": "An adb reverse to 8790 is reachability, not mutual authentication; the worker still requires its own Ed25519 request and replay guard.",
+      "resolution": "Every reverse leg is a C01 finding until the authenticated B10 handshake is exercised on the device.",
+      "status": "OPEN",
+      "owner": "operator"
+    }
+  ]
+}

@@ -92,6 +92,11 @@ def build_agent_prompt_handler(
             governance=gov_factory(session.cwd),
         )
         response = agent.run_sync(history if history else text)
+        ev = (getattr(response, "governance", None) or {}).get("evidence") or {}
+        if ev.get("decision") == "REJECT":
+            findings = ev.get("findings") or []
+            reasons = "; ".join(str(f.get("message") or f.get("rule_id") or "unverified claim") for f in findings[:3])
+            return f"[SYS-024 CLAIMS FIREWALL REJECTED] Response withheld: {reasons or 'ungrounded claim'}"
         return response.text or ""
 
     return handler

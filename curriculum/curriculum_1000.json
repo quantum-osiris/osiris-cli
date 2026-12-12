@@ -2493,7 +2493,7 @@
     "domain_id": "D04",
     "domain_name": "Sovereign Cryptographic Governance & Verification (SYS-021)",
     "subtrack": "Merkle Chains & Write-Ahead Ledgers",
-    "prompt": "How does the canonical JSON serialization (sort_keys=True, ensure_ascii=False) guarantee deterministic hash computation?"
+    "prompt": "Why is RFC 8785 JSON Canonicalization Scheme (rfc8785.dumps) required instead of Python json.dumps(sort_keys=True, ensure_ascii=False) for cross-language SHA-256 ledger hash chains under SYS-021?"
   },
   {
     "index": 313,
@@ -5125,7 +5125,7 @@
     "domain_id": "D07",
     "domain_name": "DNA-Lang 0.2 & Dynamical Decoupling (dnalang-core / bridge)",
     "subtrack": "Dynamical Systems & Phase Space Invariants",
-    "prompt": "Explain the historical origin of the toroidal resonance constant theta_lock = 51.843 deg in non-linear phase-space trajectories."
+    "prompt": "Explain why the historical constant theta_lock = 51.843 deg is classified as REFUTED in the SYS-024 claims register (osiris_cli/claims.py) and blocked from positive assertion."
   },
   {
     "index": 642,

@@ -1,0 +1,11 @@
+{
+  "schema": "osiris.mission-action-vectors/v1",
+  "contract": "osiris.mission-action/v1",
+  "tenant": "tenant-alpha",
+  "actions": [
+    {"type": "project.create", "stage_only": true, "requires_receipt": false, "allowed_offline": true},
+    {"type": "research.verify", "stage_only": true, "requires_receipt": true, "allowed_offline": false},
+    {"type": "disposition.record", "stage_only": true, "requires_receipt": true, "allowed_offline": false},
+    {"type": "dispatch.execute", "stage_only": true, "requires_receipt": true, "allowed_offline": false}
+  ]
+}

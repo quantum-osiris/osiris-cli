@@ -12,6 +12,10 @@ work package (WP) keeps its state in the existing flock-locked, atomically writt
 - **Operations:** one receipt per expensive operation.
   - **Before it starts:** `run_and_record` persists the command, its working directory and the acceptance
     criteria, with status `STARTED` and the worker pid.
+  - **Execution:** the command goes through `osiris_cli.exec_kernel.run`, which classifies it, scrubs the
+    environment, mints and verifies a single-use grant, enforces the substrate horizon, writes an artifact
+    hash and appends one exec-journal receipt. `origin="model"` cannot run an ASK command without an
+    explicit operator `confirm`; a DENY is recorded as `DENIED`, never as a pass.
   - **Afterwards:** it records the real exit code, the duration, pytest counts if any, and the sha256 of the
     complete log. The log is kept under `$OSIRIS_HOME/tasks/logs/<task_id>/`, not in a scratchpad.
   - **Duplicates:** an operation whose name is already `STARTED` by a live pid is refused.
@@ -61,8 +65,18 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
+from .exec_kernel import (
+    ExecJournal,
+    default_artifacts_dir,
+    default_journal_path,
+    time_limit,
+)
+from .exec_kernel import (
+    run as kernel_run,
+)
+from .exec_policy import Classification, CommandRequest
 from .research_ops import (
     MAX_REFINEMENT_ROUNDS,
     ResearchOpsError,
@@ -95,6 +109,7 @@ class WorkPackageError(ResearchOpsError):
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    """Read-only git observation. This is a probe, not an execution path for work."""
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=120)
 
 
@@ -122,9 +137,15 @@ def pytest_counts(text: str) -> Optional[Dict[str, int]]:
 
 
 class WorkPackageRegistry:
-    def __init__(self, coordinator: Optional[TaskCoordinator] = None) -> None:
+    def __init__(self, coordinator: Optional[TaskCoordinator] = None, *,
+                 exec_journal: Optional[ExecJournal] = None,
+                 artifacts_dir: Optional[Any] = None) -> None:
         self.coord = coordinator or TaskCoordinator()
         self.logs_root = self.coord.tasks_dir / "logs"
+        # One canonical journal for every effectful operation. Tests redirect it with
+        # OSIRIS_EXEC_JOURNAL; production uses ~/.osiris/exec_journal.jsonl.
+        self.exec_journal = exec_journal if exec_journal is not None else ExecJournal(default_journal_path())
+        self.artifacts_dir = Path(artifacts_dir) if artifacts_dir is not None else Path(default_artifacts_dir())
 
     # ------------------------------------------------------------------ envelope access
 
@@ -192,18 +213,29 @@ class WorkPackageRegistry:
 
     def run_and_record(self, task_id: str, name: str, argv: Sequence[str], *, cwd: Path,
                        acceptance: str, env: Optional[Mapping[str, str]] = None, timeout: float = 3600.0,
-                       lease_workload: Optional[str] = None, agent: Optional[str] = None) -> Dict[str, Any]:
-        """Persist intent, run `argv` with output to a durable log, persist the result; return the receipt.
+                       lease_workload: Optional[str] = None, agent: Optional[str] = None,
+                       origin: str = "model",
+                       confirm: Optional[Callable[[str, Classification], bool]] = None) -> Dict[str, Any]:
+        """Persist intent, run `argv` through the execution kernel, persist the result.
 
-        With `agent`, the run is refused while another agent holds a live claim on the package."""
+        The kernel is the only path that spawns a process: it classifies the argv, scrubs the
+        environment, mints and verifies a single-use grant, enforces the substrate horizon,
+        captures an artifact hash and appends one exec-journal receipt. `origin="model"` (the
+        default) can never run an ASK command without an explicit `confirm` callback, and a
+        DENY stays a DENIED operation with no exit code.
+
+        With `agent`, the run is refused while another agent holds a live claim on the package.
+        """
         log_dir = self.logs_root / task_id
         log_dir.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
         safe = re.sub(r"[^A-Za-z0-9_.-]", "_", name)[:60]
         log_path = log_dir / f"{stamp}-{safe}.log"
+        effective_timeout = time_limit(timeout)
         receipt = {"name": name, "argv": list(argv), "cwd": str(cwd), "acceptance": acceptance,
                    "status": "STARTED", "started_utc": _utc_now(), "pid": os.getpid(), "log": str(log_path),
-                   "timeout_s": timeout, "lease_workload": lease_workload, "agent": agent}
+                   "timeout_s": timeout, "effective_timeout_s": effective_timeout,
+                   "lease_workload": lease_workload, "agent": agent, "origin": origin}
 
         def start(t: Dict[str, Any], wp: Dict[str, Any]) -> None:
             held = wp.get("claim")
@@ -217,39 +249,105 @@ class WorkPackageRegistry:
             wp["operations"] = list(wp.get("operations") or []) + [receipt]
         self._mutate(task_id, start)
 
+        def finish(result: Dict[str, Any]) -> None:
+            def mut(t: Dict[str, Any], wp: Dict[str, Any]) -> None:
+                ops = list(wp.get("operations") or [])
+                for op in reversed(ops):
+                    if op.get("name") == name and op.get("started_utc") == receipt["started_utc"]:
+                        op.update(result)
+                        break
+                wp["operations"] = ops
+            self._mutate(task_id, mut)
+
+        if env:
+            receipt.update({
+                "status": "DENIED", "exit_code": None, "finished_utc": _utc_now(),
+                "denied_reason": "env overrides are not forwarded through the execution kernel; "
+                                 "use the scrubbed inherited environment",
+                "kernel": {"decision": "DENY", "reasons": ["env override refused"]},
+            })
+            log_path.write_text(receipt["denied_reason"] + "\n", encoding="utf-8")
+            receipt["log_sha256"] = hashlib.sha256(log_path.read_bytes()).hexdigest()
+            finish(dict(receipt))
+            return dict(receipt)
+
         t0 = time.monotonic()
         lease_ctx = None
+        kernel_result = None
+        failure: Optional[str] = None
         try:
             if lease_workload:
                 lease_ctx = ResourceLeaseManager(osiris_home=self.coord.state_root).lease(
-                    lease_workload, holder=f"{task_id}:{name}", ttl_seconds=timeout + 300)
+                    lease_workload, holder=f"{task_id}:{name}", ttl_seconds=effective_timeout + 300)
                 lease_ctx.__enter__()
-            with open(log_path, "wb") as fh:
-                proc = subprocess.run(list(argv), cwd=str(cwd), stdout=fh, stderr=subprocess.STDOUT,
-                                      env={**os.environ, **(env or {})}, timeout=timeout)
-            exit_code: Optional[int] = proc.returncode
-            outcome = "PASSED" if proc.returncode == 0 else "FAILED"
-        except subprocess.TimeoutExpired:
-            exit_code, outcome = None, "TIMED_OUT"
+            kernel_result = kernel_run(
+                CommandRequest(argv=tuple(str(token) for token in argv), cwd=str(cwd),
+                               origin=origin, timeout_s=effective_timeout, root=str(cwd)),
+                confirm=confirm,
+                journal=self.exec_journal,
+                artifacts_dir=self.artifacts_dir,
+            )
         except ResearchOpsError as exc:
-            exit_code, outcome = None, "LEASE_DENIED"
-            log_path.write_text(f"{exc}\n", encoding="utf-8")
+            failure = f"LEASE_DENIED: {exc}"
+        except Exception as exc:  # noqa: BLE001 - a terminal receipt is mandatory
+            failure = f"ERROR: {type(exc).__name__}: {str(exc)[:200]}"
         finally:
             if lease_ctx is not None:
                 lease_ctx.__exit__(None, None, None)
-        data = log_path.read_bytes() if log_path.exists() else b""
-        result = {"status": outcome, "exit_code": exit_code, "finished_utc": _utc_now(),
-                  "duration_s": round(time.monotonic() - t0, 1), "log_sha256": hashlib.sha256(data).hexdigest(),
-                  "pytest": pytest_counts(data.decode("utf-8", "replace")[-20000:])}
 
-        def finish(t: Dict[str, Any], wp: Dict[str, Any]) -> None:
-            ops = list(wp.get("operations") or [])
-            for op in reversed(ops):
-                if op.get("name") == name and op.get("started_utc") == receipt["started_utc"]:
-                    op.update(result)
-                    break
-            wp["operations"] = ops
-        self._mutate(task_id, finish)
+        if failure is not None:
+            outcome, exit_code = ("LEASE_DENIED" if failure.startswith("LEASE_DENIED") else "ERROR"), None
+            log_text = failure + "\n"
+            kernel_meta: Dict[str, Any] = {"decision": outcome, "reasons": [failure]}
+        else:
+            assert kernel_result is not None
+            exit_code = kernel_result.exit_code
+            if kernel_result.decision in ("DENY", "ASK_DECLINED"):
+                outcome = "DENIED"
+            elif kernel_result.decision == "ERROR":
+                outcome = "ERROR"
+            elif kernel_result.decision == "TIMEOUT" or kernel_result.timed_out:
+                outcome = "TIMED_OUT"
+            elif exit_code == 0:
+                outcome = "PASSED"
+            else:
+                outcome = "FAILED"
+            log_text = (
+                f"argv: {list(argv)}\ncwd: {cwd}\n"
+                f"kernel_decision: {kernel_result.decision}\n"
+                f"kernel_reasons: {'; '.join(kernel_result.reasons)}\n"
+                f"grant_id: {kernel_result.grant_id}\n"
+                f"kernel_receipt_id: {kernel_result.receipt_id}\n"
+                f"--- stdout ---\n{kernel_result.stdout_view}\n"
+                f"--- stderr ---\n{kernel_result.stderr_view}\n"
+            )
+            if kernel_result.combined_tail and kernel_result.combined_tail not in log_text:
+                log_text += f"--- combined tail ---\n{kernel_result.combined_tail}\n"
+            kernel_meta = {
+                "decision": kernel_result.decision,
+                "receipt_id": kernel_result.receipt_id,
+                "grant_id": kernel_result.grant_id,
+                "reasons": list(kernel_result.reasons),
+                "containment_level": kernel_result.containment_level,
+                "artifact_sha256": kernel_result.artifact_sha256,
+                "combined_sha256": kernel_result.combined_sha256,
+                "combined_bytes": kernel_result.combined_bytes,
+                "timed_out": kernel_result.timed_out,
+                "truncated": kernel_result.truncated,
+            }
+
+        log_path.write_text(log_text, encoding="utf-8")
+        data = log_path.read_bytes()
+        result = {
+            "status": outcome, "exit_code": exit_code, "finished_utc": _utc_now(),
+            "duration_s": round(time.monotonic() - t0, 1),
+            "log_sha256": hashlib.sha256(data).hexdigest(),
+            "pytest": pytest_counts(log_text[-20000:]),
+            "kernel": kernel_meta,
+        }
+        if failure is not None:
+            result["denied_reason" if outcome == "LEASE_DENIED" else "error"] = failure
+        finish(result)
         return {**receipt, **result}
 
     def reconcile(self, task_id: str, worktree: Optional[Path] = None) -> Dict[str, Any]:
@@ -386,7 +484,9 @@ class WorkPackageRegistry:
         return out
 
     def resume_operation(self, task_id: str, name: Optional[str] = None, *, agent: Optional[str] = None,
-                         lease_workload: Any = _UNSET) -> Dict[str, Any]:
+                         lease_workload: Any = _UNSET,
+                         confirm: Optional[Callable[[str, Classification], bool]] = None,
+                         origin: Optional[str] = None) -> Dict[str, Any]:
         """Re-run the last unfinished attempt of an operation (the last operation when `name` is None)."""
         self.reconcile(task_id)
         wp = self.get(task_id).get("work_package") or {}
@@ -418,7 +518,9 @@ class WorkPackageRegistry:
             lease_workload = last["lease_workload"]
         return self.run_and_record(task_id, op_name, last["argv"], cwd=Path(last["cwd"]),
                                    acceptance=last.get("acceptance") or "", timeout=float(last.get("timeout_s", 3600.0)),
-                                   lease_workload=lease_workload, agent=agent)
+                                   lease_workload=lease_workload, agent=agent,
+                                   origin=origin if origin is not None else str(last.get("origin") or "model"),
+                                   confirm=confirm)
 
 
 def _claim_live(claim: Mapping[str, Any]) -> bool:

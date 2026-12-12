@@ -35,6 +35,7 @@ Generated from `osiris_cli/command_registry.py` by `python -m osiris_cli.command
 | `/power`, `power` | `/power` | repl | READ_ONLY | none |
 | `/firewall`, `firewall` | `/firewall` | repl | READ_ONLY | none |
 | `/ollama`, `ollama` | `/ollama` | repl | READ_ONLY | none |
+| `/browse` | `/browse <url>`<br>`/browse --shot <path> <url>` | repl | NETWORK | none |
 | `/runs` | `/runs`<br>`/runs stats`<br>`/runs --orphans` | console | READ_ONLY | none |
 | `/run` | `/run show [id] [n]` | console | READ_ONLY | none |
 | `/facts` | `/facts` | console | READ_ONLY | none |
@@ -127,4 +128,4 @@ Generated from `osiris_cli/command_registry.py` by `python -m osiris_cli.command
 | `/publish`, `publish` | `/publish [file]` | repl | EXTERNAL_WRITE | none |
 | `/q`, `/exit`, `/quit`, `exit`, `quit` | `/exit`<br>`/quit` | session | SESSION | none |
 
-121 commands. By risk: READ_ONLY 51, SESSION 9, LOCAL_MODEL 10, LOCAL_STATE 25, PROPOSE 3, SUBPROCESS 13, NETWORK 7, WORKSPACE_WRITE 1, SOFTWARE_UPDATE 1, EXTERNAL_WRITE 1.
+122 commands. By risk: READ_ONLY 51, SESSION 9, LOCAL_MODEL 10, LOCAL_STATE 25, PROPOSE 3, SUBPROCESS 13, NETWORK 8, WORKSPACE_WRITE 1, SOFTWARE_UPDATE 1, EXTERNAL_WRITE 1.

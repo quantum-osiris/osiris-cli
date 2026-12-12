@@ -26,8 +26,9 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.request
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 POLICY_VERSION = "osiris-model-routes/v1"
 
@@ -184,7 +185,9 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
           installed: Optional[Callable[[], Dict[str, str]]] = None,
           capabilities: Optional[Callable[[], Dict[str, List[str]]]] = None,
           call_ollama: Optional[Callable[..., Dict[str, Any]]] = None,
-          call_gemini: Optional[Callable[..., Dict[str, Any]]] = None) -> Tuple[str, Dict[str, Any]]:
+          call_gemini: Optional[Callable[..., Dict[str, Any]]] = None,
+          eligibility: Optional[Mapping[str, Any]] = None,
+          task_family: str = "") -> Tuple[str, Dict[str, Any]]:
     """Run the first eligible candidate for ``role`` that answers. Returns (text, route record);
     raises RouteUnavailable (carrying the record) when none does."""
     routes = load_routes() if routes is None else routes
@@ -228,6 +231,25 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
                 attempt.update(status="MODEL_UNAVAILABLE",
                                reason=f"{model} is not installed in Ollama; no other model was substituted")
                 continue
+            if eligibility is not None:
+                from .model_eligibility import EligibilityError, evaluate
+
+                try:
+                    verdict = evaluate(
+                        model, local.get(model, ""), task_family,
+                        eligibility.get("observations") or (),
+                        now_epoch_s=int(eligibility.get("now_epoch_s") or int(time.time())),
+                        required_state=str(eligibility.get("required_state") or "INFERENCE_READY"),
+                    )
+                except EligibilityError as exc:
+                    attempt.update(status="INELIGIBLE", reason=f"eligibility refused: {exc.code}")
+                    continue
+                attempt["eligibility_state"] = verdict.state
+                attempt["eligibility_outcome"] = verdict.outcome
+                if not verdict.eligible:
+                    attempt.update(status="INELIGIBLE",
+                                   reason=f"{verdict.outcome}: {'; '.join(verdict.reasons)}")
+                    continue
             if required_capabilities:
                 if local_caps is None:
                     try:
