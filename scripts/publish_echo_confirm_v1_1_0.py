@@ -238,7 +238,8 @@ def _check_final(files: List[Dict[str, Any]], plan: Dict[str, Any]) -> None:
 
 def _write_receipt(rec: Dict[str, Any]) -> None:
     RECEIPT.parent.mkdir(parents=True, exist_ok=True)
-    RECEIPT.write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    with open(RECEIPT, "w", encoding="utf-8", newline="\n") as fh:  # Path.write_text has no newline= before 3.10
+        fh.write(json.dumps(rec, indent=2, sort_keys=True) + "\n")
 
 
 def draft(plan: Dict[str, Any], approved: str, call: Call = http_call) -> Dict[str, Any]:
