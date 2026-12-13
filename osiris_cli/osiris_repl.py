@@ -3114,6 +3114,9 @@ def main(argv: Optional[List[str]] = None) -> None:
         # Verification-aware Cartographer; runs before any REPL / Ollama startup.
         from osiris_cli.architecture.renderer import architecture_cli
         sys.exit(architecture_cli(list(argv[1:])))
+    if argv and argv[0] in ("code", "/code"):
+        from osiris_cli import code_task
+        sys.exit(code_task.main(list(argv[1:])))
     if argv and argv[0] == "train":
         from osiris_cli import train as osiris_train
         osiris_train.main(argv[1:])

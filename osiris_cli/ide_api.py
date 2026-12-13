@@ -22,11 +22,11 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import re
 import hmac
 import ipaddress
 import json
 import os
+import re
 import secrets
 import stat
 import subprocess
@@ -35,7 +35,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 from urllib.parse import urlparse
 
 API_VERSION = "1.8.0"
@@ -88,12 +88,16 @@ class Backend:
                  code_runs_dir: Optional[str] = None, code_receipts: Optional[str] = None,
                  task_graphs_dir: Optional[str] = None, task_receipts: Optional[str] = None,
                  exec_journal: Optional[str] = None, task_artifacts_dir: Optional[str] = None,
-                 task_workdir: Optional[str] = None):
-        from osiris_cli import code_runs as _code_runs, code_task as _code_task
+                 task_workdir: Optional[str] = None,
+                 eligibility_fn: Optional[Callable[[bool], Mapping[str, Any]]] = None,
+                 lease_state_root: Optional[str] = None):
+        from osiris_cli import code_runs as _code_runs
+        from osiris_cli import code_task as _code_task
         self.code_runs_dir = code_runs_dir or _code_runs.DEFAULT_DIR
         self.code_receipts = code_receipts or _code_task.DEFAULT_RECEIPTS
         self._editor_store_factory = editor_store_factory
         self._assist_route_fn = assist_route_fn
+        self._eligibility_fn = eligibility_fn
         self._gateway_factory = gateway_factory
         self._gateway = None
         self._store_factory = store_factory
@@ -108,7 +112,9 @@ class Backend:
         self.exec_journal = exec_journal or os.path.join(base_dir, "exec_journal.jsonl")
         self.task_artifacts_dir = task_artifacts_dir or os.path.join(base_dir, "task_runs")
         self.task_workdir = task_workdir or (workspace_dirs[0] if workspace_dirs and os.path.isdir(workspace_dirs[0]) else REPO_ROOT)
+        self.lease_state_root = lease_state_root or os.path.join(base_dir, "lease_state")
         self._task_engine = None
+        self._lease_store = None
         self._agent_model_fn = agent_model_fn
         self._agent_lock = threading.Lock()
         self._cache: Dict[str, Tuple[float, Any]] = {}
@@ -282,11 +288,25 @@ class Backend:
             except StoreError as e:
                 raise self._store_api_error(e)
             store = self._get_store()
+        allow_cloud = body.get("allow_cloud", False)
+        elig: Optional[Mapping[str, Any]] = None
+        if isinstance(allow_cloud, bool) and (self._agent_model_fn is None or self._eligibility_fn is not None):
+            from osiris_cli.orchestration import model_router
+            try:
+                elig = (
+                    self._eligibility_fn(allow_cloud)
+                    if self._eligibility_fn is not None
+                    else model_router.discover_eligibility_context(
+                        cloud_allowed=allow_cloud, task_family="code"
+                    )
+                )
+            except model_router.EligibilityContextError:
+                elig = None
         with self._agent_lock:  # one task at a time: the receipt chain is appended in order
             try:
                 result = council.run_task(body.get("objective"), body.get("context"),
                                           receipts_path=self.agent_receipts, model_fn=self._agent_model_fn,
-                                          allow_cloud=body.get("allow_cloud", False))
+                                          allow_cloud=allow_cloud, eligibility=elig)
             except council.CouncilError as e:
                 raise ApiError(400, "INVALID_INPUT", str(e))
             except council.ReceiptError as e:
@@ -641,8 +661,10 @@ class Backend:
         from osiris_cli import editor_assist
         try:
             from osiris_cli.vertical_slice import compile_source
+            elig = self._eligibility_fn(body.get("allow_cloud") is True) if self._eligibility_fn is not None else None
             return editor_assist.assist(body, route_fn=self._assist_route_fn,
-                                        compile_fn=lambda src: on_qiskit_thread(lambda: compile_source(src)))
+                                        compile_fn=lambda src: on_qiskit_thread(lambda: compile_source(src)),
+                                        eligibility=elig)
         except editor_assist.AssistError as e:
             raise ApiError(400, "INVALID_INPUT", str(e))
 
@@ -671,12 +693,23 @@ class Backend:
                 )
             return self._task_engine
 
+    @property
+    def lease_store(self):
+        with self._lock:
+            if self._lease_store is None:
+                from osiris_cli.orchestration.lease_runtime import LeaseStore
+                self._lease_store = LeaseStore(self.lease_state_root)
+            return self._lease_store
+
     def _task_call(self, fn: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
+        from osiris_cli.orchestration.lease_contract import LeaseError
         from osiris_cli.task_graph import TaskGraphError
         try:
             return fn()
         except TaskGraphError as e:
             raise ApiError(e.status, e.code, e.message)
+        except LeaseError as e:
+            raise ApiError(409, f"FENCING_{e.code}", e.message)
 
     def tasks_graphs(self) -> Dict[str, Any]:
         return self._task_call(lambda: self.task_engine.list_graphs())
@@ -711,13 +744,73 @@ class Backend:
         )
 
     def tasks_node_execute(self, body: Dict[str, Any]) -> Dict[str, Any]:
-        return self._task_call(
-            lambda: self.task_engine.execute_node(
-                body.get("graph_id", ""),
-                body.get("node_id", ""),
-                client_request_id=body.get("client_request_id"),
+        import hashlib
+
+        def _run_fenced() -> Dict[str, Any]:
+            graph_id = body.get("graph_id", "")
+            node_id = body.get("node_id", "")
+            client_request_id = body.get("client_request_id")
+            graph = self.task_engine.load_graph(graph_id)
+            node = self.task_engine._find_node(graph, node_id)
+            if (
+                client_request_id and client_request_id in (graph.get("processed_requests") or {})
+            ) or node.get("state") != "AUTHORIZED":
+                return self.task_engine.execute_node(
+                    graph_id, node_id, client_request_id=client_request_id
+                )
+
+            rev = _git(graph["workdir"], "rev-parse", "HEAD")
+            source_rev = rev if re.fullmatch(r"[0-9a-f]{40}", rev or "") else "UNKNOWN"
+            pol_sha = str(node.get("policy_sha256") or "")
+            if not re.fullmatch(r"[0-9a-f]{64}", pol_sha):
+                pol_sha = "0" * 64
+            grant_id = str((node.get("grant") or {}).get("grant_id") or "ALLOW")
+            grant_digest = hashlib.sha256(grant_id.encode("utf-8")).hexdigest()
+            intent_digest = str(node.get("action_digest") or "")
+            if not re.fullmatch(r"[0-9a-f]{64}", intent_digest):
+                intent_digest = hashlib.sha256(intent_digest.encode("utf-8")).hexdigest()
+            ttl_s = max(60, int((graph.get("budgets") or {}).get("walltime_ms", 300_000)) // 1000)
+            substrate = "termux" if os.environ.get("TERMUX_VERSION") else "wsl2"
+            acquired = self.lease_store.acquire(
+                task_id=f"{graph_id}:{node_id}",
+                worker_id=f"ide-api-{os.getpid()}-{secrets.token_hex(4)}",
+                agent_id="osiris-ide-api",
+                node="beta",
+                substrate=substrate,
+                source_revision=source_rev,
+                policy_sha256=pol_sha,
+                grant_digest=grant_digest,
+                intent_digest=intent_digest,
+                worktree=os.path.realpath(graph["workdir"]),
+                ttl_s=ttl_s,
+            )["record"]
+            res = self.task_engine.execute_node(
+                graph_id,
+                node_id,
+                client_request_id=client_request_id,
+                lease_store=self.lease_store,
+                lease_id=acquired["lease_id"],
+                fencing_token=acquired["fencing_token"],
             )
-        )
+            final_state = (res.get("node") or {}).get("state")
+            if final_state in ("VERIFIED", "FAILED"):
+                outcome = "VERIFIED" if final_state == "VERIFIED" else "FAILED"
+                ev_sha = str(
+                    (res.get("node") or {}).get("artifact_sha256")
+                    or ((res.get("node") or {}).get("receipt_hashes") or ["0" * 64])[-1]
+                )
+                if not re.fullmatch(r"[0-9a-f]{64}", ev_sha):
+                    ev_sha = hashlib.sha256(ev_sha.encode("utf-8")).hexdigest()
+                with contextlib.suppress(Exception):
+                    self.lease_store.complete(
+                        acquired["lease_id"],
+                        fencing_token=acquired["fencing_token"],
+                        outcome=outcome,
+                        evidence_sha256=ev_sha,
+                    )
+            return res
+
+        return self._task_call(_run_fenced)
 
     def tasks_node_cancel(self, body: Dict[str, Any]) -> Dict[str, Any]:
         return self._task_call(

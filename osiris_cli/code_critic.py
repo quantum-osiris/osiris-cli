@@ -28,7 +28,10 @@ from collections import Counter
 from typing import Any, Callable, Dict, List, Optional
 
 from osiris_cli.orchestration.critic_verifier import IMMUTABLE_FILES, ASTSecurityVisitor
-from osiris_cli.orchestration.governance_scope import IMMUTABLE_GOVERNANCE_DIRS, IMMUTABLE_GOVERNANCE_FILES
+from osiris_cli.orchestration.governance_scope import (
+    IMMUTABLE_GOVERNANCE_DIRS,
+    IMMUTABLE_GOVERNANCE_FILES,
+)
 
 PROTECTED_GLOBS = (".git/*", ".github/workflows/*", ".env", ".env.*", "*.pem", "*.key",
                    "*/.git/*", "*/.env", "*/.env.*")
@@ -114,15 +117,29 @@ def _parse_verdict(text: str) -> Optional[Dict[str, Any]]:
     return {"verdict": obj["verdict"], "reasons": [str(r)[:300] for r in reasons][:10]}
 
 
-def ollama_critic_chat(messages, tools, model):
+def ollama_critic_chat(messages, tools, model, *, digest: Optional[str] = None):
     from osiris.substrate import execution_timeout_s
-    from osiris_cli.providers.base import Message, ProviderRequest
-    from osiris_cli.providers.ollama_compat import OllamaCompatibilityProvider
+    from osiris_cli.orchestration import model_router
 
-    resp = OllamaCompatibilityProvider(model=model).chat(ProviderRequest(
-        messages=[Message(m["role"], m["content"]) for m in messages], model=model, tools=None,
-        max_tokens=512, temperature=0.0, think=False, num_ctx=8192, timeout=execution_timeout_s()))
-    return {"error": resp.error} if resp.error else {"content": resp.content}
+    try:
+        out = model_router.admitted_ollama_chat(
+            model=model,
+            digest=digest,
+            messages=messages,
+            tools=None,
+            max_tokens=512,
+            temperature=0.0,
+            think=False,
+            num_ctx=8192,
+            timeout_s=float(execution_timeout_s()),
+            task_family="code",
+        )
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)}
+    if not out.get("ok"):
+        return {"error": str(out.get("error") or "admission dispatch failed")}
+    res = out.get("result") or {}
+    return {"content": res.get("content", "")}
 
 
 def model_review(task: str, proposals: List[Dict[str, Any]], *, critic_model: str, author_model: Optional[str],
@@ -141,8 +158,13 @@ def model_review(task: str, proposals: List[Dict[str, Any]], *, critic_model: st
         if critic_model not in installed:
             return {**out, "verdict": "UNAVAILABLE",
                     "reasons": [f"MODEL_NOT_INSTALLED: {critic_model!r} (installed: {', '.join(sorted(installed)) or 'none'})"]}
-        out["digest"] = installed.get(critic_model)
-        chat = ollama_critic_chat
+        digest = installed.get(critic_model)
+        out["digest"] = digest
+
+        def _bound_critic_chat(msgs, tls, mdl, _digest=digest):
+            return ollama_critic_chat(msgs, tls, mdl, digest=_digest)
+
+        chat = _bound_critic_chat
     diff = "\n".join(p.get("diff") or "" for p in proposals)[:24_000]
     messages = [{"role": "system", "content": _CRITIC_PROMPT},
                 {"role": "user", "content": f"TASK:\n{task[:4000]}\n\nDIFF:\n{diff}"}]

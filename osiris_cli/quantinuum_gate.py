@@ -22,7 +22,6 @@ import hmac
 import json
 import os
 import time
-import urllib.request
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -312,27 +311,26 @@ measure q[2] -> out[0];
 
 
 def _try_ollama_propose(prompt: str, model: str) -> Optional[str]:
-    payload = json.dumps(
-        {
-            "model": model,
-            "prompt": (
-                "Output ONLY valid OpenQASM 2.0 code (starting with `OPENQASM 2.0;`) for "
-                "Quantinuum H2 QCCD with mid-circuit measurement, `reset`, and `if(...)` "
-                f"feedforward matching this specification: {prompt}"
-            ),
-            "stream": False,
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        "http://127.0.0.1:11434/api/generate",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
+    from osiris_cli.orchestration import model_router
+
+    user_prompt = (
+        "Output ONLY valid OpenQASM 2.0 code (starting with `OPENQASM 2.0;`) for "
+        "Quantinuum H2 QCCD with mid-circuit measurement, `reset`, and `if(...)` "
+        f"feedforward matching this specification: {prompt}"
     )
     try:
-        with urllib.request.urlopen(req, timeout=8.0) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
-        text = str(raw.get("response", "")).strip()
+        out = model_router.admitted_ollama_chat(
+            model=model,
+            endpoint="http://127.0.0.1:11434",
+            messages=[{"role": "user", "content": user_prompt}],
+            max_tokens=1024,
+            temperature=0.0,
+            timeout_s=8.0,
+            task_family="code",
+        )
+        if not out.get("ok"):
+            return None
+        text = str((out.get("result") or {}).get("content") or "").strip()
         if "```" in text:
             for block in text.split("```"):
                 cleaned = block.strip()

@@ -88,6 +88,7 @@ def build_transition_body(
     receipt_id: Optional[str] = None,
     recorded_ms: Optional[int] = None,
     lease: Optional[Mapping[str, Any]] = None,
+    receipt_version: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build a canonical float-free task-receipt body compliant with exec-canon-1.
 
@@ -99,6 +100,15 @@ def build_transition_body(
         raise ValueError(f"unsupported evidence_class: {evidence_class!r}")
     if evidence_class != "HARDWARE_ATTESTED" and hardware is not False:
         raise ValueError(f"evidence_class={evidence_class!r} requires hardware=False")
+
+    if receipt_version is not None:
+        if receipt_version not in ("1.0", "1.1"):
+            raise ValueError(f"unsupported receipt_version: {receipt_version!r}")
+        if lease is not None and receipt_version != "1.1":
+            raise ValueError("receipt_version downgrade refused: leased receipts must use receipt_version '1.1'")
+        if lease is None and receipt_version != "1.0":
+            raise ValueError("receipt_version '1.1' requires lease metadata")
+    resolved_version = receipt_version if receipt_version is not None else ("1.1" if lease is not None else "1.0")
 
     clean_refs = {
         "exec_journal_hash": None,
@@ -115,7 +125,7 @@ def build_transition_body(
 
     body: Dict[str, Any] = {
         "kind": "task-receipt",
-        "receipt_version": "1.1" if lease is not None else "1.0",
+        "receipt_version": resolved_version,
         "receipt_id": receipt_id or ("trcpt-" + uuid.uuid4().hex[:16]),
         "actor": {
             "role": str(actor_role),
@@ -263,10 +273,37 @@ class TaskReceiptLedger:
         self._thread_lock = threading.Lock()
 
     def append(self, body: Dict[str, Any]) -> Dict[str, Any]:
-        """Append one transition receipt atomically under lock + fsync. Rejects floats."""
-        canon(body)  # Validate float-free canonical JSON before taking locks
+        """Append one transition receipt atomically under lock + fsync. Rejects floats, unknown versions, and downgrades."""
+        canon(body)  # Validate float-free canonical JSON first (REQ-EV-2)
+        if not isinstance(body, dict):
+            raise ValueError("task receipt body must be a dict")
+        version = body.get("receipt_version")
+        if version not in ("1.0", "1.1"):
+            raise ValueError(f"unsupported receipt_version: {version!r}")
+        if version == "1.0" and "lease" in body:
+            raise ValueError("receipt_version 1.0 cannot include lease metadata (downgrade refused)")
+        if version == "1.1" and not isinstance(body.get("lease"), dict):
+            raise ValueError("receipt_version 1.1 requires lease metadata")
+        task_meta = body.get("task") if isinstance(body.get("task"), dict) else {}
+        node_key = (str(task_meta.get("graph_id") or ""), str(task_meta.get("node_id") or ""))
         with self._thread_lock, _file_lock(self.path):
             self.path.parent.mkdir(parents=True, exist_ok=True)
+            if version == "1.0" and node_key != ("", "") and self.path.exists():
+                with open(self.path, "r", encoding="utf-8") as existing_fh:
+                    for raw_line in existing_fh:
+                        raw_line = raw_line.strip()
+                        if not raw_line:
+                            continue
+                        prev_entry = json.loads(raw_line)
+                        prev_body = prev_entry.get("body") or {}
+                        prev_task = prev_body.get("task") or {}
+                        if (
+                            (str(prev_task.get("graph_id") or ""), str(prev_task.get("node_id") or "")) == node_key
+                            and prev_body.get("receipt_version") == "1.1"
+                        ):
+                            raise ValueError(
+                                f"receipt_version downgrade 1.1 -> 1.0 refused for {node_key[0]}:{node_key[1]}"
+                            )
             last = _last_line(self.path)
             if last is None:
                 prev, seq = _GENESIS, 0
@@ -336,6 +373,7 @@ class TaskReceiptLedger:
     ) -> Tuple[bool, int, str]:
         """Walk this chain and every referenced chain. Returns (ok, checked_count, error)."""
         seen_entries: List[Dict[str, Any]] = []
+        upgraded_nodes: set[Tuple[str, str]] = set()
         if self.path.exists():
             prev, count = _GENESIS, 0
             try:
@@ -357,9 +395,26 @@ class TaskReceiptLedger:
                         body = entry.get("body")
                         if not isinstance(body, dict):
                             return False, count, f"task_receipts line {lineno}: body is not an object"
-                        version = body.get("receipt_version", "1.0")
+                        if "receipt_version" not in body:
+                            return False, count, f"task_receipts line {lineno}: missing receipt_version"
+                        version = body.get("receipt_version")
                         if version not in ("1.0", "1.1"):
                             return False, count, f"task_receipts line {lineno}: unsupported receipt_version {version!r}"
+                        if version == "1.0" and "lease" in body:
+                            return False, count, f"task_receipts line {lineno}: receipt_version 1.0 cannot include lease"
+                        if version == "1.1" and not isinstance(body.get("lease"), dict):
+                            return False, count, f"task_receipts line {lineno}: receipt_version 1.1 missing lease"
+                        task_meta = body.get("task") if isinstance(body.get("task"), dict) else {}
+                        node_key = (str(task_meta.get("graph_id") or ""), str(task_meta.get("node_id") or ""))
+                        if node_key != ("", ""):
+                            if version == "1.1":
+                                upgraded_nodes.add(node_key)
+                            elif node_key in upgraded_nodes:
+                                return (
+                                    False,
+                                    count,
+                                    f"task_receipts line {lineno}: receipt_version downgrade 1.1 -> 1.0 for {node_key[0]}:{node_key[1]}",
+                                )
                         try:
                             want = _link_hash(prev, entry["body"])
                         except (KeyError, ValueError) as exc:

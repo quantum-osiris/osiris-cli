@@ -1,7 +1,7 @@
 """ACT-17: every local/cloud inference call site is classified, and new ones fail the audit.
 
-This is a containment inventory, not a claim that the legacy sites are governed. The
-GOVERNED set is the router plus the admission gateway; the LEGACY set is GC-08.
+Scans both symbol references and raw HTTP inference endpoint strings (``/api/generate``,
+``/api/chat``, ``/v1/chat/completions``) so direct ``urllib`` bypasses cannot evade the inventory.
 """
 
 import ast
@@ -10,22 +10,40 @@ import os
 BIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.join(BIN, "osiris_cli")
 
-LOCAL_MARKERS = {"OllamaCompatibilityProvider", "OllamaMentor"}
+LOCAL_MARKERS = {
+    "OllamaCompatibilityProvider",
+    "OllamaMentor",
+    "LocalOllamaTransport",
+    "admitted_ollama_chat",
+    "admitted_ollama_stream",
+}
+RAW_HTTP_ENDPOINTS = ("/api/generate", "/api/chat", "/v1/chat/completions")
+RAW_HTTP_ALLOWED = {
+    "providers/ollama_compat.py",
+    "providers/gemma.py",
+    "providers/openai_compat.py",
+    "edge_ipc_client.py",
+}
 CLOUD_MARKERS = {"gemini_gateway"}
 
 LOCAL = {
     "orchestration/model_router.py": "GOVERNED_ELIGIBILITY",
     "orchestration/inference_gateway.py": "GOVERNED_ADMISSION_BOUNDARY",
-    "code_agent.py": "LEGACY_UNQUALIFIED",
-    "code_critic.py": "LEGACY_UNQUALIFIED",
-    "living.py": "LEGACY_UNQUALIFIED",
-    "train.py": "LEGACY_UNQUALIFIED",
-    "osiris_repl.py": "LEGACY_UNQUALIFIED",
+    "orchestration/live_slice.py": "GOVERNED_ADMISSION",
+    "code_agent.py": "GOVERNED_ADMISSION",
+    "code_critic.py": "GOVERNED_ADMISSION",
+    "living.py": "GOVERNED_ADMISSION",
+    "train.py": "GOVERNED_ADMISSION",
+    "osiris_repl.py": "GOVERNED_ADMISSION",
+    "quantinuum_gate.py": "GOVERNED_ADMISSION",
+    "mobile_cli_worker.py": "GOVERNED_ADMISSION",
+    "edge_ipc_client.py": "EDGE_IPC_BRIDGE",
     "runtime/demo.py": "DEMO_ONLY",
     "providers/unified.py": "PROVIDER_SELECTION",
     "providers/registry.py": "PROVIDER_SELECTION",
     "providers/__init__.py": "PROVIDER_EXPORT",
     "providers/ollama_compat.py": "PROVIDER_IMPLEMENTATION",
+    "providers/gemma.py": "PROVIDER_IMPLEMENTATION",
 }
 
 CLOUD = {
@@ -39,7 +57,21 @@ CLOUD = {
 }
 
 
-def _scan(markers):
+def _docstring_ids(tree):
+    docs = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if (
+                isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)
+            ):
+                docs.add(id(first.value))
+    return docs
+
+
+def _scan(markers, *, raw_endpoints=()):
     found = {}
     for base, _dirs, files in os.walk(ROOT):
         for name in files:
@@ -49,6 +81,7 @@ def _scan(markers):
             rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
             with open(path, encoding="utf-8") as handle:
                 tree = ast.parse(handle.read(), filename=path)
+            docs = _docstring_ids(tree) if raw_endpoints else set()
             hits = set()
             for node in ast.walk(tree):
                 if isinstance(node, ast.Name) and node.id in markers:
@@ -61,16 +94,32 @@ def _scan(markers):
                             hits.add(alias.name)
                 elif isinstance(node, ast.ClassDef) and node.name in markers:
                     hits.add(node.name)
+                elif (
+                    raw_endpoints
+                    and isinstance(node, ast.Constant)
+                    and isinstance(node.value, str)
+                    and id(node) not in docs
+                ):
+                    for ep in raw_endpoints:
+                        if ep in node.value:
+                            hits.add(f"http:{ep}")
             if hits:
                 found[rel] = sorted(hits)
     return found
 
 
 def test_every_local_inference_call_site_is_classified():
-    found = _scan(LOCAL_MARKERS)
+    found = _scan(LOCAL_MARKERS, raw_endpoints=RAW_HTTP_ENDPOINTS)
     unclassified = sorted(set(found) - set(LOCAL))
     assert unclassified == [], unclassified
     assert set(LOCAL) <= set(found), sorted(set(LOCAL) - set(found))
+    assert "LEGACY_UNQUALIFIED" not in LOCAL.values()
+
+
+def test_no_raw_inference_http_bypass_outside_provider_transports():
+    raw_found = _scan(set(), raw_endpoints=RAW_HTTP_ENDPOINTS)
+    bypasses = {rel: hits for rel, hits in raw_found.items() if rel not in RAW_HTTP_ALLOWED}
+    assert bypasses == {}, bypasses
 
 
 def test_every_cloud_call_site_is_classified():
