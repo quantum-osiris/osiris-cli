@@ -1,0 +1,80 @@
+{
+  "budgets": {
+    "max_nodes": 20,
+    "review_loops_max": 2,
+    "token_budget": 16384,
+    "walltime_ms": 300000
+  },
+  "client_request_ids": [],
+  "created_ms": 1797163543551,
+  "graph_id": "graph-e6fb86328317",
+  "nodes": [
+    {
+      "acceptance_criteria": [
+        "file_exists:hello.py",
+        "non_empty_output"
+      ],
+      "action_digest": "bf89dc053d06b3ec5889411717e60d87966cabe44bfdb9e2fa36795c33af3a74",
+      "approved_action_digest": "bf89dc053d06b3ec5889411717e60d87966cabe44bfdb9e2fa36795c33af3a74",
+      "artifact_path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797163542/workspace/hello.py",
+      "artifact_sha256": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07",
+      "content": "print('hello from the governed slice')\n",
+      "created_ms": 1797163543551,
+      "depends_on": [],
+      "exec_journal_hash": null,
+      "exit_code": 0,
+      "grant": {
+        "expires_ms": 1797163603560,
+        "grant_id": "grant-2799e008b459",
+        "kind": "session",
+        "session_id": "live-slice-operator"
+      },
+      "kind": "write_file",
+      "last_reason": "verifier rejected (MANIFEST_UNREADABLE): integrity=FAIL, acceptance=FAIL",
+      "node_id": "node-1",
+      "origin": "model",
+      "output_preview": "print('hello from the governed slice')\n",
+      "policy_decision": "ASK",
+      "policy_reasons": [
+        "file mutation requires explicit human approval"
+      ],
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+      "post_image_sha256": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07",
+      "pre_image_sha256": "ABSENT",
+      "receipt_hashes": [
+        "69f895a3561348fd9ca4cb264f0065fa9aec351c97558a2ed1f164d76bfba825",
+        "4a2d66f9c13a254db685764a62653944996ba2df311ccb459233e15cb1d9100c",
+        "962c2c6c5f9569cbba25ccd32e141dbcef09b7e41304b77c72916785908a1831",
+        "bc380d19b3da7df2f61a695962d3c77a13bbe0ecbcc8d1393a41d8414a636f9d",
+        "0936f47b7b397d77da5c23e08e2da96b5e3d3421589349d72edfc3f8fdfb12b1",
+        "726555c1da41a2ccf8c55cab8b958d39b21e69380c61119dce1270a358b2c256"
+      ],
+      "state": "FAILED",
+      "target_path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797163542/workspace/hello.py",
+      "tier": "MUTATE",
+      "title": "Step 1",
+      "updated_ms": 1797163543670,
+      "verification": {
+        "acceptance": "FAIL",
+        "acceptance_checks": [],
+        "code": "MANIFEST_UNREADABLE",
+        "integrity": "FAIL",
+        "integrity_checks": [
+          {
+            "check": "manifest",
+            "passed": false,
+            "reason": "[Errno 2] No such file or directory: 'artifacts/live-slice/1797163542/artifacts/verify-manifest-9a159cd0de08.json'"
+          }
+        ],
+        "overall": "FAIL",
+        "recomputed_digests": {},
+        "verifier_pid": 6979,
+        "verifier_version": "task-verifier/1.0"
+      }
+    }
+  ],
+  "objective": "write a sandbox hello script",
+  "processed_requests": {},
+  "updated_ms": 1797163543670,
+  "workdir": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797163542/workspace"
+}

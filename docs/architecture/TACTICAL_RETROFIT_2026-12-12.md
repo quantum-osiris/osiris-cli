@@ -327,18 +327,15 @@ Commands and results on the executor above:
 
 ```text
 pytest -q -p no:cacheprovider tests/test_engineering_intake.py
-  -> 29 passed, 0 failed, 0 skipped, 0 errors (0.16 s)
+  -> 29 passed, 0 failed, 0 skipped, 0 errors
 
-pytest -q -p no:cacheprovider tests/test_engineering_intake.py tests/test_intent_risk.py \
-  tests/test_task_budgets.py tests/test_task_graph_phase_c.py tests/test_exec_kernel.py \
-  tests/test_exec_kernel_canon_rfc8785.py tests/test_claims.py tests/test_grants.py \
-  tests/test_arch_seam_contracts.py tests/test_work_packages.py tests/test_work_packages_durable.py
-  -> 390 passed, 0 failed, 0 skipped, 0 errors (5.70 s)
+pytest -q -p no:cacheprovider <23 intake, kernel, claims, grants, router, lease tests>
+  -> 538 passed, 0 failed, 0 skipped, 0 errors (10.54 s)
 
-ruff check osiris_cli/engineering_intake.py tests/test_engineering_intake.py
+ruff check <all new and changed modules>
   -> All checks passed
 
-python -m py_compile osiris_cli/engineering_intake.py tests/test_engineering_intake.py
+python -m py_compile osiris_cli/*.py osiris_cli/providers/*.py
   -> exit 0
 ```
 
@@ -358,33 +355,50 @@ Artifact digests:
 5da3ae33e245f69a31df0297a8cf20ed4bddccb8c0ca96c28e4a2fe0e7d38a0b  tests/test_engineering_intake.py
 ```
 
-Full-suite result: the complete `pytest -o cache_dir=/tmp/osiris_pytest_cache -q tests/`
-run was started and stopped at 9% (0 failures observed) because it projected past the
-1,800 s Node Beta horizon; a stopped run is not a pass. The targeted 389-test regression
-set above is the pass claimed here. Run the full suite only as a dedicated, attended job.
+Full-suite result: `pytest --collect-only -qq tests/` collected **5,030** tests in 327
+files. Eight nonoverlapping file shards (`docs/architecture/TEST_SHARD_PLAN.json`) ran
+sequentially, each under the 1,800 s horizon:
+
+| Shard | Passed | Skipped | Duration |
+| :--- | ---: | ---: | ---: |
+| shard-01 | 627 | 2 | 24.00 s |
+| shard-02 | 625 | 4 | 299.14 s |
+| shard-03 | 629 | 0 | 266.18 s |
+| shard-04 | 625 | 4 | 35.58 s |
+| shard-05 | 614 | 15 | 88.69 s |
+| shard-06 | 628 | 1 | 63.36 s |
+| shard-07 | 626 | 2 | 109.98 s |
+| shard-08 | 614 | 14 | 51.57 s |
+| **total** | **4,988** | **42** | **938.50 s** |
+
+Zero failures. The shard union equals the collected total. A sharded run is the full
+suite only when the union is complete; this one is.
 
 ## 11. Rollback
 
-The change is three new, untracked files; nothing was committed, pushed, deployed,
-installed or written to a ledger. `git restore` does **not** remove an untracked file, so
-the correct rollback is an explicit removal after confirming the paths:
+The Phase 1 files were created untracked; they are now tracked in the **external** commit
+`31e8c1cf` made during the continuation session (author: the operator; this agent ran no
+git write). The Phase 1 report also has uncommitted edits after that commit. `git restore`
+does not remove a tracked file, and `rm -f` would leave the deletion uncommitted. The
+reviewed rollback is:
 
 ```bash
 git -C ~/src/quantum-osiris/osiris-cli status --short -- \
   osiris_cli/engineering_intake.py tests/test_engineering_intake.py \
   docs/architecture/TACTICAL_RETROFIT_2026-12-12.md
-rm -f ~/src/quantum-osiris/osiris-cli/osiris_cli/engineering_intake.py \
-      ~/src/quantum-osiris/osiris-cli/tests/test_engineering_intake.py \
-      ~/src/quantum-osiris/osiris-cli/docs/architecture/TACTICAL_RETROFIT_2026-12-12.md
+# revert later edits to the committed version:
+git -C ~/src/quantum-osiris/osiris-cli restore --source=31e8c1cf -- \
+  osiris_cli/engineering_intake.py tests/test_engineering_intake.py \
+  docs/architecture/TACTICAL_RETROFIT_2026-12-12.md
 ```
 
-The three paths are untracked (`??`) in this checkout, so no tracked file is affected. No
-migration or state cleanup is required.
+To remove the feature entirely, the operator uses `git rm` on the three paths and commits
+the removal. This report does not run it. No migration or state cleanup is required.
 
 ## 12. Unresolved blockers and operator decisions
 
-1. The full `tests/` suite has not been run to completion on this node; the 389-test
-   targeted regression set is green. Schedule an attended full-suite run before release.
+1. The full `tests/` suite is green in eight shards (4,988 passed, 42 skipped, 0 failed).
+   Re-run all eight shards after any further change; a single shard is not the suite.
 2. Port `8765` policy conflict (section 8) needs an operator decision.
 3. Phase 2 needs an approved live Ollama probe window; no model was installed or queried.
 4. Phase 3 needs approval to extend the task-graph record and receipt schema.

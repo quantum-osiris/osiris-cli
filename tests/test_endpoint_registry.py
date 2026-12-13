@@ -46,15 +46,34 @@ def test_no_two_services_share_a_port_in_one_namespace():
 def test_the_ime_reservation_and_the_ide_default_are_recorded_as_a_conflict():
     data = load()
     endpoints = {item["id"]: item for item in data["endpoints"]}
+    assert data["revision"] == 2
     assert endpoints["ime.handset"]["port"] == 8765
     assert endpoints["ime.handset"]["namespace"] == "handset-loopback"
-    assert endpoints["ide.api.desktop"]["port"] == 8765
-    assert "CONFLICT" in endpoints["ide.api.desktop"]["bind_policy"]
+    assert endpoints["ide.api.desktop"]["port"] == 8766
+    assert endpoints["ide.api.desktop"]["state"] == "candidate-8766-not-active"
+    assert "not active" in endpoints["ide.api.desktop"]["bind_policy"]
+    assert len(endpoints["ide.api.desktop"]["dependent_defaults"]) == 3
     conflict = {item["id"]: item for item in data["conflicts"]}
     assert "C-8765" in conflict
     assert set(conflict["C-8765"]["type"].split("+")) <= CONFLICT_TYPES
     assert conflict["C-8765"]["status"] == "OPEN"
+    assert conflict["C-8765"]["candidate_port"] == 8766
     assert "not a current collision" in conflict["C-8765"]["summary"]
+    assert data["candidate_change"]["status"] == "REVIEW"
+
+
+def test_the_8766_migration_patch_is_present_and_not_applied():
+    import pathlib
+
+    patch = pathlib.Path(BIN) / "docs" / "architecture" / "ENDPOINT_8766_MIGRATION.patch"
+    text = patch.read_text(encoding="utf-8")
+    assert "8766" in text
+    assert "a/osiris_cli/ide_api.py" in text
+    assert "a/quantum-ide/lib/osiris/capabilities.ts" in text
+    assert "a/quantum-ide/lib/osiris/worker-client.ts" in text
+    # the live default is intentionally unchanged until the gate is approved
+    ide = (pathlib.Path(BIN) / "osiris_cli" / "ide_api.py").read_text(encoding="utf-8")
+    assert "default=8765" in ide
 
 
 def test_observed_state_is_distinguished_from_declared_state():

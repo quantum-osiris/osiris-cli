@@ -1,0 +1,188 @@
+{
+  "artifact": "artifacts/live-slice/1797163542/summary.json",
+  "benchmark": {
+    "manifest_sha256": "7a87b268cb8e6c3f732bae55389dd363d5ea2487764e2549c8924414dd59834e",
+    "passed": 3,
+    "tasks": [
+      {
+        "answer": "READY",
+        "expected": "READY",
+        "id": "b1",
+        "ok": true
+      },
+      {
+        "answer": "42",
+        "expected": "42",
+        "id": "b2",
+        "ok": true
+      },
+      {
+        "answer": "Alpha Beta Gamma",
+        "expected": "alpha beta gamma",
+        "id": "b3",
+        "ok": true
+      }
+    ],
+    "total": 3,
+    "verdict": "PASS"
+  },
+  "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+  "endpoint": "http://127.0.0.1:11434",
+  "model": "llama3.2:3b",
+  "operational": {
+    "answer": "The first read-only check to run before changing a repository is a \"Code Review\" or \"Code Analysis\" check, which verifies that the code is syntactically correct, follows coding standards, and meets the project's requirements.",
+    "error": null,
+    "ok": true
+  },
+  "policy": {
+    "cloud_allowed": false,
+    "downloads": false,
+    "promotion": false
+  },
+  "qualification": {
+    "admission": {
+      "capability": "QUALIFICATION",
+      "cloud_allowed": false,
+      "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+      "endpoint": "http://127.0.0.1:11434",
+      "evidence_sha256": "3a4b54715a3d5e12ae4488509429889308cee09f6502d91c99804e55a02dda4d",
+      "expires_epoch_s": 1797163662,
+      "issued_epoch_s": 1797163542,
+      "manifest_sha256": "",
+      "max_tokens": 16,
+      "max_wall_s": 180,
+      "model": "llama3.2:3b",
+      "provider": "ollama",
+      "schema": "osiris.inference-admission/v1",
+      "signature": "e461341d2637105208659f68b5e14081394b500a7ba133082e45311c7165fec7",
+      "task_family": "code",
+      "token_id": "adm-1a021627bcf536798160"
+    },
+    "answer": "READY",
+    "ok": true
+  },
+  "sandbox_write": {
+    "bytes": 39,
+    "chain_valid": true,
+    "fencing_token": 1,
+    "file": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797163542/workspace/hello.py",
+    "graph_id": "graph-e6fb86328317",
+    "lease_id": "lease-dada01d35ce2406c",
+    "node_state": "FAILED",
+    "receipts": [
+      {
+        "lease": null,
+        "state": "DRAFT",
+        "version": "1.0"
+      },
+      {
+        "lease": null,
+        "state": "AWAITING_APPROVAL",
+        "version": "1.0"
+      },
+      {
+        "lease": null,
+        "state": "AUTHORIZED",
+        "version": "1.0"
+      },
+      {
+        "lease": {
+          "artifact_sha256": null,
+          "disposition": "EXECUTING",
+          "execution_epoch": 1797163542,
+          "fencing_token": 1,
+          "grant_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "input_manifest_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "lease_id": "lease-dada01d35ce2406c"
+        },
+        "state": "EXECUTING",
+        "version": "1.1"
+      },
+      {
+        "lease": {
+          "artifact_sha256": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07",
+          "disposition": "VERIFYING",
+          "execution_epoch": 1797163542,
+          "fencing_token": 1,
+          "grant_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "input_manifest_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "lease_id": "lease-dada01d35ce2406c"
+        },
+        "state": "VERIFYING",
+        "version": "1.1"
+      },
+      {
+        "lease": {
+          "artifact_sha256": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07",
+          "disposition": "FAILED",
+          "execution_epoch": 1797163542,
+          "fencing_token": 1,
+          "grant_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "input_manifest_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "lease_id": "lease-dada01d35ce2406c"
+        },
+        "state": "FAILED",
+        "version": "1.1"
+      }
+    ]
+  },
+  "schema": "osiris.live-slice/v1",
+  "task_graph": {
+    "chain_valid": true,
+    "fencing_token": 1,
+    "graph_id": "graph-40c47fadbeb6",
+    "lease_id": "lease-a33d0e2b4ad5724d",
+    "node_state": "VERIFIED",
+    "receipts": [
+      {
+        "lease": null,
+        "state": "DRAFT",
+        "version": "1.0"
+      },
+      {
+        "lease": null,
+        "state": "AUTHORIZED",
+        "version": "1.0"
+      },
+      {
+        "lease": {
+          "artifact_sha256": null,
+          "disposition": "EXECUTING",
+          "execution_epoch": 1797163542,
+          "fencing_token": 1,
+          "grant_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "input_manifest_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "lease_id": "lease-a33d0e2b4ad5724d"
+        },
+        "state": "EXECUTING",
+        "version": "1.1"
+      },
+      {
+        "lease": {
+          "artifact_sha256": "02e5b99670dfe9dd0ee4bcbaaca1a915d48ef386e80ff5b049b536d10f23b853",
+          "disposition": "VERIFYING",
+          "execution_epoch": 1797163542,
+          "fencing_token": 1,
+          "grant_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "input_manifest_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "lease_id": "lease-a33d0e2b4ad5724d"
+        },
+        "state": "VERIFYING",
+        "version": "1.1"
+      },
+      {
+        "lease": {
+          "artifact_sha256": "02e5b99670dfe9dd0ee4bcbaaca1a915d48ef386e80ff5b049b536d10f23b853",
+          "disposition": "VERIFIED",
+          "execution_epoch": 1797163542,
+          "fencing_token": 1,
+          "grant_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "input_manifest_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "lease_id": "lease-a33d0e2b4ad5724d"
+        },
+        "state": "VERIFIED",
+        "version": "1.1"
+      }
+    ]
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "budgets": {
+    "max_nodes": 20,
+    "review_loops_max": 2,
+    "token_budget": 16384,
+    "walltime_ms": 300000
+  },
+  "client_request_ids": [],
+  "created_ms": 1797163567766,
+  "graph_id": "graph-7fd5ca7bc00c",
+  "nodes": [
+    {
+      "acceptance_criteria": [
+        "exit_code_zero"
+      ],
+      "action_digest": "35952e9fddbec3e4ef03d3f49594d63d0069358ea449f316278c24300064eda2",
+      "approved_action_digest": null,
+      "argv": [
+        "/usr/bin/git",
+        "status",
+        "--short"
+      ],
+      "artifact_path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797163567/artifacts/run-127b5b9261164fcc93ba363530f3c545/output.jsonl",
+      "artifact_sha256": "02e5b99670dfe9dd0ee4bcbaaca1a915d48ef386e80ff5b049b536d10f23b853",
+      "created_ms": 1797163567766,
+      "cwd": "/home/osiris/src/quantum-osiris/osiris-cli",
+      "depends_on": [],
+      "exec_journal_hash": "068b74085d34717d0ed25a94c9423856d254785c9568a43410128a173726fa13",
+      "exit_code": 0,
+      "grant": null,
+      "kind": "run_command",
+      "last_reason": "separate verifier passed both integrity and acceptance",
+      "node_id": "node-1",
+      "origin": "model",
+      "output_preview": " M docs/architecture/ENDPOINT_REGISTRY_V1.json\n M docs/architecture/TACTICAL_RETROFIT_2026-12-12.md\n M docs/architecture/TEST_SHARD_PLAN.json\n M osiris_cli/orchestration/council.py\n M osiris_cli/orchestration/lease_contract.py\n M osiris_cli/orchestration/model_eligibility.py\n M osiris_cli/orchestration/model_router.py\n M osiris_cli/task_graph.py\n M osiris_cli/task_receipts.py\n M tests/test_council.py\n M tests/test_endpoint_registry.py\n M tests/test_model_router.py\n M tests/test_workspace_worker.py\n M tests/test_workstream_h_corpus.py\n?? artifacts/live-slice/\n?? artifacts/phase6-evidence/\n?? docs/architecture/ENDPOINT_8766_MIGRATION.patch\n?? docs/architecture/MOBILE_EDGE_VERIFICATION_V1.json\n?? docs/architecture/MODEL_QUALIFICATION_V1.json\n?? docs/architecture/PHASE5_MANIFEST_DIGEST.txt\n?? docs/architecture/PHASE5_SOURCE_MANIFEST.sha256\n?? docs/architecture/PHASE5_TEST_INVENTORY.txt\n?? docs/architecture/PHASE6_MANIFEST_DIGEST.txt\n?? docs/architecture/PHASE6_SOURCE_MANIFEST.sha256\n?? docs/architecture/TACTICAL_RETROFIT_CONTINUATION_2026-12-12.md\n?? docs/architecture/TACTICAL_RETROFIT_PHASE5_2026-12-12.md\n?? docs/architecture/TACTICAL_RETROFIT_PHASE6_2026-12-13.md\n?? docs/architecture/WEB_INTEGRATION_V1.json\n?? osiris_cli/orchestration/inference_gateway.py\n?? osiris_cli/orchestration/lease_runtime.py\n?? osiris_cli/orchestration/live_slice.py\n?? tests/test_inference_containment_audit.py\n?? tests/test_inference_gateway.py\n?? tests/test_lease_runtime.py\n?? tests/test_mobile_edge_manifest.py\n?? tests/test_model_dispatch_gate.py\n?? tests/test_model_qualification_manifest.py\n?? tests/test_shard_union.py\n?? tests/test_task_graph_lease_receipts.py\n?? tests/test_web_integration_manifest.py\n",
+      "policy_decision": "ALLOW",
+      "policy_reasons": [
+        "git status read"
+      ],
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+      "receipt_hashes": [
+        "a4f937cdbd942eaa372f76dc423a85c1cee17015013d2a8c3fdf5d992d536c6f",
+        "259619dd9a057e85c7bffb1d8cf11c3fa070ea21a7d80aa01be854fa33154ef1",
+        "3d993c7f16aa71c7c194f982d74ef65b6547bc62d9e01047ffd9f39d3ac1abe4",
+        "58be9f475d2e0664d59510401bbb3eb73d84d288a2845aded766b0af13b1b8c1",
+        "0fba92523c55c750028913cc075a6f14118e0395fee80caf1e6dfbc78965624d"
+      ],
+      "state": "VERIFIED",
+      "tier": "READ",
+      "title": "Step 1",
+      "updated_ms": 1797163567927,
+      "verification": {
+        "acceptance": "PASS",
+        "acceptance_checks": [
+          {
+            "criterion": "exit_code_zero",
+            "passed": true,
+            "reason": "exit_code is 0"
+          }
+        ],
+        "code": "VERIFIED",
+        "integrity": "PASS",
+        "integrity_checks": [
+          {
+            "actual_sha256": "02e5b99670dfe9dd0ee4bcbaaca1a915d48ef386e80ff5b049b536d10f23b853",
+            "check": "disk_digest",
+            "passed": true,
+            "path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797163567/artifacts/run-127b5b9261164fcc93ba363530f3c545/output.jsonl",
+            "reason": "disk SHA-256 verified"
+          }
+        ],
+        "overall": "PASS",
+        "recomputed_digests": {
+          "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797163567/artifacts/run-127b5b9261164fcc93ba363530f3c545/output.jsonl": "02e5b99670dfe9dd0ee4bcbaaca1a915d48ef386e80ff5b049b536d10f23b853"
+        },
+        "verifier_pid": 7142,
+        "verifier_version": "task-verifier/1.0"
+      }
+    }
+  ],
+  "objective": "Inspect the repository state before a change. The check must be read-only.",
+  "processed_requests": {},
+  "updated_ms": 1797163567927,
+  "workdir": "/home/osiris/src/quantum-osiris/osiris-cli"
+}

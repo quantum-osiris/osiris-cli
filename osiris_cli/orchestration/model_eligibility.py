@@ -216,6 +216,62 @@ class Selection:
         }
 
 
+@dataclass(frozen=True)
+class EligibilityContext:
+    observations: Tuple[Observation, ...]
+    now_epoch_s: int
+    required_state: str
+    cloud_allowed: bool
+    task_family: str
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "observations": [item.to_dict() for item in self.observations],
+            "now_epoch_s": self.now_epoch_s,
+            "required_state": self.required_state,
+            "cloud_allowed": self.cloud_allowed,
+            "task_family": self.task_family,
+        }
+
+
+_CONTEXT_FIELDS = frozenset({"observations", "now_epoch_s", "required_state", "cloud_allowed", "task_family"})
+
+
+def parse_context(data: Any, *, task_family: str = "") -> EligibilityContext:
+    """Parse a dispatch context. A missing, empty or malformed context is an error, never a pass."""
+    if data is None:
+        raise EligibilityError("ELIGIBILITY_REQUIRED", "governed dispatch needs an eligibility context")
+    if not isinstance(data, Mapping):
+        raise EligibilityError("ELIGIBILITY_MALFORMED", "the eligibility context must be an object")
+    unknown = sorted(set(data) - _CONTEXT_FIELDS)
+    if unknown:
+        raise EligibilityError("ELIGIBILITY_MALFORMED", f"unexpected context field(s): {unknown}")
+    raw_observations = data.get("observations")
+    if not isinstance(raw_observations, (list, tuple)):
+        raise EligibilityError("ELIGIBILITY_MALFORMED", "observations must be a list")
+    observations: List[Observation] = []
+    for item in raw_observations:
+        if isinstance(item, Observation):
+            observations.append(item)
+        elif isinstance(item, Mapping):
+            observations.append(Observation.from_dict(item))
+        else:
+            raise EligibilityError("ELIGIBILITY_MALFORMED", "each observation must be an object")
+    now = data.get("now_epoch_s")
+    if not isinstance(now, int) or isinstance(now, bool) or now <= 0:
+        raise EligibilityError("ELIGIBILITY_MALFORMED", "now_epoch_s must be a positive integer")
+    required = str(data.get("required_state") or "INFERENCE_READY")
+    if required not in STATES:
+        raise EligibilityError("ELIGIBILITY_MALFORMED", f"unknown required_state {required!r}")
+    cloud = data.get("cloud_allowed", False)
+    if not isinstance(cloud, bool):
+        raise EligibilityError("ELIGIBILITY_MALFORMED", "cloud_allowed must be a bool")
+    family = str(data.get("task_family") or task_family or "")
+    if family and family not in TASK_FAMILIES:
+        raise EligibilityError("ELIGIBILITY_MALFORMED", f"unknown task family {family!r}")
+    return EligibilityContext(tuple(observations), now, required, cloud, family)
+
+
 def _latest(observations: Sequence[Observation]) -> Dict[str, Observation]:
     latest: Dict[str, Observation] = {}
     for item in observations:

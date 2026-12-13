@@ -207,10 +207,10 @@ def test_malformed_model_output_and_mock_output_are_refused_and_recorded(tmp_pat
 
 
 def test_provider_mentor_and_repl_paths_do_not_silently_mock_or_substitute(monkeypatch, capsys):
+    import osiris_ollama
+    from osiris_cli import osiris_repl
     from osiris_cli.orchestration import model_router as mr
     from osiris_cli.providers import GemmaProvider, ProviderMentorAdapter, ProviderRequest
-    from osiris_cli import osiris_repl
-    import osiris_ollama
 
     # 1. GemmaProvider mock sets is_mock=True explicitly
     gp = GemmaProvider(model="gemma-3-1b", mode="mock")
@@ -218,12 +218,19 @@ def test_provider_mentor_and_repl_paths_do_not_silently_mock_or_substitute(monke
     assert resp.is_mock is True
 
     # 2. model_router rejects any candidate that flags is_mock=True
+    from osiris_cli.orchestration.model_eligibility import Observation
+    eligible = {"observations": [
+        Observation(kind=k, model="gemma3:4b", digest="sha", observed_epoch_s=1000,
+                    evidence_sha256="b" * 64, source="probe").to_dict()
+        for k in ("installation", "service", "inference")
+    ], "now_epoch_s": 1000}
     with pytest.raises(mr.RouteUnavailable) as exc:
         mr.route(
             "AURA", "S", "P",
             routes={"AURA": ["ollama:gemma3:4b"]},
             installed=lambda: {"gemma3:4b": "sha"},
             call_ollama=lambda *a: {"text": "ok", "model": "gemma3:4b", "is_mock": True},
+            eligibility=eligible,
         )
     assert "mock" in exc.value.route["attempts"][0]["reason"].lower()
 

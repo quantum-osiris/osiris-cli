@@ -1,0 +1,59 @@
+{
+  "budgets": {
+    "max_nodes": 20,
+    "review_loops_max": 2,
+    "token_budget": 16384,
+    "walltime_ms": 300000
+  },
+  "client_request_ids": [],
+  "created_ms": 1797163535154,
+  "graph_id": "graph-7d9e41155422",
+  "nodes": [
+    {
+      "acceptance_criteria": [
+        "file_exists:hello.py",
+        "non_empty_output"
+      ],
+      "action_digest": "95f77e0890d577fc4d535a2ab493a730f899c1e206fab1bc3934a4691aba52b0",
+      "approved_action_digest": "95f77e0890d577fc4d535a2ab493a730f899c1e206fab1bc3934a4691aba52b0",
+      "artifact_path": null,
+      "artifact_sha256": null,
+      "content": "print('hello from the governed slice')\n",
+      "created_ms": 1797163535154,
+      "depends_on": [],
+      "exec_journal_hash": null,
+      "grant": {
+        "expires_ms": 1797163595163,
+        "grant_id": "grant-d039707fa69c",
+        "kind": "session",
+        "session_id": "live-slice-operator"
+      },
+      "kind": "write_file",
+      "last_reason": "operator approved action_digest=95f77e0890d5",
+      "node_id": "node-1",
+      "origin": "model",
+      "policy_decision": "ASK",
+      "policy_reasons": [
+        "file mutation requires explicit human approval"
+      ],
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+      "post_image_sha256": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07",
+      "pre_image_sha256": "ABSENT",
+      "receipt_hashes": [
+        "6b31c5a2b5b7d0bd564a05a76a168bd05f4e6c2618900d3b68dd785234cca2e5",
+        "f12545171092bca0609d27fe4bb457b5b3f14835023aa8b2505a46f36a40ed7b",
+        "e5d19aa71192e453be342acd31cd9bf741e14c888d2831ccf0d2a9dea5c7260b"
+      ],
+      "state": "AUTHORIZED",
+      "target_path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797163534/workspace/hello.py",
+      "tier": "MUTATE",
+      "title": "Step 1",
+      "updated_ms": 1797163535164,
+      "verification": null
+    }
+  ],
+  "objective": "write a sandbox hello script",
+  "processed_requests": {},
+  "updated_ms": 1797163535164,
+  "workdir": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797163534/workspace"
+}

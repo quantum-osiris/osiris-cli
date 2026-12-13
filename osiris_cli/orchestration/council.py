@@ -35,7 +35,7 @@ import os
 import re
 import secrets
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from ..runtime._workflows import (
     COMPLETED,
@@ -113,11 +113,17 @@ def gateway_model_fn(role: str, system: str, prompt: str) -> Tuple[str, str]:
     return out["text"], f"{out['backend']}:{out.get('model_version') or 'gemini'}"
 
 
-def routed_model_fn(cloud_allowed: bool = False) -> ModelFn:
-    """The default model call: the router picks the model for the role and reports what answered."""
+def routed_model_fn(cloud_allowed: bool = False,
+                    eligibility: Optional[Mapping[str, Any]] = None) -> ModelFn:
+    """The default model call: the router picks the model for the role and reports what answered.
+
+    ``eligibility`` is the governed dispatch context. Passing None is not a bypass: the
+    router refuses the dispatch before calling a model and the failure is recorded.
+    """
     def call(role: str, system: str, prompt: str) -> Tuple[str, str, Dict[str, Any]]:
         from . import model_router
-        text, route = model_router.route(role, system, prompt, cloud_allowed=cloud_allowed)
+        text, route = model_router.route(role, system, prompt, cloud_allowed=cloud_allowed,
+                                         eligibility=eligibility)
         return text, f"{route['runtime']}:{route['resolved_model']}", route
     return call
 
@@ -337,7 +343,8 @@ def council_workflow(receipts_path: str) -> Workflow:
 
 
 def run_task(objective: Any, context: Any = None, *, receipts_path: str, model_fn: Optional[ModelFn] = None,
-             claims: Optional[List[str]] = None, allow_cloud: Any = False) -> Dict[str, Any]:
+             claims: Optional[List[str]] = None, allow_cloud: Any = False,
+             eligibility: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     if not isinstance(objective, str) or not objective.strip():
         raise CouncilError("objective must be a non-empty string")
     objective = objective.strip()
@@ -351,7 +358,7 @@ def run_task(objective: Any, context: Any = None, *, receipts_path: str, model_f
     if not isinstance(allow_cloud, bool):
         raise CouncilError("allow_cloud must be true or false")
 
-    model_fn = model_fn or routed_model_fn(allow_cloud)
+    model_fn = model_fn or routed_model_fn(allow_cloud, eligibility)
     claims = claim_lines() if claims is None else claims
     task = _CouncilTask(task_id="task-" + secrets.token_hex(6), objective=objective, context=context, claims=claims,
                         allow_cloud=allow_cloud, model_fn=model_fn,

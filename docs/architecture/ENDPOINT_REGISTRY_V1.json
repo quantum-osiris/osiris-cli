@@ -61,12 +61,32 @@
       "substrate": "node-beta-wsl2",
       "namespace": "beta-loopback",
       "host": "127.0.0.1",
-      "port": 8765,
+      "port": 8766,
       "protocol": "http",
       "authentication": "local-only bind guard in ide_api.serve; quantum-ide verifyLocalRequest at the web edge",
-      "bind_policy": "CONFLICT: default 8765 collides with the handset IME reservation; do not start until reassigned",
-      "state": "declared-conflicting-default",
-      "evidence": "osiris_cli/ide_api.py --port default 8765; quantum-ide/lib/osiris/capabilities.ts and worker-client.ts default http://127.0.0.1:8765; ss shows no 8765 listener on Node Beta"
+      "bind_policy": "candidate loopback 127.0.0.1:8766; not active until the operator grant; 8765 stays reserved for the Alpha IME",
+      "state": "candidate-8766-not-active",
+      "evidence": "osiris_cli/ide_api.py default 8765 and quantum-ide/lib/osiris/{capabilities,worker-client}.ts default 8765 at HEAD 31e8c1cf; ss shows no 8765 or 8766 listener on Node Beta; candidate port 8766 is not bound",
+      "dependent_defaults": [
+        {
+          "path": "osiris_cli/ide_api.py",
+          "current": 8765,
+          "proposed": 8766,
+          "status": "PENDING_OPERATOR_GRANT"
+        },
+        {
+          "path": "quantum-ide/lib/osiris/capabilities.ts",
+          "current": 8765,
+          "proposed": 8766,
+          "status": "PENDING_OPERATOR_GRANT"
+        },
+        {
+          "path": "quantum-ide/lib/osiris/worker-client.ts",
+          "current": 8765,
+          "proposed": 8766,
+          "status": "PENDING_OPERATOR_GRANT"
+        }
+      ]
     },
     {
       "id": "edge.bridge.alpha",
@@ -129,10 +149,11 @@
     {
       "id": "C-8765",
       "type": "documentation+policy+latent-listener-collision",
-      "summary": "ide_api and quantum-ide default to 8765, the port the seam policy reserves for the handset IME. No 8765 listener exists on Node Beta now, so this is not a current collision. It becomes one if ide_api starts on 8765 or an adb reverse maps 8765 into the beta loopback.",
-      "resolution": "Do not start ide_api on 8765. Assign an operator-approved desktop port (8788 is already observed in use on this host; choose a new reviewed value) and update both defaults together.",
+      "summary": "ide_api and quantum-ide default to 8765, the port the seam policy reserves for the handset IME. This is not a current collision: no 8765 listener exists on Node Beta now. Candidate revision 2 proposes a desktop default of 127.0.0.1:8766; it is not active.",
+      "resolution": "Operator reviews 127.0.0.1:8766 as the desktop IDE API port, then updates ide_api and both quantum-ide defaults together. 8765 remains reserved for the Alpha IME. No listener is opened by this registry.",
       "status": "OPEN",
-      "owner": "operator"
+      "owner": "operator",
+      "candidate_port": 8766
     },
     {
       "id": "C-8790-REVERSE",
@@ -142,5 +163,15 @@
       "status": "OPEN",
       "owner": "operator"
     }
-  ]
+  ],
+  "revision": 2,
+  "candidate_change": {
+    "id": "C-8766",
+    "status": "REVIEW",
+    "summary": "Candidate desktop IDE API moves from 8765 to 127.0.0.1:8766 on Node Beta.",
+    "checked_utc": "2026-12-12",
+    "command": "ss -ltnp | grep -E ':8765|:8766'",
+    "result": "no 8765 or 8766 listener on Node Beta at the check",
+    "activation": "NOT ACTIVE; requires the operator grant in GC-02"
+  }
 }

@@ -26,9 +26,10 @@ from __future__ import annotations
 
 import json
 import os
-import time
 import urllib.request
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+
+from .model_eligibility import EligibilityError, evaluate, parse_context
 
 POLICY_VERSION = "osiris-model-routes/v1"
 
@@ -50,6 +51,16 @@ class RouteUnavailable(Exception):
     def __init__(self, message: str, route: Dict[str, Any]):
         super().__init__(message)
         self.route = route
+
+
+class EligibilityContextError(RouteUnavailable):
+    """The governed dispatch context is missing or malformed. Nothing was called."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message, {
+            "policy": POLICY_VERSION, "status": "ELIGIBILITY_INVALID", "cloud_allowed": False,
+            "attempts": [], "code": code, "reason": message,
+        })
 
 
 def load_routes(path: Optional[str] = None) -> Dict[str, List[str]]:
@@ -186,10 +197,19 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
           capabilities: Optional[Callable[[], Dict[str, List[str]]]] = None,
           call_ollama: Optional[Callable[..., Dict[str, Any]]] = None,
           call_gemini: Optional[Callable[..., Dict[str, Any]]] = None,
-          eligibility: Optional[Mapping[str, Any]] = None,
+          eligibility: Mapping[str, Any],
           task_family: str = "") -> Tuple[str, Dict[str, Any]]:
     """Run the first eligible candidate for ``role`` that answers. Returns (text, route record);
-    raises RouteUnavailable (carrying the record) when none does."""
+    raises RouteUnavailable (carrying the record) when none does.
+
+    ``eligibility`` is required. A missing or malformed context raises
+    EligibilityContextError before any model is called; a local candidate with no fresh,
+    matching eligibility evidence is skipped, never dispatched on trust.
+    """
+    try:
+        context = parse_context(eligibility, task_family=task_family)
+    except EligibilityError as exc:
+        raise EligibilityContextError(exc.code, exc.message) from None
     routes = load_routes() if routes is None else routes
     candidates = routes.get(role)
     if not candidates:
@@ -209,8 +229,9 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
         attempt: Dict[str, Any] = {"candidate": candidate, "runtime": runtime, "requested_model": model}
         attempts.append(attempt)
         if runtime == "gemini":
-            if not cloud_allowed:
-                attempt.update(status="NOT_PERMITTED", reason="cloud use was not allowed for this request")
+            if not cloud_allowed or not context.cloud_allowed:
+                attempt.update(status="NOT_PERMITTED",
+                               reason="cloud use was not allowed by the caller and the eligibility context")
                 continue
             try:
                 out = call_gemini(model, system, prompt, max_tokens, temperature, f"agents.task/{role}")
@@ -231,25 +252,22 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
                 attempt.update(status="MODEL_UNAVAILABLE",
                                reason=f"{model} is not installed in Ollama; no other model was substituted")
                 continue
-            if eligibility is not None:
-                from .model_eligibility import EligibilityError, evaluate
-
-                try:
-                    verdict = evaluate(
-                        model, local.get(model, ""), task_family,
-                        eligibility.get("observations") or (),
-                        now_epoch_s=int(eligibility.get("now_epoch_s") or int(time.time())),
-                        required_state=str(eligibility.get("required_state") or "INFERENCE_READY"),
-                    )
-                except EligibilityError as exc:
-                    attempt.update(status="INELIGIBLE", reason=f"eligibility refused: {exc.code}")
-                    continue
-                attempt["eligibility_state"] = verdict.state
-                attempt["eligibility_outcome"] = verdict.outcome
-                if not verdict.eligible:
-                    attempt.update(status="INELIGIBLE",
-                                   reason=f"{verdict.outcome}: {'; '.join(verdict.reasons)}")
-                    continue
+            try:
+                verdict = evaluate(
+                    model, local.get(model, ""), context.task_family,
+                    context.observations,
+                    now_epoch_s=context.now_epoch_s,
+                    required_state=context.required_state,
+                )
+            except EligibilityError as exc:
+                attempt.update(status="INELIGIBLE", reason=f"eligibility refused: {exc.code}")
+                continue
+            attempt["eligibility_state"] = verdict.state
+            attempt["eligibility_outcome"] = verdict.outcome
+            if not verdict.eligible:
+                attempt.update(status="INELIGIBLE",
+                               reason=f"{verdict.outcome}: {'; '.join(verdict.reasons)}")
+                continue
             if required_capabilities:
                 if local_caps is None:
                     try:
@@ -292,11 +310,22 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
             "fallback_used": index > 0,
             "reason": "first listed candidate" if index == 0 else
                       f"candidate {index + 1} in the route policy; earlier candidates are in attempts",
+            "eligibility_context": {
+                "now_epoch_s": context.now_epoch_s, "required_state": context.required_state,
+                "task_family": context.task_family, "cloud_allowed": context.cloud_allowed,
+                "observations": len(context.observations),
+            },
             "attempts": attempts,
         }
 
-    record = {"policy": POLICY_VERSION, "role": role, "status": "MODEL_UNAVAILABLE",
+    status = "NO_ELIGIBLE_MODEL" if any(a["status"] == "INELIGIBLE" for a in attempts) else "MODEL_UNAVAILABLE"
+    record = {"policy": POLICY_VERSION, "role": role, "status": status,
               "cloud_allowed": bool(cloud_allowed), "runtime": None, "requested_model": parse_candidate(candidates[0])[1],
               "resolved_model": None, "resolved_digest": None, "left_device": False, "fallback_used": False,
+              "eligibility_context": {
+                  "now_epoch_s": context.now_epoch_s, "required_state": context.required_state,
+                  "task_family": context.task_family, "cloud_allowed": context.cloud_allowed,
+                  "observations": len(context.observations),
+              },
               "attempts": attempts}
     raise RouteUnavailable("; ".join(f"{a['candidate']}: {a['status']} ({a.get('reason')})" for a in attempts), record)

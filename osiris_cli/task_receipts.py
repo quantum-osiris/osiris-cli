@@ -27,9 +27,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from .exec_kernel import (
+    _GENESIS,
     CANON_VERSION,
     ExecJournal,
-    _GENESIS,
     _default_state_home,
     _file_lock,
     _last_line,
@@ -87,8 +87,14 @@ def build_transition_body(
     supersedes: Optional[str] = None,
     receipt_id: Optional[str] = None,
     recorded_ms: Optional[int] = None,
+    lease: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Build a canonical float-free task-receipt body compliant with exec-canon-1."""
+    """Build a canonical float-free task-receipt body compliant with exec-canon-1.
+
+    ``lease`` is optional. Without it the body is byte-identical to the historical
+    ``task-receipt 1.0`` body. With it the body is ``task-receipt 1.1`` and carries the
+    lease identity/fencing/artifact fields; historical receipts are never reserialized.
+    """
     if evidence_class not in EVIDENCE_CLASSES:
         raise ValueError(f"unsupported evidence_class: {evidence_class!r}")
     if evidence_class != "HARDWARE_ATTESTED" and hardware is not False:
@@ -109,7 +115,7 @@ def build_transition_body(
 
     body: Dict[str, Any] = {
         "kind": "task-receipt",
-        "receipt_version": "1.0",
+        "receipt_version": "1.1" if lease is not None else "1.0",
         "receipt_id": receipt_id or ("trcpt-" + uuid.uuid4().hex[:16]),
         "actor": {
             "role": str(actor_role),
@@ -135,6 +141,27 @@ def build_transition_body(
         "reason": str(reason)[:500],
         "supersedes": str(supersedes) if supersedes is not None else None,
     }
+    if lease is not None:
+        required = ("lease_id", "fencing_token", "execution_epoch", "grant_digest",
+                    "input_manifest_sha256", "artifact_sha256", "disposition")
+        clean_lease = {}
+        for name in required:
+            value = lease.get(name)
+            if name in ("lease_id", "grant_digest", "input_manifest_sha256"):
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"lease.{name} must be a non-empty string")
+                clean_lease[name] = value
+            elif name == "artifact_sha256":
+                clean_lease[name] = str(value) if value is not None else None
+            elif name == "disposition":
+                if value not in ("EXECUTING", "VERIFYING", "VERIFIED", "FAILED", "UNKNOWN"):
+                    raise ValueError(f"unsupported lease disposition: {value!r}")
+                clean_lease[name] = value
+            else:
+                if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                    raise ValueError(f"lease.{name} must be a non-negative integer")
+                clean_lease[name] = value
+        body["lease"] = clean_lease
     # Fail immediately if any float sneaked into nested dicts (REQ-EV-2)
     canon(body)
     return body
@@ -327,6 +354,12 @@ class TaskReceiptLedger:
                             return False, count, f"task_receipts line {lineno}: unknown canon_version"
                         if entry.get("prev") != prev or entry.get("seq") != count + 1:
                             return False, count, f"task_receipts line {lineno}: broken link or sequence"
+                        body = entry.get("body")
+                        if not isinstance(body, dict):
+                            return False, count, f"task_receipts line {lineno}: body is not an object"
+                        version = body.get("receipt_version", "1.0")
+                        if version not in ("1.0", "1.1"):
+                            return False, count, f"task_receipts line {lineno}: unsupported receipt_version {version!r}"
                         try:
                             want = _link_hash(prev, entry["body"])
                         except (KeyError, ValueError) as exc:

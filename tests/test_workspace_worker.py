@@ -3,8 +3,8 @@ import json
 import pytest
 
 from osiris_cli.orchestration import council
-from osiris_cli.workspace_worker import process_request
 from osiris_cli.workspace_store import PROJECT_REF, StoreError, WorkspaceStore
+from osiris_cli.workspace_worker import process_request
 
 REQUEST = "11111111-1111-4111-8111-111111111111"
 LEASE = "22222222-2222-4222-8222-222222222222"
@@ -15,8 +15,9 @@ def test_council_worker_records_a_verified_local_proposal(tmp_path, monkeypatch)
     calls = []
     roles = []
 
-    def local_model(cloud_allowed):
+    def local_model(cloud_allowed, eligibility=None):
         assert cloud_allowed is False
+        assert eligibility is None          # this test replaces the governed router with a fixture
 
         def run(role, _system, prompt):
             roles.append(role)

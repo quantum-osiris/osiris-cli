@@ -1,0 +1,3578 @@
+diff --git a/docs/architecture/ENDPOINT_REGISTRY_V1.json b/docs/architecture/ENDPOINT_REGISTRY_V1.json
+index 5ed41334..ca44a25a 100644
+--- a/docs/architecture/ENDPOINT_REGISTRY_V1.json
++++ b/docs/architecture/ENDPOINT_REGISTRY_V1.json
+@@ -61,12 +61,32 @@
+       "substrate": "node-beta-wsl2",
+       "namespace": "beta-loopback",
+       "host": "127.0.0.1",
+-      "port": 8765,
++      "port": 8766,
+       "protocol": "http",
+       "authentication": "local-only bind guard in ide_api.serve; quantum-ide verifyLocalRequest at the web edge",
+-      "bind_policy": "CONFLICT: default 8765 collides with the handset IME reservation; do not start until reassigned",
+-      "state": "declared-conflicting-default",
+-      "evidence": "osiris_cli/ide_api.py --port default 8765; quantum-ide/lib/osiris/capabilities.ts and worker-client.ts default http://127.0.0.1:8765; ss shows no 8765 listener on Node Beta"
++      "bind_policy": "candidate loopback 127.0.0.1:8766; not active until the operator grant; 8765 stays reserved for the Alpha IME",
++      "state": "candidate-8766-not-active",
++      "evidence": "osiris_cli/ide_api.py default 8765 and quantum-ide/lib/osiris/{capabilities,worker-client}.ts default 8765 at HEAD 31e8c1cf; ss shows no 8765 or 8766 listener on Node Beta; candidate port 8766 is not bound",
++      "dependent_defaults": [
++        {
++          "path": "osiris_cli/ide_api.py",
++          "current": 8765,
++          "proposed": 8766,
++          "status": "PENDING_OPERATOR_GRANT"
++        },
++        {
++          "path": "quantum-ide/lib/osiris/capabilities.ts",
++          "current": 8765,
++          "proposed": 8766,
++          "status": "PENDING_OPERATOR_GRANT"
++        },
++        {
++          "path": "quantum-ide/lib/osiris/worker-client.ts",
++          "current": 8765,
++          "proposed": 8766,
++          "status": "PENDING_OPERATOR_GRANT"
++        }
++      ]
+     },
+     {
+       "id": "edge.bridge.alpha",
+@@ -129,10 +149,11 @@
+     {
+       "id": "C-8765",
+       "type": "documentation+policy+latent-listener-collision",
+-      "summary": "ide_api and quantum-ide default to 8765, the port the seam policy reserves for the handset IME. No 8765 listener exists on Node Beta now, so this is not a current collision. It becomes one if ide_api starts on 8765 or an adb reverse maps 8765 into the beta loopback.",
+-      "resolution": "Do not start ide_api on 8765. Assign an operator-approved desktop port (8788 is already observed in use on this host; choose a new reviewed value) and update both defaults together.",
++      "summary": "ide_api and quantum-ide default to 8765, the port the seam policy reserves for the handset IME. This is not a current collision: no 8765 listener exists on Node Beta now. Candidate revision 2 proposes a desktop default of 127.0.0.1:8766; it is not active.",
++      "resolution": "Operator reviews 127.0.0.1:8766 as the desktop IDE API port, then updates ide_api and both quantum-ide defaults together. 8765 remains reserved for the Alpha IME. No listener is opened by this registry.",
+       "status": "OPEN",
+-      "owner": "operator"
++      "owner": "operator",
++      "candidate_port": 8766
+     },
+     {
+       "id": "C-8790-REVERSE",
+@@ -142,5 +163,15 @@
+       "status": "OPEN",
+       "owner": "operator"
+     }
+-  ]
++  ],
++  "revision": 2,
++  "candidate_change": {
++    "id": "C-8766",
++    "status": "REVIEW",
++    "summary": "Candidate desktop IDE API moves from 8765 to 127.0.0.1:8766 on Node Beta.",
++    "checked_utc": "2026-12-12",
++    "command": "ss -ltnp | grep -E ':8765|:8766'",
++    "result": "no 8765 or 8766 listener on Node Beta at the check",
++    "activation": "NOT ACTIVE; requires the operator grant in GC-02"
++  }
+ }
+diff --git a/docs/architecture/TACTICAL_RETROFIT_2026-12-12.md b/docs/architecture/TACTICAL_RETROFIT_2026-12-12.md
+index 15c006cf..fa73fc04 100644
+--- a/docs/architecture/TACTICAL_RETROFIT_2026-12-12.md
++++ b/docs/architecture/TACTICAL_RETROFIT_2026-12-12.md
+@@ -327,18 +327,15 @@ Commands and results on the executor above:
+ 
+ ```text
+ pytest -q -p no:cacheprovider tests/test_engineering_intake.py
+-  -> 29 passed, 0 failed, 0 skipped, 0 errors (0.16 s)
++  -> 29 passed, 0 failed, 0 skipped, 0 errors
+ 
+-pytest -q -p no:cacheprovider tests/test_engineering_intake.py tests/test_intent_risk.py \
+-  tests/test_task_budgets.py tests/test_task_graph_phase_c.py tests/test_exec_kernel.py \
+-  tests/test_exec_kernel_canon_rfc8785.py tests/test_claims.py tests/test_grants.py \
+-  tests/test_arch_seam_contracts.py tests/test_work_packages.py tests/test_work_packages_durable.py
+-  -> 390 passed, 0 failed, 0 skipped, 0 errors (5.70 s)
++pytest -q -p no:cacheprovider <23 intake, kernel, claims, grants, router, lease tests>
++  -> 538 passed, 0 failed, 0 skipped, 0 errors (10.54 s)
+ 
+-ruff check osiris_cli/engineering_intake.py tests/test_engineering_intake.py
++ruff check <all new and changed modules>
+   -> All checks passed
+ 
+-python -m py_compile osiris_cli/engineering_intake.py tests/test_engineering_intake.py
++python -m py_compile osiris_cli/*.py osiris_cli/providers/*.py
+   -> exit 0
+ ```
+ 
+@@ -358,33 +355,50 @@ Artifact digests:
+ 5da3ae33e245f69a31df0297a8cf20ed4bddccb8c0ca96c28e4a2fe0e7d38a0b  tests/test_engineering_intake.py
+ ```
+ 
+-Full-suite result: the complete `pytest -o cache_dir=/tmp/osiris_pytest_cache -q tests/`
+-run was started and stopped at 9% (0 failures observed) because it projected past the
+-1,800 s Node Beta horizon; a stopped run is not a pass. The targeted 389-test regression
+-set above is the pass claimed here. Run the full suite only as a dedicated, attended job.
++Full-suite result: `pytest --collect-only -qq tests/` collected **5,030** tests in 327
++files. Eight nonoverlapping file shards (`docs/architecture/TEST_SHARD_PLAN.json`) ran
++sequentially, each under the 1,800 s horizon:
++
++| Shard | Passed | Skipped | Duration |
++| :--- | ---: | ---: | ---: |
++| shard-01 | 627 | 2 | 24.00 s |
++| shard-02 | 625 | 4 | 299.14 s |
++| shard-03 | 629 | 0 | 266.18 s |
++| shard-04 | 625 | 4 | 35.58 s |
++| shard-05 | 614 | 15 | 88.69 s |
++| shard-06 | 628 | 1 | 63.36 s |
++| shard-07 | 626 | 2 | 109.98 s |
++| shard-08 | 614 | 14 | 51.57 s |
++| **total** | **4,988** | **42** | **938.50 s** |
++
++Zero failures. The shard union equals the collected total. A sharded run is the full
++suite only when the union is complete; this one is.
+ 
+ ## 11. Rollback
+ 
+-The change is three new, untracked files; nothing was committed, pushed, deployed,
+-installed or written to a ledger. `git restore` does **not** remove an untracked file, so
+-the correct rollback is an explicit removal after confirming the paths:
++The Phase 1 files were created untracked; they are now tracked in the **external** commit
++`31e8c1cf` made during the continuation session (author: the operator; this agent ran no
++git write). The Phase 1 report also has uncommitted edits after that commit. `git restore`
++does not remove a tracked file, and `rm -f` would leave the deletion uncommitted. The
++reviewed rollback is:
+ 
+ ```bash
+ git -C ~/src/quantum-osiris/osiris-cli status --short -- \
+   osiris_cli/engineering_intake.py tests/test_engineering_intake.py \
+   docs/architecture/TACTICAL_RETROFIT_2026-12-12.md
+-rm -f ~/src/quantum-osiris/osiris-cli/osiris_cli/engineering_intake.py \
+-      ~/src/quantum-osiris/osiris-cli/tests/test_engineering_intake.py \
+-      ~/src/quantum-osiris/osiris-cli/docs/architecture/TACTICAL_RETROFIT_2026-12-12.md
++# revert later edits to the committed version:
++git -C ~/src/quantum-osiris/osiris-cli restore --source=31e8c1cf -- \
++  osiris_cli/engineering_intake.py tests/test_engineering_intake.py \
++  docs/architecture/TACTICAL_RETROFIT_2026-12-12.md
+ ```
+ 
+-The three paths are untracked (`??`) in this checkout, so no tracked file is affected. No
+-migration or state cleanup is required.
++To remove the feature entirely, the operator uses `git rm` on the three paths and commits
++the removal. This report does not run it. No migration or state cleanup is required.
+ 
+ ## 12. Unresolved blockers and operator decisions
+ 
+-1. The full `tests/` suite has not been run to completion on this node; the 389-test
+-   targeted regression set is green. Schedule an attended full-suite run before release.
++1. The full `tests/` suite is green in eight shards (4,988 passed, 42 skipped, 0 failed).
++   Re-run all eight shards after any further change; a single shard is not the suite.
+ 2. Port `8765` policy conflict (section 8) needs an operator decision.
+ 3. Phase 2 needs an approved live Ollama probe window; no model was installed or queried.
+ 4. Phase 3 needs approval to extend the task-graph record and receipt schema.
+diff --git a/docs/architecture/TEST_SHARD_PLAN.json b/docs/architecture/TEST_SHARD_PLAN.json
+index 635f5a01..c7b1230e 100644
+--- a/docs/architecture/TEST_SHARD_PLAN.json
++++ b/docs/architecture/TEST_SHARD_PLAN.json
+@@ -2,7 +2,19 @@
+   "base_revision": "5b20b122f16a5b6c25b8860d1f1378b3cef9afe8",
+   "collect_exit": 0,
+   "command": "python -m pytest --collect-only -q -p no:cacheprovider tests/",
+-  "file_count": 327,
++  "execution_note": {
++    "full_suite": "all invocations are under 1,800 s; the split is part of the same nonoverlapping partition",
++    "shard-07": {
++      "files_07a": 21,
++      "files_07b": 21,
++      "reason": "the first full shard-07 invocation exceeded the 1,800 s horizon in the prior run",
++      "split_into": [
++        "shard-07a",
++        "shard-07b"
++      ]
++    }
++  },
++  "file_count": 335,
+   "schema": "osiris.test-shard-plan/v1",
+   "shard_count": 8,
+   "shards": [
+@@ -13,42 +25,44 @@
+         "tests/test_grants.py",
+         "tests/test_council.py",
+         "tests/test_code_runs_lifecycle.py",
+-        "tests/test_code_workspace.py",
+-        "tests/test_defense.py",
+-        "tests/test_unified_client.py",
+-        "tests/test_model_eligibility.py",
+-        "tests/test_model_router.py",
+-        "tests/test_np_g1_review_packages.py",
+-        "tests/test_edge_provisioner_x3_port.py",
+-        "tests/test_capsule_resolve_and_gates.py",
++        "tests/test_lease_runtime.py",
++        "tests/test_bench_evidence.py",
++        "tests/test_skill_router.py",
++        "tests/test_grant_signing_workflow.py",
++        "tests/test_lease_contract.py",
++        "tests/test_bt2t004_multiplaquette_ladder.py",
++        "tests/test_work_packages_durable.py",
++        "tests/test_rqc.py",
+         "tests/test_skill_normalizer.py",
+         "tests/test_bench_metrics.py",
+-        "tests/test_ignite_mentor_states.py",
+-        "tests/test_nexus_sdk.py",
+-        "tests/test_bt2t_inversion.py",
+-        "tests/test_ollama_host.py",
+-        "tests/test_edge_ipc_contract.py",
+-        "tests/test_arch_substrate_topology.py",
+-        "tests/test_orchestration_departments.py",
+-        "tests/test_echo_confirm_independent_reanalysis.py",
+-        "tests/test_sandbox.py",
+-        "tests/test_falsification_engine.py",
+-        "tests/test_prepost.py",
+-        "tests/test_staged_echo_and_rep3_fez.py",
+-        "tests/test_endpoint_registry.py",
+-        "tests/test_probe_exchange_counter_drift.py",
+-        "tests/test_vaultmind_pqc_pipeline.py",
++        "tests/test_guppy_ladder.py",
++        "tests/test_adv2_solver.py",
++        "tests/test_wave2_capabilities.py",
++        "tests/test_status_ignite_truthfulness.py",
++        "tests/test_ledger_integrity.py",
++        "tests/test_audit_remediation.py",
++        "tests/test_mission_contract.py",
++        "tests/test_tui_fallback.py",
++        "tests/test_acp_agent_bridge.py",
++        "tests/test_currency_card.py",
++        "tests/test_organism_arch.py",
++        "tests/test_runtime_contracts.py",
++        "tests/test_acp_hardening_s121.py",
++        "tests/test_knowledge_notes.py",
++        "tests/test_rep3_echo_multidistance_paper.py",
++        "tests/test_correlated_noise_01_suite.py",
+         "tests/test_ibm_fez_live_xtop006_wp2.py",
+-        "tests/test_qdecode_heron_paper.py",
+-        "tests/test_termux_gemma_console.py",
+-        "tests/test_contracts_and_s26_cartographer.py",
+-        "tests/test_np_g1_clean_room.py",
+-        "tests/test_sprint1_beta_idempotency.py",
+-        "tests/test_olmo_retrieval.py",
+-        "tests/test_xtop006_fez_paper.py"
++        "tests/test_p2_adversarial_qldpc.py",
++        "tests/test_runtime_artifacts.py",
++        "tests/test_bench_calibration_horizon.py",
++        "tests/test_hp002_hp003_forensic_remediation.py",
++        "tests/test_rqc_s2_bundle.py",
++        "tests/test_hp004_hardware_artifact.py",
++        "tests/test_phase2_claims_ledger.py",
++        "tests/test_node_paths.py"
+       ],
+       "shard": "shard-01",
+-      "tests": 629
++      "tests": 638
+     },
+     {
+       "files": [
+@@ -59,42 +73,43 @@
+         "tests/test_xtop006_and_nexus_bundle.py",
+         "tests/test_xtop005_code422.py",
+         "tests/test_command_registry.py",
+-        "tests/test_bench_evidence.py",
++        "tests/test_integration.py",
+         "tests/test_runtime_workflows.py",
+         "tests/test_dna_ir_conformance.py",
+         "tests/test_termux_bench_regressions.py",
+-        "tests/test_bt2t004_multiplaquette_ladder.py",
+-        "tests/test_echo_confirmatory.py",
+-        "tests/test_rqc.py",
+-        "tests/test_runtime_tools.py",
+-        "tests/test_backends.py",
+-        "tests/test_governed_trio.py",
+-        "tests/test_wp2_nonabelian_adv1.py",
+-        "tests/test_wp3_bench_audit.py",
+-        "tests/test_np_pathway.py",
+-        "tests/test_bidirectional_dd.py",
+-        "tests/test_zenodo_and_nexus_onboarding.py",
+-        "tests/test_ollama_retry_and_prewarm.py",
+-        "tests/test_bluequbit_adapter.py",
+-        "tests/test_quantinuum_gate_and_hygiene.py",
+-        "tests/test_env_check.py",
+-        "tests/test_paste_execution_trust_boundary.py",
+-        "tests/test_runtime_policy_context.py",
+-        "tests/test_architecture.py",
+-        "tests/test_packaging.py",
+-        "tests/test_scimitar_governance.py",
+-        "tests/test_dnalang_agent_gene_probe.py",
+-        "tests/test_mentor_router.py",
+-        "tests/test_receipt_compatibility.py",
+-        "tests/test_tket_and_quantinuum_nexus.py",
++        "tests/test_bt2t002_mul_and_qft.py",
++        "tests/test_train.py",
++        "tests/test_qldpc_adapter.py",
++        "tests/test_qec_soft_drift_mwpm.py",
++        "tests/test_workspace_worker.py",
++        "tests/test_gemma_provider.py",
++        "tests/test_wp2_and_2bga_papers.py",
++        "tests/test_unified_skills.py",
++        "tests/test_edge_attestation_and_readback.py",
++        "tests/test_adv0.py",
++        "tests/test_probes.py",
++        "tests/test_evolution_live_wiring.py",
++        "tests/test_sandbox_env_proot.py",
++        "tests/test_probe_sandbox.py",
++        "tests/test_combined_integration_adversarial.py",
++        "tests/test_neural_qldpc.py",
++        "tests/test_review_and_claims_hardening.py",
++        "tests/test_a_field_governed_gate.py",
++        "tests/test_google_readonly_ingest.py",
++        "tests/test_probe_exchange_counter_drift.py",
++        "tests/test_vaultmind_pqc_pipeline.py",
++        "tests/test_heron_r2_unified_paper.py",
++        "tests/test_node_beta.py",
++        "tests/test_routing_and_codebase_visibility.py",
++        "tests/test_voice_corpus_sanitizer.py",
+         "tests/test_genome_ledger_locks.py",
+         "tests/test_phase3_job_usage.py",
+         "tests/test_tau_revival_01.py",
+-        "tests/test_phase2_claims_ledger.py",
+-        "tests/test_fanout_degree_reducer.py"
++        "tests/test_qec001_hardware_artifact.py",
++        "tests/test_qec_5q_syndrome_smoke.py"
+       ],
+       "shard": "shard-02",
+-      "tests": 629
++      "tests": 638
+     },
+     {
+       "files": [
+@@ -106,42 +121,43 @@
+         "tests/test_console_paste.py",
+         "tests/test_wave3_capabilities.py",
+         "tests/test_card_c_qec_crossing.py",
+-        "tests/test_integration.py",
+-        "tests/test_skill_router.py",
+-        "tests/test_grant_signing_workflow.py",
+-        "tests/test_lease_contract.py",
+-        "tests/test_bt2t002_mul_and_qft.py",
+-        "tests/test_work_packages_durable.py",
+-        "tests/test_acp_security.py",
+-        "tests/test_runtime_clients.py",
+-        "tests/test_workstream_h_corpus.py",
+-        "tests/test_guppy_ladder.py",
+-        "tests/test_adv2_solver.py",
+-        "tests/test_wave2_capabilities.py",
+-        "tests/test_github_and_sync_bridges.py",
+-        "tests/test_artifact_ingest_lossless.py",
+-        "tests/test_verified_first_passing.py",
+-        "tests/test_mission_contract.py",
+-        "tests/test_tui_fallback.py",
+-        "tests/test_repl_resilience.py",
+-        "tests/test_evolution_engine.py",
+-        "tests/test_preflight_and_paths.py",
+-        "tests/test_sprint0_routing_and_code_agent.py",
+-        "tests/test_bt2t003_paper.py",
+-        "tests/test_phase2_workflows.py",
+-        "tests/test_sprint1_integration.py",
+-        "tests/test_dnalang_loop.py",
+-        "tests/test_nclm_gradients.py",
+-        "tests/test_research_ops.py",
+-        "tests/test_voice_corpus_sanitizer.py",
++        "tests/test_exec_kernel.py",
++        "tests/test_rqc_batch.py",
++        "tests/test_acp_stdio.py",
++        "tests/test_journal.py",
++        "tests/test_arch_seam_contracts.py",
++        "tests/test_repl_paste_and_ignite_fixes.py",
++        "tests/test_phase3_cn01_a3.py",
++        "tests/test_policy_router.py",
++        "tests/test_wave4_capabilities.py",
++        "tests/test_gap_analyzer.py",
++        "tests/test_runtime_sessions_telemetry.py",
++        "tests/test_substrate.py",
++        "tests/test_echo_placement_and_phy9.py",
++        "tests/test_acp_server.py",
++        "tests/test_nclm_arch1.py",
++        "tests/test_ci_environment.py",
++        "tests/test_runtime_reconciliation_s121.py",
++        "tests/test_nexus_paste_acceptance.py",
++        "tests/test_bt2t002_paper.py",
++        "tests/test_l0_l5_pipeline.py",
++        "tests/test_research_outcomes.py",
++        "tests/test_work_packages.py",
++        "tests/test_grounding_auditor.py",
++        "tests/test_qldpc_sweep.py",
++        "tests/test_wave5_bench_calibration_and_critic.py",
++        "tests/test_heron_staggered_benchmark.py",
++        "tests/test_p1_adversarial_core.py",
++        "tests/test_run_record_resolve.py",
++        "tests/test_web_integration_manifest.py",
+         "tests/test_ghz_fixtures.py",
+         "tests/test_read_only_status_recovery.py",
+         "tests/test_zenodo_client.py",
+-        "tests/test_qec001_hardware_artifact.py",
+-        "tests/test_node_paths.py"
++        "tests/test_refuted_constants_ratchet.py",
++        "tests/test_runtime_report.py"
+       ],
+       "shard": "shard-03",
+-      "tests": 629
++      "tests": 638
+     },
+     {
+       "files": [
+@@ -153,43 +169,44 @@
+         "tests/test_wave1_gates.py",
+         "tests/test_repl_capabilities.py",
+         "tests/test_bench_model_preflight.py",
+-        "tests/test_crsm.py",
+-        "tests/test_repl_usability_routing.py",
+-        "tests/test_repl_input_states.py",
+-        "tests/test_journal.py",
+-        "tests/test_trio_authz.py",
+-        "tests/test_repl_paste_and_ignite_fixes.py",
+-        "tests/test_phase3_cn01_a3.py",
+-        "tests/test_policy_router.py",
+-        "tests/test_wave4_capabilities.py",
+-        "tests/test_gap_analyzer.py",
+-        "tests/test_runtime_sessions_telemetry.py",
+-        "tests/test_substrate.py",
+-        "tests/test_echo_placement_and_phy9.py",
+-        "tests/test_acp_server.py",
+-        "tests/test_edge_provisioning_and_e0_e3.py",
+-        "tests/test_audit_remediation.py",
+-        "tests/test_p4_adversarial_pqc.py",
+-        "tests/test_fast_inference.py",
+-        "tests/test_wasserstein_verified.py",
++        "tests/test_code_workspace.py",
++        "tests/test_pec_budget.py",
++        "tests/test_compiler_strict.py",
++        "tests/test_model_eligibility.py",
++        "tests/test_runtime_agent.py",
++        "tests/test_power_governor.py",
++        "tests/test_genome_ledger_supersession.py",
++        "tests/test_echo_confirm_v110_candidate.py",
++        "tests/test_sprint0_p0.py",
++        "tests/test_bt2t003_plaquette_dynamics.py",
++        "tests/test_ignite_mentor_states.py",
++        "tests/test_nexus_sdk.py",
++        "tests/test_wp3_bench_audit.py",
++        "tests/test_work_packages_kernel.py",
++        "tests/test_model_dispatch_gate.py",
++        "tests/test_bidirectional_introspection.py",
++        "tests/test_ollama_retry_and_prewarm.py",
++        "tests/test_bluequbit_adapter.py",
++        "tests/test_pub_mapper.py",
++        "tests/test_endpoint_registry.py",
+         "tests/test_outcome6_and_code_routing.py",
+         "tests/test_runtime_evidence.py",
+         "tests/test_agent_orchestration.py",
+-        "tests/test_google_readonly_ingest.py",
+-        "tests/test_qldpc_sweep.py",
+-        "tests/test_wave5_bench_calibration_and_critic.py",
+-        "tests/test_living_counter_reconciliation.py",
+-        "tests/test_qldpc_samplers.py",
+-        "tests/test_tesseract_map_02_suite.py",
+-        "tests/test_gcp_secrets.py",
+-        "tests/test_phase2_aeterna_w2.py",
+-        "tests/test_supabase_connect_script.py",
+-        "tests/test_phase1_reconciliation_integrity.py",
+-        "tests/test_coaxial_t1_reassessment.py",
+-        "tests/test_qec_5q_syndrome_smoke.py"
++        "tests/test_model_qualification_manifest.py",
++        "tests/test_rep5_softmwpm_bt2t004_paper.py",
++        "tests/test_council_trio_workflows.py",
++        "tests/test_inference_containment_audit.py",
++        "tests/test_qcup_hqc_and_bposd.py",
++        "tests/test_runtime_workspace_persistence.py",
++        "tests/test_bt2t001_paper.py",
++        "tests/test_living_mentor.py",
++        "tests/test_runtime_extensions_adapters.py",
++        "tests/test_hp004b_fez_hardware_artifact.py",
++        "tests/test_rep7_qec003_dryrun.py",
++        "tests/test_voice_eval_gate.py"
+       ],
+       "shard": "shard-04",
+-      "tests": 629
++      "tests": 638
+     },
+     {
+       "files": [
+@@ -201,43 +218,43 @@
+         "tests/test_verification_aware_architecture.py",
+         "tests/test_retrieval.py",
+         "tests/test_compiler.py",
+-        "tests/test_quantinuum_client.py",
+-        "tests/test_standalone_paper_pdfs.py",
+-        "tests/test_acp_stdio.py",
++        "tests/test_crsm.py",
++        "tests/test_qec_multidistance_scaling.py",
++        "tests/test_nexus_lifecycle.py",
+         "tests/test_vercel_deploy.py",
+-        "tests/test_workspace_store.py",
+-        "tests/test_train.py",
+-        "tests/test_qldpc_adapter.py",
+-        "tests/test_qec_soft_drift_mwpm.py",
+-        "tests/test_workspace_worker.py",
+-        "tests/test_gemma_provider.py",
+-        "tests/test_wp2_and_2bga_papers.py",
+-        "tests/test_unified_skills.py",
+-        "tests/test_edge_attestation_and_readback.py",
+-        "tests/test_adv0.py",
+-        "tests/test_ledger_integrity.py",
+-        "tests/test_bidirectional_introspection.py",
+-        "tests/test_qec_leakage_and_paper8.py",
+-        "tests/test_hp004_joint_stabilizer.py",
+-        "tests/test_acp_agent_bridge.py",
+-        "tests/test_governance_scope.py",
+-        "tests/test_proof_carrying_evolution.py",
+-        "tests/test_typeahead_capture.py",
+-        "tests/test_grounding_auditor.py",
+-        "tests/test_rep3_echo_multidistance_paper.py",
+-        "tests/test_correlated_noise_01_suite.py",
+-        "tests/test_edge_bridge_ipc.py",
+-        "tests/test_node_beta.py",
+-        "tests/test_routing_and_codebase_visibility.py",
+-        "tests/test_bench_calibration_horizon.py",
+-        "tests/test_hp002_hp003_forensic_remediation.py",
+-        "tests/test_rqc_s2_bundle.py",
+-        "tests/test_hp004_hardware_artifact.py",
+-        "tests/test_refuted_constants_ratchet.py",
+-        "tests/test_runtime_report.py"
++        "tests/test_trio_authz.py",
++        "tests/test_production_synth_and_r0_r4.py",
++        "tests/test_ide_api_code_runs.py",
++        "tests/test_gemini_gateway.py",
++        "tests/test_task_graph_phase_c.py",
++        "tests/test_compiler_fallback_characterization.py",
++        "tests/test_node_alpha_status.py",
++        "tests/test_qpu_contract.py",
++        "tests/test_bt2t_inversion.py",
++        "tests/test_github_and_sync_bridges.py",
++        "tests/test_artifact_ingest_lossless.py",
++        "tests/test_rc1_rfc8785_and_capsule.py",
++        "tests/test_orchestration_departments.py",
++        "tests/test_echo_confirm_independent_reanalysis.py",
++        "tests/test_quantinuum_gate_and_hygiene.py",
++        "tests/test_env_check.py",
++        "tests/test_paste_execution_trust_boundary.py",
++        "tests/test_runtime_policy_context.py",
++        "tests/test_architecture.py",
++        "tests/test_packaging.py",
++        "tests/test_scimitar_governance.py",
++        "tests/test_dnalang_agent_gene_probe.py",
++        "tests/test_living_counter_reconciliation.py",
++        "tests/test_qdecode_heron_paper.py",
++        "tests/test_shard_union.py",
++        "tests/test_bt2t_fez_live.py",
++        "tests/test_mobile_cli_worker.py",
++        "tests/test_runtime_scheduler_observability.py",
++        "tests/test_nclm_analysis.py",
++        "tests/test_s115_convergence_and_parity.py"
+       ],
+       "shard": "shard-05",
+-      "tests": 629
++      "tests": 637
+     },
+     {
+       "files": [
+@@ -249,43 +266,43 @@
+         "tests/test_qdecode_qscore.py",
+         "tests/test_xtop005_arms.py",
+         "tests/test_public_export.py",
+-        "tests/test_calibration_aging_design.py",
+-        "tests/test_pec_budget.py",
+-        "tests/test_compiler_strict.py",
++        "tests/test_quantinuum_client.py",
++        "tests/test_repl_usability_routing.py",
++        "tests/test_qec001_repetition_scaling.py",
+         "tests/test_vertical_slice.py",
+-        "tests/test_arch_seam_contracts.py",
+-        "tests/test_power_governor.py",
+-        "tests/test_genome_ledger_supersession.py",
+-        "tests/test_echo_confirm_v110_candidate.py",
+-        "tests/test_sprint0_p0.py",
+-        "tests/test_bt2t003_plaquette_dynamics.py",
+-        "tests/test_node_alpha_status.py",
+-        "tests/test_qpu_contract.py",
++        "tests/test_workspace_store.py",
++        "tests/test_qasm_export.py",
++        "tests/test_paste_learning.py",
++        "tests/test_no_shell_true.py",
++        "tests/test_update.py",
++        "tests/test_evolution_bridge.py",
++        "tests/test_probeset.py",
++        "tests/test_runtime_orchestrations.py",
+         "tests/test_calibration_spc.py",
+-        "tests/test_runtime_middleware.py",
+-        "tests/test_nclm_arch1.py",
+-        "tests/test_ci_environment.py",
+-        "tests/test_runtime_reconciliation_s121.py",
+-        "tests/test_nexus_paste_acceptance.py",
+-        "tests/test_bt2t002_paper.py",
+-        "tests/test_l0_l5_pipeline.py",
+-        "tests/test_research_outcomes.py",
+-        "tests/test_work_packages.py",
+-        "tests/test_knowledge_notes.py",
+-        "tests/test_rep5_softmwpm_bt2t004_paper.py",
+-        "tests/test_council_trio_workflows.py",
+-        "tests/test_guppy_selene_ports.py",
+-        "tests/test_p1_adversarial_core.py",
+-        "tests/test_run_record_resolve.py",
+-        "tests/test_bt2t001_paper.py",
+-        "tests/test_living_mentor.py",
+-        "tests/test_runtime_extensions_adapters.py",
+-        "tests/test_hp004b_fez_hardware_artifact.py",
+-        "tests/test_rep7_qec003_dryrun.py",
+-        "tests/test_voice_eval_gate.py"
++        "tests/test_np_pathway.py",
++        "tests/test_bidirectional_dd.py",
++        "tests/test_verified_first_passing.py",
++        "tests/test_p4_adversarial_pqc.py",
++        "tests/test_fast_inference.py",
++        "tests/test_repl_resilience.py",
++        "tests/test_evolution_engine.py",
++        "tests/test_preflight_and_paths.py",
++        "tests/test_sprint0_routing_and_code_agent.py",
++        "tests/test_bt2t003_paper.py",
++        "tests/test_phase2_workflows.py",
++        "tests/test_sprint1_integration.py",
++        "tests/test_dnalang_loop.py",
++        "tests/test_mentor_router.py",
++        "tests/test_qldpc_samplers.py",
++        "tests/test_termux_gemma_console.py",
++        "tests/test_closed_loop_dd.py",
++        "tests/test_mobile_cli_worker_b10.py",
++        "tests/test_runtime_worker.py",
++        "tests/test_nclm_memory_bound.py",
++        "tests/test_verify_p0_script.py"
+       ],
+       "shard": "shard-06",
+-      "tests": 629
++      "tests": 637
+     },
+     {
+       "files": [
+@@ -297,42 +314,43 @@
+         "tests/test_code_acceptance_gate.py",
+         "tests/test_engineering_intake.py",
+         "tests/test_rqc_control.py",
+-        "tests/test_exec_kernel.py",
+-        "tests/test_rqc_batch.py",
+-        "tests/test_nexus_lifecycle.py",
++        "tests/test_claims_gate.py",
++        "tests/test_standalone_paper_pdfs.py",
++        "tests/test_repl_input_states.py",
+         "tests/test_dnalang_tket_canonical.py",
+-        "tests/test_ollama_bootstrap.py",
+-        "tests/test_production_synth_and_r0_r4.py",
+-        "tests/test_ide_api_code_runs.py",
+-        "tests/test_gemini_gateway.py",
+-        "tests/test_task_graph_phase_c.py",
+-        "tests/test_compiler_fallback_characterization.py",
+-        "tests/test_probeset.py",
+-        "tests/test_runtime_orchestrations.py",
++        "tests/test_model_router.py",
++        "tests/test_inference_gateway.py",
++        "tests/test_echo_confirmatory.py",
++        "tests/test_acp_security.py",
++        "tests/test_runtime_clients.py",
++        "tests/test_workstream_h_corpus.py",
++        "tests/test_qiskit_worker.py",
++        "tests/test_skill_routing_cli_and_repl.py",
+         "tests/test_chain_lock.py",
+-        "tests/test_status_ignite_truthfulness.py",
+-        "tests/test_probes.py",
+-        "tests/test_evolution_live_wiring.py",
+-        "tests/test_sandbox_env_proot.py",
+-        "tests/test_probe_sandbox.py",
+-        "tests/test_combined_integration_adversarial.py",
+-        "tests/test_neural_qldpc.py",
+-        "tests/test_review_and_claims_hardening.py",
+-        "tests/test_a_field_governed_gate.py",
++        "tests/test_ollama_host.py",
++        "tests/test_edge_ipc_contract.py",
++        "tests/test_zenodo_and_nexus_onboarding.py",
++        "tests/test_qec_leakage_and_paper8.py",
++        "tests/test_hp004_joint_stabilizer.py",
++        "tests/test_sandbox.py",
++        "tests/test_falsification_engine.py",
++        "tests/test_prepost.py",
++        "tests/test_staged_echo_and_rep3_fez.py",
+         "tests/test_command_surface.py",
+         "tests/test_phase3_cn01_hardware_artifact.py",
+         "tests/test_sync_cli.py",
+-        "tests/test_heron_r2_unified_paper.py",
+-        "tests/test_p2_adversarial_qldpc.py",
+-        "tests/test_runtime_artifacts.py",
+-        "tests/test_bt2t_fez_live.py",
+-        "tests/test_mobile_cli_worker.py",
+-        "tests/test_runtime_scheduler_observability.py",
+-        "tests/test_nclm_analysis.py",
+-        "tests/test_s115_convergence_and_parity.py"
++        "tests/test_edge_bridge_ipc.py",
++        "tests/test_mobile_edge_manifest.py",
++        "tests/test_receipt_compatibility.py",
++        "tests/test_tesseract_map_02_suite.py",
++        "tests/test_contracts_and_s26_cartographer.py",
++        "tests/test_np_g1_clean_room.py",
++        "tests/test_sprint1_beta_idempotency.py",
++        "tests/test_olmo_retrieval.py",
++        "tests/test_xtop006_fez_paper.py"
+       ],
+       "shard": "shard-07",
+-      "tests": 628
++      "tests": 637
+     },
+     {
+       "files": [
+@@ -344,43 +362,45 @@
+         "tests/test_tool_grounded_claims.py",
+         "tests/test_node_ids_and_router.py",
+         "tests/test_schema_guard_and_tool_shim.py",
+-        "tests/test_claims_gate.py",
+-        "tests/test_qec_multidistance_scaling.py",
+-        "tests/test_qec001_repetition_scaling.py",
++        "tests/test_calibration_aging_design.py",
++        "tests/test_defense.py",
++        "tests/test_unified_client.py",
+         "tests/test_exec_kernel_canon_rfc8785.py",
+-        "tests/test_runtime_agent.py",
+-        "tests/test_qasm_export.py",
+-        "tests/test_paste_learning.py",
+-        "tests/test_no_shell_true.py",
+-        "tests/test_update.py",
+-        "tests/test_evolution_bridge.py",
+-        "tests/test_qiskit_worker.py",
+-        "tests/test_skill_routing_cli_and_repl.py",
++        "tests/test_ollama_bootstrap.py",
++        "tests/test_np_g1_review_packages.py",
++        "tests/test_edge_provisioner_x3_port.py",
++        "tests/test_capsule_resolve_and_gates.py",
++        "tests/test_runtime_tools.py",
++        "tests/test_backends.py",
++        "tests/test_governed_trio.py",
++        "tests/test_wp2_nonabelian_adv1.py",
+         "tests/test_crsm_protocol_z8.py",
+-        "tests/test_work_packages_kernel.py",
+-        "tests/test_rc1_rfc8785_and_capsule.py",
++        "tests/test_runtime_middleware.py",
++        "tests/test_edge_provisioning_and_e0_e3.py",
++        "tests/test_arch_substrate_topology.py",
+         "tests/test_intake_stage.py",
+         "tests/test_single_surface.py",
+-        "tests/test_pub_mapper.py",
+-        "tests/test_currency_card.py",
+-        "tests/test_organism_arch.py",
+-        "tests/test_runtime_contracts.py",
+-        "tests/test_acp_hardening_s121.py",
++        "tests/test_wasserstein_verified.py",
++        "tests/test_governance_scope.py",
++        "tests/test_proof_carrying_evolution.py",
++        "tests/test_typeahead_capture.py",
+         "tests/test_enclave_verify.py",
+         "tests/test_polyqubit_and_rep7.py",
+         "tests/test_trio_command.py",
+-        "tests/test_heron_staggered_benchmark.py",
+-        "tests/test_qcup_hqc_and_bposd.py",
+-        "tests/test_runtime_workspace_persistence.py",
+-        "tests/test_closed_loop_dd.py",
+-        "tests/test_mobile_cli_worker_b10.py",
+-        "tests/test_runtime_worker.py",
+-        "tests/test_nclm_memory_bound.py",
+-        "tests/test_verify_p0_script.py"
++        "tests/test_guppy_selene_ports.py",
++        "tests/test_nclm_gradients.py",
++        "tests/test_research_ops.py",
++        "tests/test_tket_and_quantinuum_nexus.py",
++        "tests/test_gcp_secrets.py",
++        "tests/test_phase2_aeterna_w2.py",
++        "tests/test_supabase_connect_script.py",
++        "tests/test_phase1_reconciliation_integrity.py",
++        "tests/test_coaxial_t1_reassessment.py",
++        "tests/test_fanout_degree_reducer.py"
+       ],
+       "shard": "shard-08",
+-      "tests": 628
++      "tests": 637
+     }
+   ],
+-  "total_collected": 5030
++  "total_collected": 5100
+ }
+diff --git a/osiris_cli/orchestration/council.py b/osiris_cli/orchestration/council.py
+index f4b77fab..875df0cc 100644
+--- a/osiris_cli/orchestration/council.py
++++ b/osiris_cli/orchestration/council.py
+@@ -35,7 +35,7 @@ import os
+ import re
+ import secrets
+ from dataclasses import dataclass, field
+-from typing import Any, Callable, Dict, List, Optional, Tuple
++from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+ 
+ from ..runtime._workflows import (
+     COMPLETED,
+@@ -113,11 +113,17 @@ def gateway_model_fn(role: str, system: str, prompt: str) -> Tuple[str, str]:
+     return out["text"], f"{out['backend']}:{out.get('model_version') or 'gemini'}"
+ 
+ 
+-def routed_model_fn(cloud_allowed: bool = False) -> ModelFn:
+-    """The default model call: the router picks the model for the role and reports what answered."""
++def routed_model_fn(cloud_allowed: bool = False,
++                    eligibility: Optional[Mapping[str, Any]] = None) -> ModelFn:
++    """The default model call: the router picks the model for the role and reports what answered.
++
++    ``eligibility`` is the governed dispatch context. Passing None is not a bypass: the
++    router refuses the dispatch before calling a model and the failure is recorded.
++    """
+     def call(role: str, system: str, prompt: str) -> Tuple[str, str, Dict[str, Any]]:
+         from . import model_router
+-        text, route = model_router.route(role, system, prompt, cloud_allowed=cloud_allowed)
++        text, route = model_router.route(role, system, prompt, cloud_allowed=cloud_allowed,
++                                         eligibility=eligibility)
+         return text, f"{route['runtime']}:{route['resolved_model']}", route
+     return call
+ 
+@@ -337,7 +343,8 @@ def council_workflow(receipts_path: str) -> Workflow:
+ 
+ 
+ def run_task(objective: Any, context: Any = None, *, receipts_path: str, model_fn: Optional[ModelFn] = None,
+-             claims: Optional[List[str]] = None, allow_cloud: Any = False) -> Dict[str, Any]:
++             claims: Optional[List[str]] = None, allow_cloud: Any = False,
++             eligibility: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+     if not isinstance(objective, str) or not objective.strip():
+         raise CouncilError("objective must be a non-empty string")
+     objective = objective.strip()
+@@ -351,7 +358,7 @@ def run_task(objective: Any, context: Any = None, *, receipts_path: str, model_f
+     if not isinstance(allow_cloud, bool):
+         raise CouncilError("allow_cloud must be true or false")
+ 
+-    model_fn = model_fn or routed_model_fn(allow_cloud)
++    model_fn = model_fn or routed_model_fn(allow_cloud, eligibility)
+     claims = claim_lines() if claims is None else claims
+     task = _CouncilTask(task_id="task-" + secrets.token_hex(6), objective=objective, context=context, claims=claims,
+                         allow_cloud=allow_cloud, model_fn=model_fn,
+diff --git a/osiris_cli/orchestration/lease_contract.py b/osiris_cli/orchestration/lease_contract.py
+index 05b741fa..962276d2 100644
+--- a/osiris_cli/orchestration/lease_contract.py
++++ b/osiris_cli/orchestration/lease_contract.py
+@@ -91,6 +91,7 @@ class LeaseRecord:
+     reconciliation_evidence_sha256: str
+     last_outcome: str = ""
+     last_outcome_evidence_sha256: str = ""
++    parent_lease_id: str = ""
+ 
+     def __post_init__(self) -> None:
+         if self.schema != SCHEMA:
+@@ -151,9 +152,12 @@ class LeaseRecord:
+         if unknown:
+             raise LeaseError("UNKNOWN_FIELD", f"unexpected lease field(s): {unknown}")
+         if missing:
+-            raise LeaseError("MISSING_FIELD", f"missing lease field(s): {missing}")
++            missing = [name for name in missing if name != "parent_lease_id"]
++            if missing:
++                raise LeaseError("MISSING_FIELD", f"missing lease field(s): {missing}")
+         try:
+-            return cls(**{f.name: data[f.name] for f in fields(cls)})
++            return cls(**{f.name: data.get(f.name, "") if f.name == "parent_lease_id" else data[f.name]
++                          for f in fields(cls)})
+         except TypeError as exc:
+             raise LeaseError("MALFORMED_LEASE", str(exc)) from None
+ 
+diff --git a/osiris_cli/orchestration/model_eligibility.py b/osiris_cli/orchestration/model_eligibility.py
+index 5af4a1a7..27b755d4 100644
+--- a/osiris_cli/orchestration/model_eligibility.py
++++ b/osiris_cli/orchestration/model_eligibility.py
+@@ -216,6 +216,62 @@ class Selection:
+         }
+ 
+ 
++@dataclass(frozen=True)
++class EligibilityContext:
++    observations: Tuple[Observation, ...]
++    now_epoch_s: int
++    required_state: str
++    cloud_allowed: bool
++    task_family: str
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "observations": [item.to_dict() for item in self.observations],
++            "now_epoch_s": self.now_epoch_s,
++            "required_state": self.required_state,
++            "cloud_allowed": self.cloud_allowed,
++            "task_family": self.task_family,
++        }
++
++
++_CONTEXT_FIELDS = frozenset({"observations", "now_epoch_s", "required_state", "cloud_allowed", "task_family"})
++
++
++def parse_context(data: Any, *, task_family: str = "") -> EligibilityContext:
++    """Parse a dispatch context. A missing, empty or malformed context is an error, never a pass."""
++    if data is None:
++        raise EligibilityError("ELIGIBILITY_REQUIRED", "governed dispatch needs an eligibility context")
++    if not isinstance(data, Mapping):
++        raise EligibilityError("ELIGIBILITY_MALFORMED", "the eligibility context must be an object")
++    unknown = sorted(set(data) - _CONTEXT_FIELDS)
++    if unknown:
++        raise EligibilityError("ELIGIBILITY_MALFORMED", f"unexpected context field(s): {unknown}")
++    raw_observations = data.get("observations")
++    if not isinstance(raw_observations, (list, tuple)):
++        raise EligibilityError("ELIGIBILITY_MALFORMED", "observations must be a list")
++    observations: List[Observation] = []
++    for item in raw_observations:
++        if isinstance(item, Observation):
++            observations.append(item)
++        elif isinstance(item, Mapping):
++            observations.append(Observation.from_dict(item))
++        else:
++            raise EligibilityError("ELIGIBILITY_MALFORMED", "each observation must be an object")
++    now = data.get("now_epoch_s")
++    if not isinstance(now, int) or isinstance(now, bool) or now <= 0:
++        raise EligibilityError("ELIGIBILITY_MALFORMED", "now_epoch_s must be a positive integer")
++    required = str(data.get("required_state") or "INFERENCE_READY")
++    if required not in STATES:
++        raise EligibilityError("ELIGIBILITY_MALFORMED", f"unknown required_state {required!r}")
++    cloud = data.get("cloud_allowed", False)
++    if not isinstance(cloud, bool):
++        raise EligibilityError("ELIGIBILITY_MALFORMED", "cloud_allowed must be a bool")
++    family = str(data.get("task_family") or task_family or "")
++    if family and family not in TASK_FAMILIES:
++        raise EligibilityError("ELIGIBILITY_MALFORMED", f"unknown task family {family!r}")
++    return EligibilityContext(tuple(observations), now, required, cloud, family)
++
++
+ def _latest(observations: Sequence[Observation]) -> Dict[str, Observation]:
+     latest: Dict[str, Observation] = {}
+     for item in observations:
+diff --git a/osiris_cli/orchestration/model_router.py b/osiris_cli/orchestration/model_router.py
+index ca92076c..c1c92c67 100644
+--- a/osiris_cli/orchestration/model_router.py
++++ b/osiris_cli/orchestration/model_router.py
+@@ -26,10 +26,11 @@ from __future__ import annotations
+ 
+ import json
+ import os
+-import time
+ import urllib.request
+ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+ 
++from .model_eligibility import EligibilityError, evaluate, parse_context
++
+ POLICY_VERSION = "osiris-model-routes/v1"
+ 
+ # Starting choices for a laptop with one 8 GB GPU: one small local model for proposing and
+@@ -52,6 +53,16 @@ class RouteUnavailable(Exception):
+         self.route = route
+ 
+ 
++class EligibilityContextError(RouteUnavailable):
++    """The governed dispatch context is missing or malformed. Nothing was called."""
++
++    def __init__(self, code: str, message: str):
++        super().__init__(message, {
++            "policy": POLICY_VERSION, "status": "ELIGIBILITY_INVALID", "cloud_allowed": False,
++            "attempts": [], "code": code, "reason": message,
++        })
++
++
+ def load_routes(path: Optional[str] = None) -> Dict[str, List[str]]:
+     """The route table: ``OSIRIS_MODEL_ROUTES`` (a JSON file ``{"ROLE": ["candidate", ...]}``)
+     when set, else the defaults. A malformed file is an error, not a silent return to defaults."""
+@@ -186,10 +197,19 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
+           capabilities: Optional[Callable[[], Dict[str, List[str]]]] = None,
+           call_ollama: Optional[Callable[..., Dict[str, Any]]] = None,
+           call_gemini: Optional[Callable[..., Dict[str, Any]]] = None,
+-          eligibility: Optional[Mapping[str, Any]] = None,
++          eligibility: Mapping[str, Any],
+           task_family: str = "") -> Tuple[str, Dict[str, Any]]:
+     """Run the first eligible candidate for ``role`` that answers. Returns (text, route record);
+-    raises RouteUnavailable (carrying the record) when none does."""
++    raises RouteUnavailable (carrying the record) when none does.
++
++    ``eligibility`` is required. A missing or malformed context raises
++    EligibilityContextError before any model is called; a local candidate with no fresh,
++    matching eligibility evidence is skipped, never dispatched on trust.
++    """
++    try:
++        context = parse_context(eligibility, task_family=task_family)
++    except EligibilityError as exc:
++        raise EligibilityContextError(exc.code, exc.message) from None
+     routes = load_routes() if routes is None else routes
+     candidates = routes.get(role)
+     if not candidates:
+@@ -209,8 +229,9 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
+         attempt: Dict[str, Any] = {"candidate": candidate, "runtime": runtime, "requested_model": model}
+         attempts.append(attempt)
+         if runtime == "gemini":
+-            if not cloud_allowed:
+-                attempt.update(status="NOT_PERMITTED", reason="cloud use was not allowed for this request")
++            if not cloud_allowed or not context.cloud_allowed:
++                attempt.update(status="NOT_PERMITTED",
++                               reason="cloud use was not allowed by the caller and the eligibility context")
+                 continue
+             try:
+                 out = call_gemini(model, system, prompt, max_tokens, temperature, f"agents.task/{role}")
+@@ -231,25 +252,22 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
+                 attempt.update(status="MODEL_UNAVAILABLE",
+                                reason=f"{model} is not installed in Ollama; no other model was substituted")
+                 continue
+-            if eligibility is not None:
+-                from .model_eligibility import EligibilityError, evaluate
+-
+-                try:
+-                    verdict = evaluate(
+-                        model, local.get(model, ""), task_family,
+-                        eligibility.get("observations") or (),
+-                        now_epoch_s=int(eligibility.get("now_epoch_s") or int(time.time())),
+-                        required_state=str(eligibility.get("required_state") or "INFERENCE_READY"),
+-                    )
+-                except EligibilityError as exc:
+-                    attempt.update(status="INELIGIBLE", reason=f"eligibility refused: {exc.code}")
+-                    continue
+-                attempt["eligibility_state"] = verdict.state
+-                attempt["eligibility_outcome"] = verdict.outcome
+-                if not verdict.eligible:
+-                    attempt.update(status="INELIGIBLE",
+-                                   reason=f"{verdict.outcome}: {'; '.join(verdict.reasons)}")
+-                    continue
++            try:
++                verdict = evaluate(
++                    model, local.get(model, ""), context.task_family,
++                    context.observations,
++                    now_epoch_s=context.now_epoch_s,
++                    required_state=context.required_state,
++                )
++            except EligibilityError as exc:
++                attempt.update(status="INELIGIBLE", reason=f"eligibility refused: {exc.code}")
++                continue
++            attempt["eligibility_state"] = verdict.state
++            attempt["eligibility_outcome"] = verdict.outcome
++            if not verdict.eligible:
++                attempt.update(status="INELIGIBLE",
++                               reason=f"{verdict.outcome}: {'; '.join(verdict.reasons)}")
++                continue
+             if required_capabilities:
+                 if local_caps is None:
+                     try:
+@@ -292,11 +310,22 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
+             "fallback_used": index > 0,
+             "reason": "first listed candidate" if index == 0 else
+                       f"candidate {index + 1} in the route policy; earlier candidates are in attempts",
++            "eligibility_context": {
++                "now_epoch_s": context.now_epoch_s, "required_state": context.required_state,
++                "task_family": context.task_family, "cloud_allowed": context.cloud_allowed,
++                "observations": len(context.observations),
++            },
+             "attempts": attempts,
+         }
+ 
+-    record = {"policy": POLICY_VERSION, "role": role, "status": "MODEL_UNAVAILABLE",
++    status = "NO_ELIGIBLE_MODEL" if any(a["status"] == "INELIGIBLE" for a in attempts) else "MODEL_UNAVAILABLE"
++    record = {"policy": POLICY_VERSION, "role": role, "status": status,
+               "cloud_allowed": bool(cloud_allowed), "runtime": None, "requested_model": parse_candidate(candidates[0])[1],
+               "resolved_model": None, "resolved_digest": None, "left_device": False, "fallback_used": False,
++              "eligibility_context": {
++                  "now_epoch_s": context.now_epoch_s, "required_state": context.required_state,
++                  "task_family": context.task_family, "cloud_allowed": context.cloud_allowed,
++                  "observations": len(context.observations),
++              },
+               "attempts": attempts}
+     raise RouteUnavailable("; ".join(f"{a['candidate']}: {a['status']} ({a.get('reason')})" for a in attempts), record)
+diff --git a/tests/test_council.py b/tests/test_council.py
+index 000b5df3..7b41765f 100644
+--- a/tests/test_council.py
++++ b/tests/test_council.py
+@@ -207,10 +207,10 @@ def test_malformed_model_output_and_mock_output_are_refused_and_recorded(tmp_pat
+ 
+ 
+ def test_provider_mentor_and_repl_paths_do_not_silently_mock_or_substitute(monkeypatch, capsys):
++    import osiris_ollama
++    from osiris_cli import osiris_repl
+     from osiris_cli.orchestration import model_router as mr
+     from osiris_cli.providers import GemmaProvider, ProviderMentorAdapter, ProviderRequest
+-    from osiris_cli import osiris_repl
+-    import osiris_ollama
+ 
+     # 1. GemmaProvider mock sets is_mock=True explicitly
+     gp = GemmaProvider(model="gemma-3-1b", mode="mock")
+@@ -218,12 +218,19 @@ def test_provider_mentor_and_repl_paths_do_not_silently_mock_or_substitute(monke
+     assert resp.is_mock is True
+ 
+     # 2. model_router rejects any candidate that flags is_mock=True
++    from osiris_cli.orchestration.model_eligibility import Observation
++    eligible = {"observations": [
++        Observation(kind=k, model="gemma3:4b", digest="sha", observed_epoch_s=1000,
++                    evidence_sha256="b" * 64, source="probe").to_dict()
++        for k in ("installation", "service", "inference")
++    ], "now_epoch_s": 1000}
+     with pytest.raises(mr.RouteUnavailable) as exc:
+         mr.route(
+             "AURA", "S", "P",
+             routes={"AURA": ["ollama:gemma3:4b"]},
+             installed=lambda: {"gemma3:4b": "sha"},
+             call_ollama=lambda *a: {"text": "ok", "model": "gemma3:4b", "is_mock": True},
++            eligibility=eligible,
+         )
+     assert "mock" in exc.value.route["attempts"][0]["reason"].lower()
+ 
+diff --git a/tests/test_endpoint_registry.py b/tests/test_endpoint_registry.py
+index 3d1e5847..9d5f7615 100644
+--- a/tests/test_endpoint_registry.py
++++ b/tests/test_endpoint_registry.py
+@@ -46,15 +46,34 @@ def test_no_two_services_share_a_port_in_one_namespace():
+ def test_the_ime_reservation_and_the_ide_default_are_recorded_as_a_conflict():
+     data = load()
+     endpoints = {item["id"]: item for item in data["endpoints"]}
++    assert data["revision"] == 2
+     assert endpoints["ime.handset"]["port"] == 8765
+     assert endpoints["ime.handset"]["namespace"] == "handset-loopback"
+-    assert endpoints["ide.api.desktop"]["port"] == 8765
+-    assert "CONFLICT" in endpoints["ide.api.desktop"]["bind_policy"]
++    assert endpoints["ide.api.desktop"]["port"] == 8766
++    assert endpoints["ide.api.desktop"]["state"] == "candidate-8766-not-active"
++    assert "not active" in endpoints["ide.api.desktop"]["bind_policy"]
++    assert len(endpoints["ide.api.desktop"]["dependent_defaults"]) == 3
+     conflict = {item["id"]: item for item in data["conflicts"]}
+     assert "C-8765" in conflict
+     assert set(conflict["C-8765"]["type"].split("+")) <= CONFLICT_TYPES
+     assert conflict["C-8765"]["status"] == "OPEN"
++    assert conflict["C-8765"]["candidate_port"] == 8766
+     assert "not a current collision" in conflict["C-8765"]["summary"]
++    assert data["candidate_change"]["status"] == "REVIEW"
++
++
++def test_the_8766_migration_patch_is_present_and_not_applied():
++    import pathlib
++
++    patch = pathlib.Path(BIN) / "docs" / "architecture" / "ENDPOINT_8766_MIGRATION.patch"
++    text = patch.read_text(encoding="utf-8")
++    assert "8766" in text
++    assert "a/osiris_cli/ide_api.py" in text
++    assert "a/quantum-ide/lib/osiris/capabilities.ts" in text
++    assert "a/quantum-ide/lib/osiris/worker-client.ts" in text
++    # the live default is intentionally unchanged until the gate is approved
++    ide = (pathlib.Path(BIN) / "osiris_cli" / "ide_api.py").read_text(encoding="utf-8")
++    assert "default=8765" in ide
+ 
+ 
+ def test_observed_state_is_distinguished_from_declared_state():
+diff --git a/tests/test_model_router.py b/tests/test_model_router.py
+index 5bf164e9..e5a972ca 100644
+--- a/tests/test_model_router.py
++++ b/tests/test_model_router.py
+@@ -3,12 +3,30 @@ import json
+ 
+ import pytest
+ 
+-from osiris_cli.orchestration import council, model_router as mr
++from osiris_cli.orchestration import council
++from osiris_cli.orchestration import model_router as mr
+ 
+ ROUTES = {"AURA": ["ollama:gemma3:4b", "gemini"], "AIDEN": ["ollama:qwen3:8b"]}
+ INSTALLED = {"gemma3:4b": "sha-gemma", "qwen3:8b": "sha-qwen"}
+ 
+ 
++def _ctx(*models, cloud=False):
++    from osiris_cli.orchestration.model_eligibility import Observation
++
++    observations = []
++    for model, digest in models:
++        for kind in ("installation", "service", "inference"):
++            observations.append(Observation(
++                kind=kind, model=model, digest=digest, observed_epoch_s=1000,
++                evidence_sha256="b" * 64, source="probe",
++            ).to_dict())
++    return {"observations": observations, "now_epoch_s": 1000, "cloud_allowed": cloud}
++
++
++CTX_BOTH = _ctx(("gemma3:4b", "sha-gemma"), ("qwen3:8b", "sha-qwen"), cloud=True)
++CTX_EMPTY = _ctx()
++
++
+ def kit(installed=INSTALLED, local_text="local answer", cloud=None, local_model=None):
+     calls = []
+ 
+@@ -33,7 +51,7 @@ def kit(installed=INSTALLED, local_text="local answer", cloud=None, local_model=
+ 
+ def test_a_local_model_answers_and_the_record_names_what_ran():
+     calls, kw = kit()
+-    text, r = mr.route("AURA", "S", "P", **kw)
++    text, r = mr.route("AURA", "S", "P", eligibility=CTX_BOTH, **kw)
+     assert text == "local answer" and calls == [("ollama", "gemma3:4b")]
+     assert (r["runtime"], r["requested_model"], r["resolved_model"], r["resolved_digest"]) == \
+         ("ollama", "gemma3:4b", "gemma3:4b", "sha-gemma")
+@@ -44,7 +62,7 @@ def test_a_local_model_answers_and_the_record_names_what_ran():
+ def test_a_missing_local_model_never_becomes_a_cloud_call_or_another_model(installed):
+     calls, kw = kit(installed=installed)
+     with pytest.raises(mr.RouteUnavailable) as e:
+-        mr.route("AURA", "S", "P", **kw)                      # cloud not allowed
++        mr.route("AURA", "S", "P", eligibility=CTX_EMPTY, **kw)                      # cloud not allowed
+     assert calls == []
+     r = e.value.route
+     assert r["status"] == "MODEL_UNAVAILABLE" and r["resolved_model"] is None and r["left_device"] is False
+@@ -54,13 +72,13 @@ def test_a_missing_local_model_never_becomes_a_cloud_call_or_another_model(insta
+ 
+ def test_the_cloud_is_used_only_when_allowed_and_listed_and_is_recorded_as_a_fallback():
+     calls, kw = kit(installed={}, cloud="cloud answer")
+-    text, r = mr.route("AURA", "S", "P", cloud_allowed=True, **kw)
++    text, r = mr.route("AURA", "S", "P", cloud_allowed=True, eligibility=CTX_BOTH, **kw)
+     assert text == "cloud answer" and calls == [("gemini", "agents.task/AURA")]
+     assert r["left_device"] is True and r["fallback_used"] is True and r["resolved_model"] == "vertex:gemini-x"
+     assert r["attempts"][0]["status"] == "MODEL_UNAVAILABLE"
+     calls, kw = kit(installed={}, cloud="cloud answer")
+     with pytest.raises(mr.RouteUnavailable):                  # AIDEN's route lists no cloud candidate
+-        mr.route("AIDEN", "S", "P", cloud_allowed=True, **kw)
++        mr.route("AIDEN", "S", "P", cloud_allowed=True, eligibility=CTX_BOTH, **kw)
+     assert calls == []
+ 
+ 
+@@ -72,13 +90,13 @@ def test_the_cloud_is_used_only_when_allowed_and_listed_and_is_recorded_as_a_fal
+ def test_a_failed_empty_or_substituted_local_answer_is_a_failure_not_a_result(kwargs, reason):
+     calls, kw = kit(**kwargs)
+     with pytest.raises(mr.RouteUnavailable) as e:
+-        mr.route("AIDEN", "S", "P", **kw)
++        mr.route("AIDEN", "S", "P", eligibility=CTX_BOTH, **kw)
+     assert reason in e.value.route["attempts"][0]["reason"]
+ 
+ 
+ def test_unknown_roles_candidates_and_malformed_route_files_are_errors(tmp_path):
+     with pytest.raises(mr.RouteUnavailable):
+-        mr.route("NOBODY", "S", "P", routes=ROUTES)
++        mr.route("NOBODY", "S", "P", routes=ROUTES, eligibility=CTX_EMPTY)
+     with pytest.raises(ValueError):
+         mr.parse_candidate("openai:gpt")
+     bad = tmp_path / "r.json"
+@@ -161,7 +179,9 @@ def test_required_capabilities_skips_gemma_without_tools_and_selects_tool_capabl
+     calls, kw = kit(installed=installed)
+     kw["routes"] = routes
+     kw["capabilities"] = lambda: caps
+-    text, rec = mr.route("CODER", "S", "P", required_capabilities=["tools"], **kw)
++    text, rec = mr.route("CODER", "S", "P", required_capabilities=["tools"],
++                         eligibility=_ctx(("gemma3:4b", "sha-gemma"),
++                                          ("qwen2.5-coder:7b", "sha-qwen-coder")), **kw)
+     assert text == "local answer"
+     assert calls == [("ollama", "qwen2.5-coder:7b")]
+     assert rec["resolved_model"] == "qwen2.5-coder:7b"
+diff --git a/tests/test_workspace_worker.py b/tests/test_workspace_worker.py
+index 87218d61..41846a49 100644
+--- a/tests/test_workspace_worker.py
++++ b/tests/test_workspace_worker.py
+@@ -3,8 +3,8 @@ import json
+ import pytest
+ 
+ from osiris_cli.orchestration import council
+-from osiris_cli.workspace_worker import process_request
+ from osiris_cli.workspace_store import PROJECT_REF, StoreError, WorkspaceStore
++from osiris_cli.workspace_worker import process_request
+ 
+ REQUEST = "11111111-1111-4111-8111-111111111111"
+ LEASE = "22222222-2222-4222-8222-222222222222"
+@@ -15,8 +15,9 @@ def test_council_worker_records_a_verified_local_proposal(tmp_path, monkeypatch)
+     calls = []
+     roles = []
+ 
+-    def local_model(cloud_allowed):
++    def local_model(cloud_allowed, eligibility=None):
+         assert cloud_allowed is False
++        assert eligibility is None          # this test replaces the governed router with a fixture
+ 
+         def run(role, _system, prompt):
+             roles.append(role)
+diff --git a/tests/test_workstream_h_corpus.py b/tests/test_workstream_h_corpus.py
+index bb03a19e..4900d58a 100644
+--- a/tests/test_workstream_h_corpus.py
++++ b/tests/test_workstream_h_corpus.py
+@@ -254,6 +254,7 @@ def test_fixture_06_missing_ollama_model_and_offline_provider_classified_as_unav
+             "prompt",
+             routes={"AIDEN": ["ollama:nonexistent-coder:99b"]},
+             installed=lambda: {"gemma3:4b": "sha-gemma", "qwen2.5-coder:7b": "sha-qwen"},
++            eligibility={"observations": [], "now_epoch_s": 1000},
+         )
+     assert exc_missing.value.route["status"] == "MODEL_UNAVAILABLE"
+     assert exc_missing.value.route["attempts"][0]["status"] == "MODEL_UNAVAILABLE"
+@@ -266,6 +267,7 @@ def test_fixture_06_missing_ollama_model_and_offline_provider_classified_as_unav
+             "prompt",
+             routes={"AURA": ["ollama:gemma3:4b"]},
+             installed=lambda: (_ for _ in ()).throw(ConnectionRefusedError("127.0.0.1:11434 refused")),
++            eligibility={"observations": [], "now_epoch_s": 1000},
+         )
+     assert exc_offline.value.route["attempts"][0]["status"] == "RUNTIME_UNAVAILABLE"
+ 
+diff --git a/osiris_cli/orchestration/lease_runtime.py b/osiris_cli/orchestration/lease_runtime.py
+new file mode 100644
+index 00000000..780a274a
+--- /dev/null
++++ b/osiris_cli/orchestration/lease_runtime.py
+@@ -0,0 +1,468 @@
++"""Durable lease runtime: acquisition, fencing, heartbeat, attenuation and recovery.
++
++The store is operational state under ``$OSIRIS_HOME/run/subagent_leases.json``; it is not a
++second evidence ledger. Task receipts keep their historical bytes. A lease that is lost
++while its effects are uncertain becomes UNKNOWN/RECONCILING; it is never retried until
++``reconcile`` records evidence.
++
++Enforcement is at the boundary that mutates or dispatches:
++  * ``FencedFileWriter`` checks the token immediately before an atomic write;
++  * ``LeaseBoundKernel`` checks before and after ``exec_kernel.run``;
++  * ``LeaseBoundTaskGraph`` checks before ``TaskGraphEngine.execute_node``.
++"""
++
++from __future__ import annotations
++
++import hashlib
++import json
++import os
++import time
++from pathlib import Path
++from typing import Any, Dict, List, Optional, Sequence
++
++from ..research_ops import ResearchOpsError, ResourceLeaseManager, _exclusive_lockfile
++from .lease_contract import (
++    LeaseError,
++    LeaseRecord,
++    on_lease_loss,
++    write_with_token,
++)
++from .lease_contract import (
++    cancel as cancel_record,
++)
++from .lease_contract import (
++    heartbeat as heartbeat_record,
++)
++from .lease_contract import (
++    reconcile as reconcile_record,
++)
++from .lease_contract import (
++    transfer as transfer_record,
++)
++
++SCHEMA = "osiris.subagent-leases/v1"
++DEFAULT_HEARTBEAT_TIMEOUT_S = 60
++
++
++def _state_root(root: Any = None) -> Path:
++    if root is not None:
++        return Path(root).expanduser().resolve()
++    env = os.environ.get("OSIRIS_HOME")
++    return (Path(env).expanduser() if env else Path.home() / ".osiris").resolve()
++
++
++def _now(now_epoch_s: Optional[int] = None) -> int:
++    return int(time.time()) if now_epoch_s is None else int(now_epoch_s)
++
++
++class LeaseStore:
++    def __init__(self, state_root: Any = None, *, heartbeat_timeout_s: int = DEFAULT_HEARTBEAT_TIMEOUT_S) -> None:
++        self.root = _state_root(state_root)
++        self.run_dir = self.root / "run"
++        self.path = self.run_dir / "subagent_leases.json"
++        self._lock_path = self.run_dir / "subagent_leases.lock"
++        if not isinstance(heartbeat_timeout_s, int) or heartbeat_timeout_s <= 0:
++            raise LeaseError("BAD_HEARTBEAT_TIMEOUT", "heartbeat_timeout_s must be positive")
++        self.heartbeat_timeout_s = heartbeat_timeout_s
++
++    # ---------------------------------------------------------------- persistence
++
++    def _load(self) -> List[Dict[str, Any]]:
++        if not self.path.is_file():
++            return []
++        try:
++            raw = json.loads(self.path.read_text(encoding="utf-8"))
++        except (OSError, ValueError) as exc:
++            raise LeaseError("CORRUPT_LEASE_STORE", f"cannot read {self.path}: {exc}") from None
++        records = raw.get("records", []) if isinstance(raw, dict) else []
++        if not isinstance(records, list):
++            raise LeaseError("CORRUPT_LEASE_STORE", "records must be a list")
++        cleaned = [dict(item) for item in records if isinstance(item, dict)]
++        if len(cleaned) != len(records):
++            raise LeaseError("CORRUPT_LEASE_STORE", "a lease record is not an object")
++        self._validate_records(cleaned)
++        return cleaned
++
++    @staticmethod
++    def _validate_records(records: Sequence[Dict[str, Any]]) -> None:
++        lease_ids = set()
++        tokens = set()
++        for item in records:
++            lease_id = item.get("lease_id")
++            token = item.get("fencing_token")
++            if not isinstance(lease_id, str) or not lease_id:
++                raise LeaseError("CORRUPT_LEASE_STORE", "a lease record has no lease_id")
++            if lease_id in lease_ids:
++                raise LeaseError("CORRUPT_LEASE_STORE", f"duplicate lease_id {lease_id!r}")
++            lease_ids.add(lease_id)
++            if not isinstance(token, int) or isinstance(token, bool) or token <= 0:
++                raise LeaseError("CORRUPT_LEASE_STORE", f"lease {lease_id!r} has a bad token")
++            key = (item.get("task_id"), token)
++            if key in tokens:
++                raise LeaseError("CORRUPT_LEASE_STORE", f"duplicate fencing token {token} for {key[0]!r}")
++            tokens.add(key)
++
++    def _save(self, records: List[Dict[str, Any]]) -> None:
++        self.run_dir.mkdir(parents=True, exist_ok=True)
++        payload = {"schema": SCHEMA, "records": records, "updated_epoch_s": _now()}
++        tmp = self.run_dir / (".subagent_leases." + str(os.getpid()) + ".tmp")
++        data = json.dumps(payload, sort_keys=True, indent=2) + "\n"
++        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
++        with os.fdopen(fd, "w", encoding="utf-8") as handle:
++            handle.write(data)
++            handle.flush()
++            os.fsync(handle.fileno())
++        os.replace(tmp, self.path)
++
++    def _mutate(self, fn: Any) -> Any:
++        self.run_dir.mkdir(parents=True, exist_ok=True)
++        with _exclusive_lockfile(self._lock_path):
++            records = self._load()
++            outcome = fn(records)
++            self._save(records)
++            return outcome
++
++    # ---------------------------------------------------------------- queries
++
++    def get(self, lease_id: str) -> LeaseRecord:
++        for item in self._load():
++            if item.get("lease_id") == lease_id:
++                return LeaseRecord.from_dict(item)
++        raise LeaseError("NO_LEASE", f"no lease {lease_id!r}")
++
++    def records(self) -> List[Dict[str, Any]]:
++        return self._load()
++
++    # ---------------------------------------------------------------- lifecycle
++
++    def acquire(self, *, task_id: str, worker_id: str, agent_id: str, node: str, substrate: str,
++                source_revision: str, policy_sha256: str, grant_digest: str, intent_digest: str,
++                worktree: str, ttl_s: int, spawn_budget: int = 1, memory_budget_mb: int = 512,
++                output_budget_bytes: int = 1_048_576, wall_budget_ms: int = 300_000,
++                now_epoch_s: Optional[int] = None, parent_lease_id: str = "") -> Dict[str, Any]:
++        """Acquire a logical lease. The caller cannot choose its token or state."""
++        now = _now(now_epoch_s)
++        if ttl_s <= 0:
++            raise LeaseError("BAD_TTL", "ttl_s must be positive")
++
++        def mutate(records: List[Dict[str, Any]]) -> Dict[str, Any]:
++            active = [r for r in records
++                      if r.get("task_id") == task_id and r.get("state") == "ACTIVE"
++                      and int(r.get("expires_epoch_s", 0)) > now]
++            if active:
++                current = LeaseRecord.from_dict(active[0])
++                if current.worker_id == worker_id:
++                    return {"record": current.to_dict(), "idempotent": True}
++                raise LeaseError("LEASE_HELD", f"task {task_id!r} is held by {current.worker_id!r}")
++            tokens = [int(r.get("fencing_token", 0)) for r in records if r.get("task_id") == task_id]
++            previous = max(tokens) if tokens else 0
++            prior = [r for r in records if r.get("task_id") == task_id]
++            parent = prior[-1].get("lease_id", "") if prior else ""
++            record = LeaseRecord(
++                schema="osiris.subagent-lease/v1",
++                lease_id="lease-" + hashlib.sha256(
++                    f"{task_id}:{worker_id}:{now}:{previous + 1}".encode("utf-8")).hexdigest()[:16],
++                task_id=task_id, worker_id=worker_id, agent_id=agent_id,
++                node=node, substrate=substrate, source_revision=source_revision,
++                policy_sha256=policy_sha256, grant_digest=grant_digest, intent_digest=intent_digest,
++                fencing_token=previous + 1, parent_fencing_token=previous,
++                issued_epoch_s=now, heartbeat_epoch_s=now, expires_epoch_s=now + ttl_s,
++                spawn_budget=spawn_budget, memory_budget_mb=memory_budget_mb,
++                output_budget_bytes=output_budget_bytes, wall_budget_ms=wall_budget_ms,
++                worktree=worktree, state="ACTIVE", cancellation_requested=False,
++                cancellation_reason="", reconciliation_id="", reconciliation_evidence_sha256="",
++                parent_lease_id=parent_lease_id or parent,
++            )
++            records.append(record.to_dict())
++            return {"record": record.to_dict(), "idempotent": False}
++
++        return self._mutate(mutate)
++
++    def heartbeat(self, lease_id: str, *, fencing_token: int, extend_s: int,
++                  now_epoch_s: Optional[int] = None) -> LeaseRecord:
++        now = _now(now_epoch_s)
++
++        def mutate(records: List[Dict[str, Any]]) -> LeaseRecord:
++            for index, item in enumerate(records):
++                if item.get("lease_id") == lease_id:
++                    renewed = heartbeat_record(LeaseRecord.from_dict(item), fencing_token=fencing_token,
++                                               now_epoch_s=now, extend_s=extend_s)
++                    records[index] = renewed.to_dict()
++                    return renewed
++            raise LeaseError("NO_LEASE", f"no lease {lease_id!r}")
++
++        return self._mutate(mutate)
++
++    def transfer(self, lease_id: str, *, new_token: int, worker_id: str, agent_id: str,
++                 now_epoch_s: Optional[int] = None) -> LeaseRecord:
++        now = _now(now_epoch_s)
++
++        def mutate(records: List[Dict[str, Any]]) -> LeaseRecord:
++            for index, item in enumerate(records):
++                if item.get("lease_id") == lease_id:
++                    taken = transfer_record(LeaseRecord.from_dict(item), new_token=new_token,
++                                            worker_id=worker_id, agent_id=agent_id, now_epoch_s=now)
++                    records[index] = taken.to_dict()
++                    return taken
++            raise LeaseError("NO_LEASE", f"no lease {lease_id!r}")
++
++        return self._mutate(mutate)
++
++    def cancel(self, lease_id: str, *, reason: str, now_epoch_s: Optional[int] = None) -> LeaseRecord:
++        now = _now(now_epoch_s)
++
++        def mutate(records: List[Dict[str, Any]]) -> LeaseRecord:
++            for index, item in enumerate(records):
++                if item.get("lease_id") == lease_id:
++                    cancelled = cancel_record(LeaseRecord.from_dict(item), reason=reason, now_epoch_s=now)
++                    records[index] = cancelled.to_dict()
++                    return cancelled
++            raise LeaseError("NO_LEASE", f"no lease {lease_id!r}")
++
++        return self._mutate(mutate)
++
++    def complete(self, lease_id: str, *, fencing_token: int, outcome: str,
++                 evidence_sha256: str, now_epoch_s: Optional[int] = None) -> LeaseRecord:
++        now = _now(now_epoch_s)
++
++        def mutate(records: List[Dict[str, Any]]) -> LeaseRecord:
++            for index, item in enumerate(records):
++                if item.get("lease_id") == lease_id:
++                    record = LeaseRecord.from_dict(item)
++                    write_with_token(record, fencing_token=fencing_token, now_epoch_s=now)
++                    data = record.to_dict()
++                    data.update(state="RELEASED", last_outcome=outcome,
++                                last_outcome_evidence_sha256=evidence_sha256,
++                                heartbeat_epoch_s=max(record.heartbeat_epoch_s, now))
++                    done = LeaseRecord(**data)
++                    records[index] = done.to_dict()
++                    return done
++            raise LeaseError("NO_LEASE", f"no lease {lease_id!r}")
++
++        return self._mutate(mutate)
++
++    def check_writer(self, lease_id: str, *, fencing_token: int,
++                     now_epoch_s: Optional[int] = None) -> LeaseRecord:
++        record = self.get(lease_id)
++        write_with_token(record, fencing_token=fencing_token, now_epoch_s=_now(now_epoch_s))
++        return record
++
++    def fenced_mutation(self, lease_id: str, *, fencing_token: int,
++                        now_epoch_s: Optional[int], mutate: Any) -> Any:
++        """Validate the token and run ``mutate(record)`` while holding the store lock.
++
++        A transfer, cancel or recovery cannot interleave between validation and the
++        mutation. The mutation is the protected resource boundary.
++        """
++        now = _now(now_epoch_s)
++
++        def op(records: List[Dict[str, Any]]) -> Any:
++            for item in records:
++                if item.get("lease_id") == lease_id:
++                    record = LeaseRecord.from_dict(item)
++                    write_with_token(record, fencing_token=fencing_token, now_epoch_s=now)
++                    return mutate(record)
++            raise LeaseError("NO_LEASE", f"no lease {lease_id!r}")
++
++        return self._mutate(op)
++
++    def recover(self, *, now_epoch_s: Optional[int] = None) -> int:
++        """Expire silent ACTIVE leases into UNKNOWN/RECONCILING. Never into FAILED."""
++        now = _now(now_epoch_s)
++
++        def mutate(records: List[Dict[str, Any]]) -> int:
++            changed = 0
++            for index, item in enumerate(records):
++                if item.get("state") != "ACTIVE":
++                    continue
++                record = LeaseRecord.from_dict(item)
++                expired = now >= record.expires_epoch_s
++                silent = now - record.heartbeat_epoch_s > self.heartbeat_timeout_s
++                if expired or silent:
++                    lost = on_lease_loss(record, now_epoch_s=now, effects_uncertain=True,
++                                         reconciliation_available=True)
++                    records[index] = lost.to_dict()
++                    changed += 1
++            return changed
++
++        return self._mutate(mutate)
++
++    def reconcile(self, lease_id: str, *, outcome: str, evidence_sha256: str,
++                  now_epoch_s: Optional[int] = None) -> LeaseRecord:
++        now = _now(now_epoch_s)
++
++        def mutate(records: List[Dict[str, Any]]) -> LeaseRecord:
++            for index, item in enumerate(records):
++                if item.get("lease_id") == lease_id:
++                    done = reconcile_record(LeaseRecord.from_dict(item), outcome=outcome,
++                                            evidence_sha256=evidence_sha256, now_epoch_s=now)
++                    records[index] = done.to_dict()
++                    return done
++            raise LeaseError("NO_LEASE", f"no lease {lease_id!r}")
++
++        return self._mutate(mutate)
++
++    def attenuate(self, parent_lease_id: str, *, fencing_token: int, task_id: str, worker_id: str,
++                  agent_id: str, ttl_s: int, spawn_budget: int, memory_budget_mb: int,
++                  output_budget_bytes: int, wall_budget_ms: int,
++                  now_epoch_s: Optional[int] = None) -> Dict[str, Any]:
++        """Create a child lease whose budgets cannot exceed the parent's remaining authority."""
++        now = _now(now_epoch_s)
++        parent = self.check_writer(parent_lease_id, fencing_token=fencing_token, now_epoch_s=now)
++        if parent.spawn_budget < 2:
++            raise LeaseError("SPAWN_BUDGET_EXHAUSTED", "the parent has no child slot")
++        if spawn_budget > parent.spawn_budget - 1:
++            raise LeaseError("BUDGET_ATTENUATION", "child spawn_budget exceeds the parent")
++        for name, value, limit in (("memory_budget_mb", memory_budget_mb, parent.memory_budget_mb),
++                                   ("output_budget_bytes", output_budget_bytes, parent.output_budget_bytes),
++                                   ("wall_budget_ms", wall_budget_ms, parent.wall_budget_ms)):
++            if value > limit:
++                raise LeaseError("BUDGET_ATTENUATION", f"child {name} exceeds the parent")
++        return self.acquire(
++            task_id=task_id, worker_id=worker_id, agent_id=agent_id,
++            node=parent.node, substrate=parent.substrate, source_revision=parent.source_revision,
++            policy_sha256=parent.policy_sha256, grant_digest=parent.grant_digest,
++            intent_digest=parent.intent_digest, worktree=parent.worktree, ttl_s=ttl_s,
++            spawn_budget=spawn_budget, memory_budget_mb=memory_budget_mb,
++            output_budget_bytes=output_budget_bytes, wall_budget_ms=wall_budget_ms,
++            now_epoch_s=now, parent_lease_id=parent_lease_id,
++        )
++
++
++class FencedFileWriter:
++    """Atomic writes gated by the lease's current fencing token.
++
++    Validation and the write happen under the store lock, so a transfer cannot interleave
++    between the two.
++    """
++
++    def __init__(self, store: LeaseStore, root: Any) -> None:
++        self.store = store
++        self.root = Path(root).expanduser().resolve()
++
++    def write(self, *, lease_id: str, fencing_token: int, path: Any, data: bytes,
++              now_epoch_s: Optional[int] = None) -> Dict[str, Any]:
++        target = Path(path).expanduser().resolve()
++        if target != self.root and self.root not in target.parents:
++            raise LeaseError("OUTSIDE_ROOT", f"{target} is outside {self.root}")
++
++        def mutate(_record: Any) -> Dict[str, Any]:
++            _atomic_write(target, data)
++            return {"path": str(target), "sha256": hashlib.sha256(data).hexdigest()}
++
++        return self.store.fenced_mutation(lease_id, fencing_token=fencing_token,
++                                          now_epoch_s=now_epoch_s, mutate=mutate)
++
++
++class FencedArtifactPromotion:
++    """Promote a staged subprocess output into authoritative state under the current token.
++
++    A subprocess cannot fence its own writes. It writes to a staging directory; only this
++    fenced promotion moves the bytes into the protected root, and a stale token is refused.
++    """
++
++    def __init__(self, store: LeaseStore, root: Any) -> None:
++        self.store = store
++        self.root = Path(root).expanduser().resolve()
++
++    def promote(self, *, lease_id: str, fencing_token: int, staging_path: Any, target_path: Any,
++                now_epoch_s: Optional[int] = None) -> Dict[str, Any]:
++        staging = Path(staging_path).expanduser().resolve()
++        target = Path(target_path).expanduser().resolve()
++        if target != self.root and self.root not in target.parents:
++            raise LeaseError("OUTSIDE_ROOT", f"{target} is outside {self.root}")
++        if not staging.is_file():
++            raise LeaseError("NO_STAGING", f"staging file {staging} does not exist")
++        data = staging.read_bytes()
++
++        def mutate(_record: Any) -> Dict[str, Any]:
++            _atomic_write(target, data)
++            return {"path": str(target), "sha256": hashlib.sha256(data).hexdigest()}
++
++        result = self.store.fenced_mutation(lease_id, fencing_token=fencing_token,
++                                            now_epoch_s=now_epoch_s, mutate=mutate)
++        staging.unlink()
++        return result
++
++
++def _atomic_write(target: Path, data: bytes) -> None:
++    target.parent.mkdir(parents=True, exist_ok=True)
++    tmp = target.with_suffix(target.suffix + ".lease-tmp")
++    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
++    with os.fdopen(fd, "wb") as handle:
++        handle.write(data)
++        handle.flush()
++        os.fsync(handle.fileno())
++    os.replace(tmp, target)
++
++
++class LeaseBoundKernel:
++    """Run the execution kernel only while the lease is current; a lost lease is UNKNOWN."""
++
++    def __init__(self, store: LeaseStore, *, resource_leases: Optional[ResourceLeaseManager] = None) -> None:
++        self.store = store
++        self.resource_leases = resource_leases
++
++    def run(self, *, lease_id: str, fencing_token: int, now_epoch_s: Optional[int] = None,
++            workload: Optional[str] = None, workload_ttl_s: int = 900, **kernel_kwargs: Any) -> Dict[str, Any]:
++        from .. import exec_kernel
++
++        self.store.check_writer(lease_id, fencing_token=fencing_token, now_epoch_s=now_epoch_s)
++        lease_ctx = None
++        if workload:
++            manager = self.resource_leases or ResourceLeaseManager(osiris_home=self.store.root)
++            try:
++                lease_ctx = manager.lease(workload, holder=lease_id, ttl_seconds=workload_ttl_s)
++                lease_ctx.__enter__()
++            except ResearchOpsError as exc:
++                return {"lease_state": "LEASE_DENIED", "result": None, "reason": str(exc)}
++        try:
++            result = exec_kernel.run(**kernel_kwargs)
++        finally:
++            if lease_ctx is not None:
++                lease_ctx.__exit__(None, None, None)
++        try:
++            self.store.check_writer(lease_id, fencing_token=fencing_token, now_epoch_s=now_epoch_s)
++        except LeaseError as exc:
++            return {"lease_state": "UNKNOWN", "result": result,
++                    "reason": f"lease changed during the effect: {exc.code}", "retry": False}
++        return {"lease_state": "ACTIVE", "result": result, "retry": True}
++
++
++class LeaseBoundTaskGraph:
++    """Check the lease before dispatching a task-graph node; never retry on a lost lease."""
++
++    def __init__(self, engine: Any, store: LeaseStore) -> None:
++        self.engine = engine
++        self.store = store
++
++    def execute_node(self, graph_id: str, node_id: str, *, lease_id: str, fencing_token: int,
++                     now_epoch_s: Optional[int] = None, **kwargs: Any) -> Dict[str, Any]:
++        self.store.check_writer(lease_id, fencing_token=fencing_token, now_epoch_s=now_epoch_s)
++        result = self.engine.execute_node(graph_id, node_id, **kwargs)
++        try:
++            self.store.check_writer(lease_id, fencing_token=fencing_token, now_epoch_s=now_epoch_s)
++        except LeaseError as exc:
++            return {"lease_state": "UNKNOWN", "result": result,
++                    "reason": f"lease changed during execute_node: {exc.code}", "retry": False}
++        return {"lease_state": "ACTIVE", "result": result, "retry": True}
++
++
++class LeaseBoundWorkPackage:
++    """Check the lease around a work-package operation; a lost lease is UNKNOWN, not retried."""
++
++    def __init__(self, registry: Any, store: LeaseStore) -> None:
++        self.registry = registry
++        self.store = store
++
++    def run(self, task_id: str, name: str, argv: Any, *, lease_id: str, fencing_token: int,
++            now_epoch_s: Optional[int] = None, **kwargs: Any) -> Dict[str, Any]:
++        self.store.check_writer(lease_id, fencing_token=fencing_token, now_epoch_s=now_epoch_s)
++        result = self.registry.run_and_record(task_id, name, argv, **kwargs)
++        try:
++            self.store.check_writer(lease_id, fencing_token=fencing_token, now_epoch_s=now_epoch_s)
++        except LeaseError as exc:
++            return {"lease_state": "UNKNOWN", "status": "UNKNOWN", "registry_result": result,
++                    "reason": f"lease changed during the operation: {exc.code}", "retry": False}
++        return {"lease_state": "ACTIVE", "status": result.get("status"), "registry_result": result,
++                "retry": True}
+diff --git a/osiris_cli/orchestration/inference_gateway.py b/osiris_cli/orchestration/inference_gateway.py
+new file mode 100644
+index 00000000..d736d4e4
+--- /dev/null
++++ b/osiris_cli/orchestration/inference_gateway.py
+@@ -0,0 +1,352 @@
++"""One inference-admission boundary: capability, provider identity, eligibility and egress.
++
++This is not a second router. A broker evaluates trusted observations and the existing
++``model_eligibility`` contract, then signs a short-lived admission token. The gateway
++consumes that token and performs exactly one call. A caller cannot mint an ``ELIGIBLE``
++object and use it as authorization: without the broker's secret it cannot produce a valid
++token, and a token is bound to the provider, endpoint, model digest, task family,
++capability, resource limits and egress policy.
++
++Capability classes resolve the qualification deadlock:
++  DISCOVERY      list installed models; no inference
++  QUALIFICATION  bounded synthetic prompts; installation + service evidence
++  BENCHMARK      frozen manifest; inference readiness
++  OPERATIONAL    task-family inference; benchmarked evidence
++  PROMOTION      operator decision; never issued to a model or agent
++
++The module is offline: no socket, no subprocess, no file write. It calls only the callable
++the caller supplies, after admission.
++"""
++
++from __future__ import annotations
++
++import hashlib
++import hmac
++import os
++import time
++from dataclasses import dataclass, fields
++from typing import Any, Callable, Dict, List, Mapping, MutableSet, Optional, Sequence, Tuple
++from urllib.parse import urlsplit
++
++from .model_eligibility import (
++    TASK_FAMILIES,
++    Observation,
++    evaluate,
++)
++
++SCHEMA = "osiris.inference-admission/v1"
++AUDIT_SCHEMA = "osiris.inference-dispatch/v1"
++CAPABILITIES = ("DISCOVERY", "QUALIFICATION", "BENCHMARK", "OPERATIONAL", "PROMOTION")
++CAPABILITY_REQUIRED_STATE = {
++    "DISCOVERY": "INSTALLED",
++    "QUALIFICATION": "SERVICE_UP",
++    "BENCHMARK": "INFERENCE_READY",
++    "OPERATIONAL": "BENCHMARKED",
++    "PROMOTION": "BENCHMARKED",
++}
++MAX_TOKEN_TTL_S = 120
++DEFAULT_MAX_TOKENS = 2048
++DEFAULT_MAX_WALL_S = 300
++_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
++_AGENT_PRINCIPALS = ("model", "agent", "skill", "claude_code")
++
++
++class AdmissionError(ValueError):
++    def __init__(self, code: str, message: str):
++        super().__init__(f"{code}: {message}")
++        self.code = code
++        self.message = message
++
++
++def _sha256(data: bytes) -> str:
++    return hashlib.sha256(data).hexdigest()
++
++
++def _loopback(endpoint: str) -> bool:
++    try:
++        host = urlsplit(endpoint).hostname
++    except ValueError:
++        return False
++    return host in _LOOPBACK
++
++
++@dataclass(frozen=True)
++class AdmissionRequest:
++    capability: str
++    provider: str
++    endpoint: str
++    model: str
++    digest: str
++    task_family: str
++    max_tokens: int
++    max_wall_s: int
++    cloud_allowed: bool = False
++    manifest_sha256: str = ""
++
++    def __post_init__(self) -> None:
++        if self.capability not in CAPABILITIES:
++            raise AdmissionError("BAD_CAPABILITY", f"capability must be one of {CAPABILITIES}")
++        if not isinstance(self.provider, str) or not self.provider.strip():
++            raise AdmissionError("BAD_PROVIDER", "provider must be non-empty")
++        if self.provider != "ollama":
++            raise AdmissionError("EGRESS_DENIED", "this gateway admits local Ollama only")
++        if not isinstance(self.endpoint, str) or not self.endpoint.strip():
++            raise AdmissionError("BAD_ENDPOINT", "endpoint must be non-empty")
++        if not isinstance(self.model, str) or not self.model.strip():
++            raise AdmissionError("BAD_MODEL", "model must be non-empty")
++        if not isinstance(self.digest, str) or not self.digest.strip():
++            raise AdmissionError("BAD_DIGEST", "digest must be non-empty")
++        if self.task_family and self.task_family not in TASK_FAMILIES:
++            raise AdmissionError("BAD_TASK_FAMILY", f"unknown task family {self.task_family!r}")
++        if self.capability == "DISCOVERY":
++            if not _loopback(self.endpoint):
++                raise AdmissionError("EGRESS_DENIED", "discovery is loopback only")
++        elif not self.digest.strip():
++            raise AdmissionError("BAD_DIGEST", "inference needs a model digest")
++        if self.capability in ("BENCHMARK", "PROMOTION"):
++            if not (len(self.manifest_sha256) == 64 and all(c in "0123456789abcdef" for c in self.manifest_sha256)):
++                raise AdmissionError("BAD_MANIFEST", "this capability needs a frozen manifest SHA-256")
++        if self.max_tokens <= 0 or self.max_wall_s <= 0:
++            raise AdmissionError("BAD_BUDGET", "max_tokens and max_wall_s must be positive")
++        if self.cloud_allowed:
++            raise AdmissionError("EGRESS_DENIED", "cloud egress is not admitted in this gateway")
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {f.name: getattr(self, f.name) for f in fields(self)}
++
++
++@dataclass(frozen=True)
++class AdmissionToken:
++    schema: str
++    token_id: str
++    capability: str
++    provider: str
++    endpoint: str
++    model: str
++    digest: str
++    task_family: str
++    max_tokens: int
++    max_wall_s: int
++    cloud_allowed: bool
++    manifest_sha256: str
++    issued_epoch_s: int
++    expires_epoch_s: int
++    evidence_sha256: str
++    signature: str
++
++    def body(self) -> Dict[str, Any]:
++        return {
++            "schema": self.schema, "token_id": self.token_id, "capability": self.capability,
++            "provider": self.provider, "endpoint": self.endpoint, "model": self.model,
++            "digest": self.digest, "task_family": self.task_family,
++            "max_tokens": self.max_tokens, "max_wall_s": self.max_wall_s,
++            "cloud_allowed": self.cloud_allowed, "manifest_sha256": self.manifest_sha256,
++            "issued_epoch_s": self.issued_epoch_s, "expires_epoch_s": self.expires_epoch_s,
++            "evidence_sha256": self.evidence_sha256,
++        }
++
++    def to_dict(self) -> Dict[str, Any]:
++        return dict(self.body(), signature=self.signature)
++
++
++class AdmissionBroker:
++    """Evaluate observations and policy, then sign one short-lived admission token."""
++
++    def __init__(self, secret: bytes, *, max_tokens: int = DEFAULT_MAX_TOKENS,
++                 max_wall_s: int = DEFAULT_MAX_WALL_S, token_ttl_s: int = MAX_TOKEN_TTL_S) -> None:
++        if not isinstance(secret, (bytes, bytearray)) or len(secret) < 32:
++            raise AdmissionError("BAD_SECRET", "the broker secret must be at least 32 bytes")
++        if token_ttl_s <= 0 or token_ttl_s > MAX_TOKEN_TTL_S:
++            raise AdmissionError("BAD_TTL", f"token_ttl_s must be within 1..{MAX_TOKEN_TTL_S}")
++        self._secret = bytes(secret)
++        self.max_tokens = max_tokens
++        self.max_wall_s = max_wall_s
++        self.token_ttl_s = token_ttl_s
++        self._used: MutableSet[str] = set()
++
++    def _sign(self, body: Mapping[str, Any]) -> str:
++        from ..exec_kernel import canon
++
++        return hmac.new(self._secret, canon(body).encode("utf-8"), hashlib.sha256).hexdigest()
++
++    def issue(self, request: AdmissionRequest, observations: Sequence[Observation], *,
++              now_epoch_s: Optional[int] = None, operator_grant: Optional[Mapping[str, Any]] = None) -> AdmissionToken:
++        now = int(time.time()) if now_epoch_s is None else int(now_epoch_s)
++        if request.max_tokens > self.max_tokens or request.max_wall_s > self.max_wall_s:
++            raise AdmissionError("BUDGET_EXCEEDED", "the request exceeds the gateway budget")
++        if request.capability == "PROMOTION":
++            if not operator_grant or str(operator_grant.get("promoted_by") or "") in _AGENT_PRINCIPALS:
++                raise AdmissionError("PROMOTION_NOT_AUTHORIZED", "promotion needs an operator grant")
++            if not operator_grant.get("grant_id"):
++                raise AdmissionError("PROMOTION_NOT_AUTHORIZED", "promotion grant has no id")
++        required = CAPABILITY_REQUIRED_STATE[request.capability]
++        if request.capability == "DISCOVERY":
++            evidence = _sha256(b"discovery:" + request.endpoint.encode())
++        else:
++            verdict = evaluate(request.model, request.digest, request.task_family, observations,
++                               now_epoch_s=now, required_state=required)
++            if not verdict.eligible:
++                raise AdmissionError("NOT_ELIGIBLE", f"{verdict.outcome}: {'; '.join(verdict.reasons)}")
++            evidence = _sha256(
++                (verdict.evidence.get("installation", "") + ":" + verdict.evidence.get("service", "")
++                 + ":" + verdict.evidence.get("inference", "") + ":" + request.model + ":" + request.digest)
++                .encode("utf-8")
++            )
++        body = {
++            "schema": SCHEMA, "capability": request.capability, "provider": request.provider,
++            "endpoint": request.endpoint, "model": request.model, "digest": request.digest,
++            "task_family": request.task_family, "max_tokens": request.max_tokens,
++            "max_wall_s": request.max_wall_s, "cloud_allowed": False,
++            "manifest_sha256": request.manifest_sha256, "issued_epoch_s": now,
++            "expires_epoch_s": now + self.token_ttl_s, "evidence_sha256": evidence,
++        }
++        nonce = os.urandom(8).hex()
++        token_id = "adm-" + _sha256((canon_for_id(body) + nonce).encode("utf-8"))[:20]
++        body["token_id"] = token_id
++        token = AdmissionToken(schema=SCHEMA, token_id=token_id, capability=request.capability,
++                               provider=request.provider, endpoint=request.endpoint, model=request.model,
++                               digest=request.digest, task_family=request.task_family,
++                               max_tokens=request.max_tokens, max_wall_s=request.max_wall_s,
++                               cloud_allowed=False, manifest_sha256=request.manifest_sha256,
++                               issued_epoch_s=now, expires_epoch_s=now + self.token_ttl_s,
++                               evidence_sha256=evidence, signature="")
++        return AdmissionToken(**dict(token.to_dict(), signature=self._sign(token.body())))
++
++    def verify(self, token: AdmissionToken, request: AdmissionRequest, *,
++               now_epoch_s: Optional[int] = None) -> None:
++        if not isinstance(token, AdmissionToken) or token.schema != SCHEMA:
++            raise AdmissionError("BAD_TOKEN", "not an osiris inference-admission token")
++        expected = self._sign(token.body())
++        if not hmac.compare_digest(expected, token.signature):
++            raise AdmissionError("FORGED_TOKEN", "the token signature does not match")
++        now = int(time.time()) if now_epoch_s is None else int(now_epoch_s)
++        if now >= token.expires_epoch_s:
++            raise AdmissionError("TOKEN_EXPIRED", "the admission token has expired")
++        if token.token_id in self._used:
++            raise AdmissionError("TOKEN_REPLAYED", "the admission token was already used")
++        for field in ("capability", "provider", "endpoint", "model", "digest", "task_family",
++                      "max_tokens", "max_wall_s", "manifest_sha256"):
++            if getattr(token, field) != getattr(request, field):
++                raise AdmissionError("TOKEN_MISMATCH", f"{field} does not match the request")
++        if token.cloud_allowed or request.cloud_allowed:
++            raise AdmissionError("EGRESS_DENIED", "cloud egress is not admitted")
++        if token.max_tokens > self.max_tokens or token.max_wall_s > self.max_wall_s:
++            raise AdmissionError("BUDGET_EXCEEDED", "the token budget exceeds the gateway budget")
++
++    def consume(self, token: AdmissionToken, request: AdmissionRequest, *,
++                now_epoch_s: Optional[int] = None) -> Dict[str, Any]:
++        self.verify(token, request, now_epoch_s=now_epoch_s)
++        self._used.add(token.token_id)
++        return token.to_dict()
++
++
++class InferenceGateway:
++    """Consume one admission token, then make exactly one caller-supplied call."""
++
++    def __init__(self, broker: AdmissionBroker) -> None:
++        self.broker = broker
++
++    def dispatch(self, token: AdmissionToken, request: AdmissionRequest,
++                 call: Callable[[], Any], *, now_epoch_s: Optional[int] = None) -> Dict[str, Any]:
++        admitted = self.broker.consume(token, request, now_epoch_s=now_epoch_s)
++        t0 = time.monotonic()
++        try:
++            result = call()
++        except Exception as exc:  # noqa: BLE001 - recorded, never retried here
++            return {"schema": AUDIT_SCHEMA, "ok": False, "admission": admitted,
++                    "error": f"{type(exc).__name__}: {str(exc)[:300]}",
++                    "duration_ms": int((time.monotonic() - t0) * 1000)}
++        return {"schema": AUDIT_SCHEMA, "ok": True, "admission": admitted, "result": result,
++                "duration_ms": int((time.monotonic() - t0) * 1000)}
++
++
++QUALIFICATION_SCHEMA = "osiris.qualification-result/v1"
++
++
++class QualificationRunner:
++    """Run a frozen qualification manifest through the admission gateway.
++
++    It plans one QUALIFICATION token per prompt, sequentially, with the manifest's bounded
++    token/wall limits. It never downloads, never calls a cloud provider and never promotes.
++    """
++
++    def __init__(self, broker: AdmissionBroker, gateway: InferenceGateway) -> None:
++        self.broker = broker
++        self.gateway = gateway
++
++    @staticmethod
++    def _manifest(manifest: Mapping[str, Any]) -> Tuple[str, str, str, str, Sequence[Mapping[str, Any]]]:
++        if not isinstance(manifest, Mapping):
++            raise AdmissionError("BAD_MANIFEST", "the qualification manifest must be an object")
++        if manifest.get("schema") != "osiris.model-qualification/v1":
++            raise AdmissionError("BAD_MANIFEST", "not an osiris.model-qualification/v1 manifest")
++        if manifest.get("status") not in ("PREPARED_NOT_RUN", "RUNNING"):
++            raise AdmissionError("BAD_MANIFEST", "the manifest is not prepared for a run")
++        provider = str(manifest.get("provider", {}).get("runtime") or "")
++        endpoint = str(manifest.get("provider", {}).get("endpoint") or "")
++        if provider != "ollama" or not _loopback(endpoint):
++            raise AdmissionError("EGRESS_DENIED", "qualification is local Ollama only")
++        if manifest.get("provider", {}).get("cloud_allowed") is not False:
++            raise AdmissionError("EGRESS_DENIED", "cloud must be false")
++        if manifest.get("provider", {}).get("downloads") is not False:
++            raise AdmissionError("EGRESS_DENIED", "downloads must be false")
++        prompts = manifest.get("prompts")
++        if not isinstance(prompts, list) or not prompts:
++            raise AdmissionError("BAD_MANIFEST", "prompts must be a non-empty list")
++        for prompt in prompts:
++            if not isinstance(prompt, Mapping) or prompt.get("synthetic") is not True \
++                    or prompt.get("sensitive") is not False:
++                raise AdmissionError("BAD_MANIFEST", "every prompt must be synthetic and non-sensitive")
++        evaluator = str(manifest.get("evaluator_revision") or "")
++        if not evaluator:
++            raise AdmissionError("BAD_MANIFEST", "evaluator_revision is required")
++        return provider, endpoint, evaluator, str(manifest.get("task_manifest_sha256") or ""), prompts
++
++    def plan(self, manifest: Mapping[str, Any], *, model: str, digest: str, observations: Sequence[Observation],
++             task_family: str = "code", max_tokens: int = 128, max_wall_s: int = 120,
++             now_epoch_s: Optional[int] = None) -> List[Tuple[Mapping[str, Any], AdmissionRequest, AdmissionToken]]:
++        provider, endpoint, _evaluator, manifest_sha, prompts = self._manifest(manifest)
++        if not manifest_sha:
++            raise AdmissionError("BAD_MANIFEST", "task_manifest_sha256 is required")
++        planned = []
++        for prompt in prompts:
++            request = AdmissionRequest(capability="QUALIFICATION", provider=provider, endpoint=endpoint,
++                                       model=model, digest=digest, task_family=task_family,
++                                       max_tokens=max_tokens, max_wall_s=max_wall_s,
++                                       manifest_sha256=manifest_sha)
++            token = self.broker.issue(request, observations, now_epoch_s=now_epoch_s)
++            planned.append((prompt, request, token))
++        return planned
++
++    def run(self, manifest: Mapping[str, Any], *, model: str, digest: str,
++            observations: Sequence[Observation], call: Callable[[str], Mapping[str, Any]],
++            task_family: str = "code", max_tokens: int = 128, max_wall_s: int = 120,
++            now_epoch_s: Optional[int] = None) -> Dict[str, Any]:
++        planned = self.plan(manifest, model=model, digest=digest, observations=observations,
++                            task_family=task_family, max_tokens=max_tokens, max_wall_s=max_wall_s,
++                            now_epoch_s=now_epoch_s)
++        tasks = []
++        for prompt, request, token in planned:
++            out = self.gateway.dispatch(token, request, lambda text=prompt["text"]: call(text),
++                                        now_epoch_s=now_epoch_s)
++            result = out.get("result") or {}
++            identity = str(result.get("model") or "") if isinstance(result, Mapping) else ""
++            tasks.append({
++                "prompt_id": prompt.get("id"),
++                "ok": bool(out.get("ok")) and identity == model,
++                "admission_ok": out.get("ok"),
++                "model_identity": identity or None,
++                "duration_ms": out.get("duration_ms"),
++                "error": out.get("error"),
++                "telemetry": dict(result.get("telemetry") or {}) if isinstance(result, Mapping) else {},
++            })
++        return {"schema": QUALIFICATION_SCHEMA, "model": model, "digest": digest,
++                "evaluator_revision": manifest.get("evaluator_revision"),
++                "tasks": tasks, "complete": all(task["ok"] for task in tasks),
++                "promotion": False}
++
++
++def canon_for_id(body: Mapping[str, Any]) -> str:
++    import json
++
++    return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+diff --git a/tests/test_lease_runtime.py b/tests/test_lease_runtime.py
+new file mode 100644
+index 00000000..bc0f35e2
+--- /dev/null
++++ b/tests/test_lease_runtime.py
+@@ -0,0 +1,385 @@
++"""ACT-11: durable lease runtime, fencing boundaries, attenuation and recovery."""
++
++
++import pytest
++
++from osiris_cli import exec_kernel
++from osiris_cli.orchestration import lease_contract as lc
++from osiris_cli.orchestration import lease_runtime as lr
++
++H = "a" * 64
++REV = "5b20b122f16a5b6c25b8860d1f1378b3cef9afe8"
++
++
++def acquire(store, *, task="task-1", worker="w1", now=1000, ttl=100, spawn=2, worktree=None):
++    return store.acquire(
++        task_id=task, worker_id=worker, agent_id="agent-1", node="beta", substrate="wsl2",
++        source_revision=REV, policy_sha256=H, grant_digest="b" * 64, intent_digest="c" * 64,
++        worktree=worktree or str(store.root / "work" / task), ttl_s=ttl, spawn_budget=spawn,
++        now_epoch_s=now,
++    )
++
++
++def test_acquire_is_idempotent_for_the_same_worker_and_held_for_another(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    first = acquire(store)
++    assert first["record"]["state"] == "ACTIVE" and first["record"]["fencing_token"] == 1
++    again = acquire(store, now=1001)
++    assert again["idempotent"] is True and again["record"]["lease_id"] == first["record"]["lease_id"]
++    with pytest.raises(lc.LeaseError) as exc:
++        acquire(store, worker="w2", now=1002)
++    assert exc.value.code == "LEASE_HELD"
++
++
++def test_stale_token_is_refused_after_transfer(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    first = acquire(store)
++    lease_id = first["record"]["lease_id"]
++    taken = store.transfer(lease_id, new_token=2, worker_id="w2", agent_id="agent-2", now_epoch_s=1001)
++    assert taken.fencing_token == 2 and taken.parent_fencing_token == 1
++    with pytest.raises(lc.LeaseError) as exc:
++        store.check_writer(lease_id, fencing_token=1, now_epoch_s=1002)
++    assert exc.value.code == "STALE_FENCING_TOKEN"
++    store.check_writer(lease_id, fencing_token=2, now_epoch_s=1002)
++
++
++def test_heartbeat_extends_and_expired_lease_cannot_write(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store, ttl=10)["record"]["lease_id"]
++    renewed = store.heartbeat(lease_id, fencing_token=1, extend_s=50, now_epoch_s=1005)
++    assert renewed.expires_epoch_s == 1055
++    with pytest.raises(lc.LeaseError) as exc:
++        store.check_writer(lease_id, fencing_token=1, now_epoch_s=1056)
++    assert exc.value.code == "LEASE_EXPIRED"
++
++
++def test_cancel_is_terminal_and_blocks_writers(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++    cancelled = store.cancel(lease_id, reason="operator stopped it", now_epoch_s=1005)
++    assert cancelled.state == "CANCELLED"
++    with pytest.raises(lc.LeaseError) as exc:
++        store.check_writer(lease_id, fencing_token=1, now_epoch_s=1006)
++    assert exc.value.code == "LEASE_NOT_ACTIVE"
++    with pytest.raises(lc.LeaseError) as exc:
++        store.cancel(lease_id, reason="again", now_epoch_s=1007)
++    assert exc.value.code == "LEASE_TERMINAL"
++
++
++def test_a_silent_lease_recovers_to_reconciling_not_failed(tmp_path):
++    store = lr.LeaseStore(tmp_path, heartbeat_timeout_s=10)
++    lease_id = acquire(store, ttl=1000)["record"]["lease_id"]
++    assert store.recover(now_epoch_s=1011) == 1
++    lost = store.get(lease_id)
++    assert lost.state == "RECONCILING"
++    done = store.reconcile(lease_id, outcome="VERIFIED", evidence_sha256="d" * 64, now_epoch_s=1012)
++    assert done.state == "RECONCILED_VERIFIED" and done.last_outcome == "VERIFIED"
++
++
++def test_an_expired_lease_recovers_to_reconciling(tmp_path):
++    store = lr.LeaseStore(tmp_path, heartbeat_timeout_s=10_000)
++    lease_id = acquire(store, ttl=5)["record"]["lease_id"]
++    assert store.recover(now_epoch_s=1006) == 1
++    assert store.get(lease_id).state == "RECONCILING"
++
++
++def test_child_budgets_cannot_exceed_the_parent(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    parent = acquire(store, spawn=3)["record"]
++    child = store.attenuate(parent["lease_id"], fencing_token=parent["fencing_token"],
++                            task_id="task-child", worker_id="w3", agent_id="agent-3", ttl_s=5,
++                            spawn_budget=2, memory_budget_mb=256, output_budget_bytes=100,
++                            wall_budget_ms=1000, now_epoch_s=1001)
++    assert child["record"]["parent_lease_id"] == parent["lease_id"]
++    with pytest.raises(lc.LeaseError) as exc:
++        store.attenuate(parent["lease_id"], fencing_token=parent["fencing_token"],
++                        task_id="task-child-2", worker_id="w3", agent_id="agent-3", ttl_s=5,
++                        spawn_budget=3, memory_budget_mb=256, output_budget_bytes=100,
++                        wall_budget_ms=1000, now_epoch_s=1001)
++    assert exc.value.code == "BUDGET_ATTENUATION"
++
++
++def test_fenced_writer_refuses_stale_tokens_and_paths_outside_root(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++    root = tmp_path / "work"
++    writer = lr.FencedFileWriter(store, root)
++    result = writer.write(lease_id=lease_id, fencing_token=1, path=root / "a.txt", data=b"ok",
++                          now_epoch_s=1001)
++    assert result["sha256"] == __import__("hashlib").sha256(b"ok").hexdigest()
++    assert (root / "a.txt").read_bytes() == b"ok"
++    store.transfer(lease_id, new_token=2, worker_id="w2", agent_id="a2", now_epoch_s=1002)
++    with pytest.raises(lc.LeaseError) as exc:
++        writer.write(lease_id=lease_id, fencing_token=1, path=root / "b.txt", data=b"no",
++                     now_epoch_s=1003)
++    assert exc.value.code == "STALE_FENCING_TOKEN"
++    with pytest.raises(lc.LeaseError) as exc:
++        writer.write(lease_id=lease_id, fencing_token=2, path=tmp_path / "outside.txt", data=b"no",
++                     now_epoch_s=1003)
++    assert exc.value.code == "OUTSIDE_ROOT"
++
++
++def test_a_lease_lost_during_a_kernel_effect_is_unknown_and_not_retried(tmp_path, monkeypatch):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++
++    def fake_run(**kwargs):
++        store.transfer(lease_id, new_token=2, worker_id="w2", agent_id="a2", now_epoch_s=1001)
++        return {"exit_code": 0, "decision": "ALLOW"}
++
++    monkeypatch.setattr(exec_kernel, "run", fake_run)
++    out = lr.LeaseBoundKernel(store).run(lease_id=lease_id, fencing_token=1, now_epoch_s=1001,
++                                         req=None, confirm=None, journal=None)
++    assert out["lease_state"] == "UNKNOWN" and out["retry"] is False
++
++
++def test_task_graph_wrapper_refuses_a_stale_token_before_dispatch(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++    store.transfer(lease_id, new_token=2, worker_id="w2", agent_id="a2", now_epoch_s=1001)
++    calls = []
++
++    class Engine:
++        def execute_node(self, graph_id, node_id, **kwargs):
++            calls.append((graph_id, node_id))
++            return {"ok": True}
++
++    wrapper = lr.LeaseBoundTaskGraph(Engine(), store)
++    with pytest.raises(lc.LeaseError) as exc:
++        wrapper.execute_node("graph-1", "node-1", lease_id=lease_id, fencing_token=1, now_epoch_s=1002)
++    assert exc.value.code == "STALE_FENCING_TOKEN"
++    assert calls == []
++    out = wrapper.execute_node("graph-1", "node-1", lease_id=lease_id, fencing_token=2, now_epoch_s=1002)
++    assert out["lease_state"] == "ACTIVE" and calls == [("graph-1", "node-1")]
++
++
++def test_task_graph_wrapper_marks_a_lease_lost_during_dispatch_unknown(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++
++    class Engine:
++        def execute_node(self, graph_id, node_id, **kwargs):
++            store.transfer(lease_id, new_token=2, worker_id="w2", agent_id="a2", now_epoch_s=1001)
++            return {"ok": True}
++
++    out = lr.LeaseBoundTaskGraph(Engine(), store).execute_node(
++        "graph-1", "node-1", lease_id=lease_id, fencing_token=1, now_epoch_s=1001)
++    assert out["lease_state"] == "UNKNOWN" and out["retry"] is False
++
++
++def test_stale_completion_is_refused(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++    store.transfer(lease_id, new_token=2, worker_id="w2", agent_id="a2", now_epoch_s=1001)
++    with pytest.raises(lc.LeaseError) as exc:
++        store.complete(lease_id, fencing_token=1, outcome="VERIFIED", evidence_sha256="d" * 64,
++                       now_epoch_s=1002)
++    assert exc.value.code == "STALE_FENCING_TOKEN"
++    done = store.complete(lease_id, fencing_token=2, outcome="VERIFIED", evidence_sha256="d" * 64,
++                          now_epoch_s=1002)
++    assert done.state == "RELEASED" and done.last_outcome == "VERIFIED"
++
++
++def test_worker_restart_reconciles_the_old_lease_then_takes_over(tmp_path):
++    store = lr.LeaseStore(tmp_path, heartbeat_timeout_s=10)
++    old = acquire(store, worker="w1", ttl=1000)["record"]
++    store.recover(now_epoch_s=1011)
++    assert store.get(old["lease_id"]).state == "RECONCILING"
++    new = acquire(store, worker="w2", now=1012)["record"]
++    assert new["fencing_token"] == 2 and new["parent_lease_id"] == old["lease_id"]
++    with pytest.raises(lc.LeaseError) as exc:
++        store.complete(old["lease_id"], fencing_token=1, outcome="VERIFIED",
++                       evidence_sha256="d" * 64, now_epoch_s=1013)
++    assert exc.value.code == "LEASE_NOT_ACTIVE"
++
++
++def test_cancellation_wins_over_a_late_completion(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++    store.cancel(lease_id, reason="operator stopped it", now_epoch_s=1005)
++    with pytest.raises(lc.LeaseError) as exc:
++        store.complete(lease_id, fencing_token=1, outcome="VERIFIED", evidence_sha256="d" * 64,
++                       now_epoch_s=1006)
++    assert exc.value.code == "LEASE_NOT_ACTIVE"
++
++
++def test_concurrent_acquisition_has_exactly_one_winner(tmp_path):
++    import threading
++    from concurrent.futures import ThreadPoolExecutor
++
++    store = lr.LeaseStore(tmp_path)
++    barrier = threading.Barrier(2)
++
++    def contender(worker):
++        barrier.wait()
++        try:
++            out = acquire(store, worker=worker, now=1000)
++            return ("ok", worker, out["record"]["lease_id"])
++        except lc.LeaseError as exc:
++            return ("denied", worker, exc.code)
++
++    with ThreadPoolExecutor(max_workers=2) as pool:
++        results = list(pool.map(contender, ["w1", "w2"]))
++    assert sorted(item[0] for item in results) == ["denied", "ok"]
++    denied = [item for item in results if item[0] == "denied"][0]
++    assert denied[2] == "LEASE_HELD"
++
++
++def test_the_real_execution_kernel_runs_under_a_current_lease(tmp_path):
++    from osiris_cli.exec_kernel import CommandRequest, ExecJournal
++
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++    out = lr.LeaseBoundKernel(store).run(
++        lease_id=lease_id, fencing_token=1, now_epoch_s=1000,
++        req=CommandRequest(argv=("git", "--version"), cwd=str(tmp_path),
++                           origin="human", root=str(tmp_path)),
++        confirm=lambda *_a, **_k: True, journal=ExecJournal(tmp_path / "exec.jsonl"),
++    )
++    assert out["lease_state"] == "ACTIVE"
++    assert out["result"].decision in ("ALLOW", "ASK_APPROVED")
++    assert store.get(lease_id).state == "ACTIVE"
++
++
++def test_the_real_work_package_runs_under_a_current_lease(tmp_path):
++    from osiris_cli.exec_kernel import ExecJournal
++    from osiris_cli.research_ops import TaskCoordinator
++    from osiris_cli.work_packages import WorkPackageRegistry
++
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++    registry = WorkPackageRegistry(
++        TaskCoordinator(osiris_home=tmp_path / "home"),
++        exec_journal=ExecJournal(tmp_path / "exec.jsonl"),
++        artifacts_dir=tmp_path / "artifacts",
++    )
++    registry.ensure("T", wp_id="T", owner_role="repo_engineer", description="T",
++                    allowed_write_paths=["x"], repository="osiris-cli")
++    registry.update("T", status="IN_PROGRESS")
++    out = lr.LeaseBoundWorkPackage(registry, store).run(
++        "T", "version", ["git", "--version"], lease_id=lease_id, fencing_token=1,
++        now_epoch_s=1000, cwd=tmp_path, acceptance="exit 0", origin="human",
++        confirm=lambda *_a, **_k: True,
++    )
++    assert out["lease_state"] == "ACTIVE" and out["status"] == "PASSED"
++
++
++def test_a_work_package_that_loses_its_lease_is_unknown(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++
++    class Registry:
++        def run_and_record(self, *args, **kwargs):
++            store.transfer(lease_id, new_token=2, worker_id="w2", agent_id="a2", now_epoch_s=1001)
++            return {"status": "PASSED"}
++
++    out = lr.LeaseBoundWorkPackage(Registry(), store).run(
++        "T", "x", ["git", "--version"], lease_id=lease_id, fencing_token=1, now_epoch_s=1001)
++    assert out["status"] == "UNKNOWN" and out["lease_state"] == "UNKNOWN" and out["retry"] is False
++
++
++def test_a_stale_lease_is_refused_before_the_work_package_runs(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++    store.transfer(lease_id, new_token=2, worker_id="w2", agent_id="a2", now_epoch_s=1001)
++    calls = []
++
++    class Registry:
++        def run_and_record(self, *args, **kwargs):
++            calls.append(True)
++            return {"status": "PASSED"}
++
++    with pytest.raises(lc.LeaseError) as exc:
++        lr.LeaseBoundWorkPackage(Registry(), store).run(
++            "T", "x", ["git"], lease_id=lease_id, fencing_token=1, now_epoch_s=1002)
++    assert exc.value.code == "STALE_FENCING_TOKEN"
++    assert calls == []
++
++
++def test_fenced_mutation_blocks_a_transfer_until_the_write_completes(tmp_path):
++    import threading
++    import time
++
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++    order = []
++    started = threading.Event()
++    release = threading.Event()
++
++    def mutate(_record):
++        started.set()
++        release.wait(2)
++        order.append("write")
++
++    writer = threading.Thread(target=lambda: store.fenced_mutation(
++        lease_id, fencing_token=1, now_epoch_s=1000, mutate=mutate))
++    writer.start()
++    assert started.wait(1)
++
++    def transfer():
++        store.transfer(lease_id, new_token=2, worker_id="w2", agent_id="a2", now_epoch_s=1000)
++        order.append("transfer")
++
++    contender = threading.Thread(target=transfer)
++    contender.start()
++    time.sleep(0.1)
++    assert order == []          # the transfer cannot interleave with the protected write
++    release.set()
++    writer.join(2)
++    contender.join(2)
++    assert order == ["write", "transfer"]
++
++
++def test_fenced_artifact_promotion_refuses_a_stale_token(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store)["record"]["lease_id"]
++    root = tmp_path / "work"
++    staging = tmp_path / "stage.txt"
++    staging.write_bytes(b"staged")
++    promo = lr.FencedArtifactPromotion(store, root)
++    out = promo.promote(lease_id=lease_id, fencing_token=1, staging_path=staging,
++                        target_path=root / "a.txt", now_epoch_s=1000)
++    assert (root / "a.txt").read_bytes() == b"staged" and not staging.exists()
++    assert out["sha256"] == __import__("hashlib").sha256(b"staged").hexdigest()
++
++    staging2 = tmp_path / "stage2.txt"
++    staging2.write_bytes(b"stale")
++    store.transfer(lease_id, new_token=2, worker_id="w2", agent_id="a2", now_epoch_s=1001)
++    with pytest.raises(lc.LeaseError) as exc:
++        promo.promote(lease_id=lease_id, fencing_token=1, staging_path=staging2,
++                      target_path=root / "b.txt", now_epoch_s=1002)
++    assert exc.value.code == "STALE_FENCING_TOKEN"
++    assert not (root / "b.txt").exists()
++
++
++def test_a_corrupt_store_is_refused(tmp_path):
++    import json
++
++    store = lr.LeaseStore(tmp_path)
++    record = acquire(store)["record"]
++    store.path.write_text(json.dumps({"records": [record, record]}), encoding="utf-8")
++    with pytest.raises(lc.LeaseError) as exc:
++        store.get(record["lease_id"])
++    assert exc.value.code == "CORRUPT_LEASE_STORE"
++    store.path.write_text("{not json", encoding="utf-8")
++    with pytest.raises(lc.LeaseError) as exc:
++        store.records()
++    assert exc.value.code == "CORRUPT_LEASE_STORE"
++
++
++def test_tokens_remain_monotonic_across_store_instances(tmp_path):
++    first = lr.LeaseStore(tmp_path)
++    lease_id = acquire(first, worker="w1")["record"]["lease_id"]
++    first.cancel(lease_id, reason="restart", now_epoch_s=1001)
++    second = lr.LeaseStore(tmp_path)
++    record = acquire(second, worker="w2", now=1002)["record"]
++    assert record["fencing_token"] == 2 and record["parent_fencing_token"] == 1
++
++
++def test_an_expired_lease_cannot_enter_a_fenced_mutation(tmp_path):
++    store = lr.LeaseStore(tmp_path)
++    lease_id = acquire(store, ttl=5)["record"]["lease_id"]
++    with pytest.raises(lc.LeaseError) as exc:
++        store.fenced_mutation(lease_id, fencing_token=1, now_epoch_s=1006,
++                              mutate=lambda _record: None)
++    assert exc.value.code == "LEASE_EXPIRED"
+diff --git a/tests/test_model_dispatch_gate.py b/tests/test_model_dispatch_gate.py
+new file mode 100644
+index 00000000..1d199499
+--- /dev/null
++++ b/tests/test_model_dispatch_gate.py
+@@ -0,0 +1,137 @@
++"""ACT-10: governed model dispatch cannot omit eligibility.
++
++The low-level provider classes remain for tests and non-governed tools; the router is the
++governed path and now requires a context. Missing or malformed evidence is denied before a
++model is called.
++"""
++
++import inspect
++
++import pytest
++
++from osiris_cli.orchestration import council
++from osiris_cli.orchestration import model_eligibility as me
++from osiris_cli.orchestration import model_router as mr
++
++
++def obs(kind, model="gemma3:4b", digest="sha-gemma", at=1000, valid=True):
++    return me.Observation(kind=kind, model=model, digest=digest, observed_epoch_s=at,
++                          evidence_sha256="b" * 64, source="probe", valid=valid).to_dict()
++
++
++def context(*, cloud=False, now=1000, service_at=1000, service_valid=True):
++    return {
++        "observations": [
++            obs("installation"),
++            obs("service", at=service_at, valid=service_valid),
++            obs("inference"),
++        ],
++        "now_epoch_s": now,
++        "cloud_allowed": cloud,
++        "task_family": "code",
++    }
++
++
++def kit(installed=None):
++    calls = []
++
++    def call_ollama(model, system, prompt, max_tokens, temperature):
++        calls.append(model)
++        return {"text": "answer", "model": model}
++
++    return calls, {
++        "routes": {"AURA": ["ollama:gemma3:4b", "gemini"]},
++        "installed": lambda: installed if installed is not None else {"gemma3:4b": "sha-gemma"},
++        "call_ollama": call_ollama,
++        "call_gemini": lambda *a, **k: (_ for _ in ()).throw(AssertionError("cloud called")),
++    }
++
++
++def test_the_eligibility_parameter_is_required_not_optional():
++    parameter = inspect.signature(mr.route).parameters["eligibility"]
++    assert parameter.default is inspect.Parameter.empty
++    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
++
++
++def test_a_missing_context_is_denied_before_a_model_call():
++    calls, kw = kit()
++    with pytest.raises(mr.EligibilityContextError) as exc:
++        mr.route("AURA", "S", "P", eligibility=None, **kw)
++    assert exc.value.route["status"] == "ELIGIBILITY_INVALID"
++    assert exc.value.route["code"] == "ELIGIBILITY_REQUIRED"
++    assert calls == []
++
++
++def test_a_malformed_context_is_denied_before_a_model_call():
++    calls, kw = kit()
++    with pytest.raises(mr.EligibilityContextError) as exc:
++        mr.route("AURA", "S", "P", eligibility={"observations": []}, **kw)
++    assert exc.value.route["code"] == "ELIGIBILITY_MALFORMED"
++    assert calls == []
++
++
++def test_a_stale_service_denial_calls_no_model():
++    calls, kw = kit()
++    with pytest.raises(mr.RouteUnavailable) as exc:
++        mr.route("AURA", "S", "P", eligibility=context(now=1400, service_at=1000), **kw)
++    assert exc.value.route["status"] == "NO_ELIGIBLE_MODEL"
++    assert exc.value.route["attempts"][0]["status"] == "INELIGIBLE"
++    assert "STALE" in exc.value.route["attempts"][0]["reason"]
++    assert calls == []
++
++
++def test_a_failed_service_denial_calls_no_model():
++    calls, kw = kit()
++    with pytest.raises(mr.RouteUnavailable) as exc:
++        mr.route("AURA", "S", "P", eligibility=context(service_valid=False), **kw)
++    assert exc.value.route["status"] == "NO_ELIGIBLE_MODEL"
++    assert calls == []
++
++
++def test_the_context_cannot_widen_cloud_allowed_false():
++    calls, kw = kit(installed={})
++    with pytest.raises(mr.RouteUnavailable) as exc:
++        mr.route("AURA", "S", "P", cloud_allowed=False, eligibility=context(cloud=True), **kw)
++    assert exc.value.route["attempts"][1]["status"] == "NOT_PERMITTED"
++    assert calls == []
++
++
++def test_cloud_still_needs_both_the_caller_and_the_context():
++    calls, kw = kit(installed={})
++    kw["call_gemini"] = lambda *a, **k: {"text": "cloud", "model": "vertex:m"}
++    text, record = mr.route("AURA", "S", "P", cloud_allowed=True,
++                            eligibility=context(cloud=True), **kw)
++    assert text == "cloud" and record["left_device"] is True
++    with pytest.raises(mr.RouteUnavailable):
++        mr.route("AURA", "S", "P", cloud_allowed=True, eligibility=context(cloud=False), **kw)
++
++
++def test_the_council_default_path_fails_closed_without_a_context(tmp_path):
++    out = council.run_task("Plan a Bell baseline", receipts_path=str(tmp_path / "a.jsonl"), claims=[])
++    assert out["decision"] == "FAILED" and out["agents"] == []
++    assert out["authority"]["executed"] is False
++    assert out["failed_routes"]["AURA"]["status"] == "ELIGIBILITY_INVALID"
++
++
++def test_the_council_default_path_carries_the_context(tmp_path):
++    seen = []
++
++    def fake_route(role, system, prompt, *, cloud_allowed=False, eligibility=None, **kw):
++        seen.append((role, cloud_allowed, eligibility is not None))
++        text = "Reviewed.\nVERDICT: PROCEED" if role == "AIDEN" else f"{role} proposes a simulator run."
++        return text, {"policy": mr.POLICY_VERSION, "runtime": "ollama", "requested_model": "m",
++                      "resolved_model": "m", "resolved_digest": "d", "left_device": False,
++                      "fallback_used": False, "attempts": []}
++
++    import osiris_cli.orchestration.model_router as router
++    original = router.route
++    router.route = fake_route
++    try:
++        out = council.run_task("Plan", receipts_path=str(tmp_path / "b.jsonl"), claims=[],
++                               eligibility=context())
++    finally:
++        router.route = original
++    assert out["decision"] in ("APPROVED", "REVISED", "REJECTED", "QUARANTINED", "FAILED",
++                               "PENDING_HUMAN_APPROVAL")
++    assert [item[0] for item in seen] == ["AURA", "AIDEN", "IRIS"]
++    assert all(item[2] for item in seen)
+diff --git a/tests/test_inference_gateway.py b/tests/test_inference_gateway.py
+new file mode 100644
+index 00000000..38d454a4
+--- /dev/null
++++ b/tests/test_inference_gateway.py
+@@ -0,0 +1,268 @@
++"""ACT-17/18: one signed inference-admission boundary and capability classes."""
++
++import ast
++import os
++
++import pytest
++
++from osiris_cli.orchestration import inference_gateway as ig
++from osiris_cli.orchestration.model_eligibility import Observation
++
++BIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++MODEL = "gemma3:4b"
++DIGEST = "sha-gemma"
++ENDPOINT = "http://127.0.0.1:11434"
++SECRET = b"x" * 32
++
++
++def obs(kind, *, model=MODEL, digest=DIGEST, at=1000, **kw):
++    data = dict(kind=kind, model=model, digest=digest, observed_epoch_s=at,
++                evidence_sha256="b" * 64, source="probe")
++    data.update(kw)
++    if kind == "benchmark":
++        data.setdefault("verdict", "PASS")
++        data.setdefault("evaluator_revision", "bench-eval/1")
++        data.setdefault("task_manifest_sha256", "c" * 64)
++        data.setdefault("runner_sha256", "d" * 64)
++        data.setdefault("task_family", "code")
++        data.setdefault("sample_count", 5)
++        data.setdefault("passed_count", 4)
++    return Observation(**data)
++
++
++def qualification_obs():
++    return [obs("installation"), obs("service")]
++
++
++def operational_obs():
++    return qualification_obs() + [obs("inference"), obs("benchmark")]
++
++
++def request(capability="OPERATIONAL", **kw):
++    data = dict(capability=capability, provider="ollama", endpoint=ENDPOINT, model=MODEL,
++                digest=DIGEST, task_family="code", max_tokens=128, max_wall_s=30)
++    data.update(kw)
++    return ig.AdmissionRequest(**data)
++
++
++def broker():
++    return ig.AdmissionBroker(SECRET, max_tokens=2048, max_wall_s=300, token_ttl_s=60)
++
++
++def test_qualification_is_admitted_before_a_benchmark_but_operational_is_not():
++    b = broker()
++    token = b.issue(request("QUALIFICATION"), qualification_obs(), now_epoch_s=1000)
++    assert token.capability == "QUALIFICATION"
++    with pytest.raises(ig.AdmissionError) as exc:
++        b.issue(request("OPERATIONAL"), qualification_obs(), now_epoch_s=1000)
++    assert exc.value.code == "NOT_ELIGIBLE"
++    assert b.issue(request("OPERATIONAL"), operational_obs(), now_epoch_s=1000).capability == "OPERATIONAL"
++
++
++def test_benchmark_needs_inference_readiness_and_a_frozen_manifest():
++    b = broker()
++    with pytest.raises(ig.AdmissionError):
++        b.issue(request("BENCHMARK", manifest_sha256="c" * 64), qualification_obs(), now_epoch_s=1000)
++    ready = qualification_obs() + [obs("inference")]
++    token = b.issue(request("BENCHMARK", manifest_sha256="c" * 64), ready, now_epoch_s=1000)
++    assert token.manifest_sha256 == "c" * 64
++    with pytest.raises(ig.AdmissionError) as exc:
++        b.issue(request("BENCHMARK"), ready, now_epoch_s=1000)
++    assert exc.value.code == "BAD_MANIFEST"
++
++
++def test_promotion_needs_an_operator_grant():
++    b = broker()
++    with pytest.raises(ig.AdmissionError) as exc:
++        b.issue(request("PROMOTION", manifest_sha256="c" * 64), operational_obs(), now_epoch_s=1000)
++    assert exc.value.code == "PROMOTION_NOT_AUTHORIZED"
++    with pytest.raises(ig.AdmissionError):
++        b.issue(request("PROMOTION", manifest_sha256="c" * 64), operational_obs(), now_epoch_s=1000,
++                operator_grant={"promoted_by": "model", "grant_id": "g"})
++    token = b.issue(request("PROMOTION", manifest_sha256="c" * 64), operational_obs(), now_epoch_s=1000,
++                    operator_grant={"promoted_by": "operator", "grant_id": "g"})
++    assert token.capability == "PROMOTION"
++
++
++def test_cloud_and_remote_endpoints_are_refused():
++    with pytest.raises(ig.AdmissionError) as exc:
++        ig.AdmissionRequest(capability="OPERATIONAL", provider="gemini", endpoint="https://example.test",
++                            model=MODEL, digest=DIGEST, task_family="code", max_tokens=1, max_wall_s=1)
++    assert exc.value.code == "EGRESS_DENIED"
++    with pytest.raises(ig.AdmissionError) as exc:
++        ig.AdmissionRequest(capability="DISCOVERY", provider="ollama", endpoint="http://10.0.0.5:11434",
++                            model="*", digest="*", task_family="", max_tokens=1, max_wall_s=1)
++    assert exc.value.code == "EGRESS_DENIED"
++
++
++def test_a_token_from_another_broker_is_forged():
++    token = broker().issue(request("QUALIFICATION"), qualification_obs(), now_epoch_s=1000)
++    other = ig.AdmissionBroker(b"y" * 32)
++    with pytest.raises(ig.AdmissionError) as exc:
++        other.verify(token, request("QUALIFICATION"), now_epoch_s=1000)
++    assert exc.value.code == "FORGED_TOKEN"
++
++
++def test_a_tampered_token_is_forged():
++    b = broker()
++    token = b.issue(request("QUALIFICATION"), qualification_obs(), now_epoch_s=1000)
++    data = token.to_dict()
++    data["digest"] = "other"
++    tampered = ig.AdmissionToken(**data)
++    with pytest.raises(ig.AdmissionError) as exc:
++        b.verify(tampered, request("QUALIFICATION", digest="other"), now_epoch_s=1000)
++    assert exc.value.code == "FORGED_TOKEN"
++
++
++def test_a_token_is_bound_to_the_request():
++    b = broker()
++    token = b.issue(request("QUALIFICATION"), qualification_obs(), now_epoch_s=1000)
++    base = dict(capability="QUALIFICATION", provider="ollama", endpoint=ENDPOINT, model=MODEL,
++                digest=DIGEST, task_family="code", max_tokens=128, max_wall_s=30)
++    for field, value in (("model", "other"), ("digest", "other"), ("task_family", "claims"),
++                         ("max_tokens", 999), ("capability", "OPERATIONAL")):
++        data = dict(base)
++        data[field] = value
++        bad = ig.AdmissionRequest(**data)
++        with pytest.raises(ig.AdmissionError) as exc:
++            b.verify(token, bad, now_epoch_s=1000)
++        assert exc.value.code in ("TOKEN_MISMATCH", "NOT_ELIGIBLE", "TOKEN_EXPIRED")
++
++
++def test_a_token_is_one_time_and_expires():
++    b = broker()
++    token = b.issue(request("QUALIFICATION"), qualification_obs(), now_epoch_s=1000)
++    b.consume(token, request("QUALIFICATION"), now_epoch_s=1000)
++    with pytest.raises(ig.AdmissionError) as exc:
++        b.consume(token, request("QUALIFICATION"), now_epoch_s=1000)
++    assert exc.value.code == "TOKEN_REPLAYED"
++    fresh = b.issue(request("QUALIFICATION"), qualification_obs(), now_epoch_s=1000)
++    with pytest.raises(ig.AdmissionError) as exc:
++        b.verify(fresh, request("QUALIFICATION"), now_epoch_s=1060)
++    assert exc.value.code == "TOKEN_EXPIRED"
++
++
++def test_the_gateway_calls_once_and_records_the_admission():
++    b = broker()
++    gateway = ig.InferenceGateway(b)
++    token = b.issue(request("QUALIFICATION"), qualification_obs(), now_epoch_s=1000)
++    calls = []
++
++    def call():
++        calls.append(True)
++        return "answer"
++
++    out = gateway.dispatch(token, request("QUALIFICATION"), call, now_epoch_s=1000)
++    assert out["ok"] is True and out["result"] == "answer" and calls == [True]
++    assert out["admission"]["token_id"] == token.token_id
++    with pytest.raises(ig.AdmissionError):
++        gateway.dispatch(token, request("QUALIFICATION"), call, now_epoch_s=1000)
++
++
++def test_the_gateway_does_not_retry_a_failed_call():
++    b = broker()
++    gateway = ig.InferenceGateway(b)
++    token = b.issue(request("QUALIFICATION"), qualification_obs(), now_epoch_s=1000)
++    calls = []
++
++    def fail():
++        calls.append(True)
++        raise RuntimeError("provider down")
++
++    out = gateway.dispatch(token, request("QUALIFICATION"), fail, now_epoch_s=1000)
++    assert out["ok"] is False and calls == [True]
++    assert "provider down" in out["error"]
++
++
++def test_operational_requires_benchmarked_evidence():
++    b = broker()
++    with pytest.raises(ig.AdmissionError) as exc:
++        b.issue(request("OPERATIONAL"), qualification_obs(), now_epoch_s=1000)
++    assert exc.value.code == "NOT_ELIGIBLE"
++    # A benchmark for another family does not qualify this family.
++    with pytest.raises(ig.AdmissionError):
++        b.issue(request("OPERATIONAL"), qualification_obs() + [obs("inference"), obs("benchmark", task_family="claims")],
++                now_epoch_s=1000)
++
++
++def test_the_module_is_offline():
++    path = os.path.join(BIN, "osiris_cli", "orchestration", "inference_gateway.py")
++    with open(path, encoding="utf-8") as handle:
++        tree = ast.parse(handle.read(), filename=path)
++    banned = {"socket", "urllib", "http", "requests", "subprocess", "multiprocessing"}
++    for node in ast.walk(tree):
++        if isinstance(node, ast.Import):
++            for alias in node.names:
++                assert alias.name.split(".")[0] not in banned
++        elif isinstance(node, ast.ImportFrom):
++            module = node.module or ""
++            if module == "urllib.parse":
++                continue
++            assert module.split(".")[0] not in banned
++        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
++            assert node.func.id not in {"open", "eval", "exec"}
++
++
++def qualification_manifest():
++    import json
++
++    path = os.path.join(BIN, "docs", "architecture", "MODEL_QUALIFICATION_V1.json")
++    with open(path, encoding="utf-8") as handle:
++        return json.load(handle)
++
++
++def test_qualification_plans_one_bounded_token_per_prompt():
++    b = broker()
++    runner = ig.QualificationRunner(b, ig.InferenceGateway(b))
++    planned = runner.plan(qualification_manifest(), model=MODEL, digest=DIGEST,
++                          observations=qualification_obs(), now_epoch_s=1000)
++    assert len(planned) == 5
++    assert all(token.capability == "QUALIFICATION" for _prompt, _request, token in planned)
++    assert all(_request.manifest_sha256 == qualification_manifest()["task_manifest_sha256"]
++               for _prompt, _request, _token in planned)
++
++
++def test_qualification_runs_sequentially_and_checks_model_identity():
++    b = broker()
++    runner = ig.QualificationRunner(b, ig.InferenceGateway(b))
++    calls = []
++
++    def call(text):
++        calls.append(text)
++        return {"model": MODEL, "text": "READY", "telemetry": {"warm_latency_ms": 1}}
++
++    out = runner.run(qualification_manifest(), model=MODEL, digest=DIGEST,
++                     observations=qualification_obs(), call=call, now_epoch_s=1000)
++    assert out["complete"] is True and out["promotion"] is False
++    assert len(out["tasks"]) == 5 and len(calls) == 5
++    assert all(task["model_identity"] == MODEL for task in out["tasks"])
++
++    def wrong_identity(text):
++        return {"model": "someone-else", "text": "x"}
++
++    bad = runner.run(qualification_manifest(), model=MODEL, digest=DIGEST,
++                     observations=qualification_obs(), call=wrong_identity, now_epoch_s=1000)
++    assert bad["complete"] is False
++    assert all(task["ok"] is False for task in bad["tasks"])
++
++
++def test_qualification_refuses_sensitive_prompts_cloud_and_missing_evidence():
++    b = broker()
++    runner = ig.QualificationRunner(b, ig.InferenceGateway(b))
++    manifest = qualification_manifest()
++    sensitive = dict(manifest)
++    sensitive["prompts"] = [dict(prompt) for prompt in manifest["prompts"]]
++    sensitive["prompts"][0]["sensitive"] = True
++    with pytest.raises(ig.AdmissionError) as exc:
++        runner.plan(sensitive, model=MODEL, digest=DIGEST, observations=qualification_obs(),
++                    now_epoch_s=1000)
++    assert exc.value.code == "BAD_MANIFEST"
++    cloud = dict(manifest)
++    cloud["provider"] = dict(manifest["provider"], cloud_allowed=True)
++    with pytest.raises(ig.AdmissionError) as exc:
++        runner.plan(cloud, model=MODEL, digest=DIGEST, observations=qualification_obs(),
++                    now_epoch_s=1000)
++    assert exc.value.code == "EGRESS_DENIED"
++    with pytest.raises(ig.AdmissionError) as exc:
++        runner.plan(manifest, model=MODEL, digest=DIGEST, observations=[], now_epoch_s=1000)
++    assert exc.value.code == "NOT_ELIGIBLE"
+diff --git a/tests/test_inference_containment_audit.py b/tests/test_inference_containment_audit.py
+new file mode 100644
+index 00000000..f60e2616
+--- /dev/null
++++ b/tests/test_inference_containment_audit.py
+@@ -0,0 +1,102 @@
++"""ACT-17: every local/cloud inference call site is classified, and new ones fail the audit.
++
++This is a containment inventory, not a claim that the legacy sites are governed. The
++GOVERNED set is the router plus the admission gateway; the LEGACY set is GC-08.
++"""
++
++import ast
++import os
++
++BIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++ROOT = os.path.join(BIN, "osiris_cli")
++
++LOCAL_MARKERS = {"OllamaCompatibilityProvider", "OllamaMentor"}
++CLOUD_MARKERS = {"gemini_gateway"}
++
++LOCAL = {
++    "orchestration/model_router.py": "GOVERNED_ELIGIBILITY",
++    "code_agent.py": "LEGACY_UNQUALIFIED",
++    "code_critic.py": "LEGACY_UNQUALIFIED",
++    "living.py": "LEGACY_UNQUALIFIED",
++    "train.py": "LEGACY_UNQUALIFIED",
++    "osiris_repl.py": "LEGACY_UNQUALIFIED",
++    "runtime/demo.py": "DEMO_ONLY",
++    "providers/unified.py": "PROVIDER_SELECTION",
++    "providers/registry.py": "PROVIDER_SELECTION",
++    "providers/__init__.py": "PROVIDER_EXPORT",
++    "providers/ollama_compat.py": "PROVIDER_IMPLEMENTATION",
++}
++
++CLOUD = {
++    "orchestration/model_router.py": "GOVERNED_ELIGIBILITY",
++    "orchestration/council.py": "GATEWAY_PENDING",
++    "providers/gemini_gateway_provider.py": "CLOUD_PROVIDER_IMPLEMENTATION",
++    "providers/policy_router.py": "CLOUD_PROVIDER_ROUTING",
++    "env_check.py": "NON_INFERENCE_PREFLIGHT",
++    "gcp_secrets.py": "NON_INFERENCE_PREFLIGHT",
++    "osiris_repl.py": "LEGACY_UNQUALIFIED",
++}
++
++
++def _scan(markers):
++    found = {}
++    for base, _dirs, files in os.walk(ROOT):
++        for name in files:
++            if not name.endswith(".py") or "__pycache__" in base:
++                continue
++            path = os.path.join(base, name)
++            rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
++            with open(path, encoding="utf-8") as handle:
++                tree = ast.parse(handle.read(), filename=path)
++            hits = set()
++            for node in ast.walk(tree):
++                if isinstance(node, ast.Name) and node.id in markers:
++                    hits.add(node.id)
++                elif isinstance(node, ast.Attribute) and node.attr in markers:
++                    hits.add(node.attr)
++                elif isinstance(node, ast.ImportFrom):
++                    for alias in node.names:
++                        if alias.name in markers:
++                            hits.add(alias.name)
++                elif isinstance(node, ast.ClassDef) and node.name in markers:
++                    hits.add(node.name)
++            if hits:
++                found[rel] = sorted(hits)
++    return found
++
++
++def test_every_local_inference_call_site_is_classified():
++    found = _scan(LOCAL_MARKERS)
++    unclassified = sorted(set(found) - set(LOCAL))
++    assert unclassified == [], unclassified
++    assert set(LOCAL) <= set(found), sorted(set(LOCAL) - set(found))
++
++
++def test_every_cloud_call_site_is_classified():
++    found = _scan(CLOUD_MARKERS)
++    unclassified = sorted(set(found) - set(CLOUD))
++    assert unclassified == [], unclassified
++    assert set(CLOUD) <= set(found), sorted(set(CLOUD) - set(found))
++
++
++def test_only_the_gateway_mints_admission_tokens():
++    allowed = {"orchestration/inference_gateway.py"}
++    offenders = []
++    for base, _dirs, files in os.walk(ROOT):
++        for name in files:
++            if not name.endswith(".py") or "__pycache__" in base:
++                continue
++            path = os.path.join(base, name)
++            rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
++            with open(path, encoding="utf-8") as handle:
++                text = handle.read()
++            if "AdmissionBroker(" in text and rel not in allowed:
++                offenders.append(rel)
++    assert offenders == [], offenders
++
++
++def test_the_governed_set_contains_the_router_and_the_gateway():
++    assert LOCAL["orchestration/model_router.py"] == "GOVERNED_ELIGIBILITY"
++    assert "orchestration/inference_gateway.py" not in LOCAL   # the boundary, not a caller
++    assert CLOUD["orchestration/model_router.py"] == "GOVERNED_ELIGIBILITY"
++    assert CLOUD["orchestration/council.py"] == "GATEWAY_PENDING"
+diff --git a/tests/test_shard_union.py b/tests/test_shard_union.py
+new file mode 100644
+index 00000000..eed3eeb6
+--- /dev/null
++++ b/tests/test_shard_union.py
+@@ -0,0 +1,47 @@
++"""ACT-20: the shard plan and the collected inventory partition the same test IDs."""
++
++import json
++import os
++
++BIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++PLAN = os.path.join(BIN, "docs", "architecture", "TEST_SHARD_PLAN.json")
++INVENTORY = os.path.join(BIN, "docs", "architecture", "PHASE5_TEST_INVENTORY.txt")
++
++
++def load_plan():
++    with open(PLAN, encoding="utf-8") as handle:
++        return json.load(handle)
++
++
++def load_ids():
++    with open(INVENTORY, encoding="utf-8") as handle:
++        return [line.strip() for line in handle if line.strip()]
++
++
++def test_the_inventory_ids_are_unique():
++    ids = load_ids()
++    assert ids
++    assert len(ids) == len(set(ids))
++
++
++def test_the_shard_files_cover_every_test_file_once():
++    plan = load_plan()
++    shard_files = []
++    for shard in plan["shards"]:
++        shard_files.extend(shard["files"])
++    assert len(shard_files) == len(set(shard_files)), "a file appears in two shards"
++    inventory_files = {line.split("::", 1)[0] for line in load_ids()}
++    assert set(shard_files) == inventory_files
++
++
++def test_the_shard_counts_sum_to_the_inventory():
++    plan = load_plan()
++    assert sum(shard["tests"] for shard in plan["shards"]) == len(load_ids())
++    assert plan["total_collected"] == len(load_ids())
++
++
++def test_the_split_is_documented_without_double_counting():
++    plan = load_plan()
++    note = plan.get("execution_note", {}).get("shard-07", {})
++    assert note.get("split_into") == ["shard-07a", "shard-07b"]
++    assert note.get("files_07a", 0) + note.get("files_07b", 0) == len(plan["shards"][6]["files"])
+diff --git a/tests/test_model_qualification_manifest.py b/tests/test_model_qualification_manifest.py
+new file mode 100644
+index 00000000..90aecd44
+--- /dev/null
++++ b/tests/test_model_qualification_manifest.py
+@@ -0,0 +1,60 @@
++"""ACT-13: the qualification manifest is prepared and explicitly not run."""
++
++import hashlib
++import json
++import os
++
++from osiris_cli.exec_kernel import canon
++
++BIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++MANIFEST = os.path.join(BIN, "docs", "architecture", "MODEL_QUALIFICATION_V1.json")
++
++
++def load():
++    with open(MANIFEST, encoding="utf-8") as handle:
++        return json.load(handle)
++
++
++def test_the_manifest_is_prepared_and_blocked():
++    data = load()
++    assert data["schema"] == "osiris.model-qualification/v1"
++    assert data["status"] == "PREPARED_NOT_RUN"
++    assert data["gate_card"] == "GC-03"
++    assert data["authority"]["grant"] is None
++    assert data["authority"]["state"] == "BLOCKED_UNTIL_OPERATOR_GRANT"
++
++
++def test_no_model_is_claimed_installed_or_promoted():
++    data = load()
++    assert data["provider"]["cloud_allowed"] is False
++    assert data["provider"]["downloads"] is False
++    assert data["provider"]["max_heavy_jobs"] == 1
++    assert data["models"]
++    for model in data["models"]:
++        assert model["installed_tag"] is None
++        assert model["digest"] is None
++    assert "automatic_promotion" in data["prohibited"]
++    assert "cloud_fallback" in data["prohibited"]
++    assert "download" in data["prohibited"]
++
++
++def test_the_prompts_are_synthetic_and_non_sensitive():
++    data = load()
++    assert data["prompts"]
++    for prompt in data["prompts"]:
++        assert prompt["synthetic"] is True and prompt["sensitive"] is False
++        assert prompt["text"].strip()
++
++
++def test_the_task_manifest_hash_is_recomputable():
++    data = load()
++    recomputed = hashlib.sha256(canon(data["prompts"]).encode("utf-8")).hexdigest()
++    assert recomputed == data["task_manifest_sha256"]
++
++
++def test_the_measurements_cover_identity_latency_memory_and_completion():
++    data = load()
++    required = set(data["measurements_required"])
++    assert {"cold_latency_ms", "warm_latency_ms", "tokens_per_second", "peak_memory_mb",
++            "completion_status", "model_identity", "evaluator_revision"} <= required
++    assert data["evaluator_revision"]
+diff --git a/tests/test_mobile_edge_manifest.py b/tests/test_mobile_edge_manifest.py
+new file mode 100644
+index 00000000..f96dcb01
+--- /dev/null
++++ b/tests/test_mobile_edge_manifest.py
+@@ -0,0 +1,57 @@
++"""ACT-14: mobile contract manifest plus static Kotlin/Python conformance checks. No device."""
++
++import json
++import os
++
++from osiris_cli.orchestration import edge_ipc_contract as ipc
++
++BIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++ROOT = os.path.dirname(BIN)
++MANIFEST = os.path.join(BIN, "docs", "architecture", "MOBILE_EDGE_VERIFICATION_V1.json")
++VERIFIER = os.path.join(ROOT, "osiris-edge-bridge", "app", "src", "main", "java",
++                        "com", "osiris", "edge", "bridge", "Ed25519Verifier.kt")
++BRIDGE = os.path.join(ROOT, "osiris-edge-bridge", "app", "src", "main", "java",
++                      "com", "osiris", "edge", "bridge", "BridgeCoreService.kt")
++KEYBOARD = os.path.join(ROOT, "osiris-android", "keyboard", "src", "main", "AndroidManifest.xml")
++
++
++def load():
++    with open(MANIFEST, encoding="utf-8") as handle:
++        return json.load(handle)
++
++
++def test_the_manifest_is_prepared_and_gated():
++    data = load()
++    assert data["schema"] == "osiris.mobile-edge-verification/v1"
++    assert data["status"] == "PREPARED_NOT_RUN" and data["gate_card"] == "GC-05"
++    assert data["device"]["arbitrary_device_forbidden"] is True
++    assert "adb uninstall or pm clear" in data["prohibited"]
++    assert "adb tcpip or port 5555" in data["prohibited"]
++
++
++def test_the_keyboard_module_keeps_zero_internet_and_bind_input_method():
++    with open(KEYBOARD, encoding="utf-8") as handle:
++        text = handle.read()
++    assert "android.permission.INTERNET" not in text
++    assert "BIND_INPUT_METHOD" in text
++
++
++def test_the_kotlin_and_python_canonical_messages_and_drift_match():
++    with open(VERIFIER, encoding="utf-8") as handle:
++        kotlin = handle.read()
++    assert "MAX_DRIFT_SECONDS = 300L" in kotlin
++    assert 'timestampStr.toByteArray(Charsets.UTF_8) +' in kotlin
++    assert 'payloadBytes' in kotlin
++    assert ipc.MAX_DRIFT_S == 300
++    with open(BRIDGE, encoding="utf-8") as handle:
++        bridge = handle.read()
++    assert "127.0.0.1" in bridge and "ServerSocket(PORT, 50, InetAddress.getByName" in bridge
++
++
++def test_secure_field_denial_is_in_the_contract_and_fixture():
++    data = load()
++    assert any("secure field" in check for check in data["checks"])
++    assert data["installed_boundary"]["ordinary_typing_independent_of_worker"] is True
++    with open(os.path.join(BIN, "tests", "fixtures", "edge_ipc", "v1_vectors.json"), encoding="utf-8") as handle:
++        vectors = json.load(handle)
++    assert any(field["secure"] for field in vectors["secure_fields"])
+diff --git a/tests/test_web_integration_manifest.py b/tests/test_web_integration_manifest.py
+new file mode 100644
+index 00000000..e19bc545
+--- /dev/null
++++ b/tests/test_web_integration_manifest.py
+@@ -0,0 +1,52 @@
++"""ACT-15: web integration manifest and static checks of the authoritative TypeScript files.
++
++This is not a browser or TypeScript execution proof. It records the exact files and guards
++that a browser-to-API-to-receipt test must exercise.
++"""
++
++import json
++import os
++
++BIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++ROOT = os.path.dirname(BIN)
++MANIFEST = os.path.join(BIN, "docs", "architecture", "WEB_INTEGRATION_V1.json")
++
++
++def read(rel):
++    with open(os.path.join(ROOT, rel), encoding="utf-8") as handle:
++        return handle.read()
++
++
++def load():
++    with open(MANIFEST, encoding="utf-8") as handle:
++        return json.load(handle)
++
++
++def test_the_manifest_is_prepared_and_stage_only():
++    data = load()
++    assert data["schema"] == "osiris.web-integration/v1"
++    assert data["status"] == "PREPARED_NOT_RUN" and data["gate_card"] == "GC-06"
++    dispatch = [item for item in data["actions"] if item["type"] == "dispatch.execute"][0]
++    assert dispatch["operator_only"] is True
++    assert any("Python mission fixture" in item for item in data["prohibited"])
++
++
++def test_the_mission_route_verifies_the_local_request_and_receipt():
++    text = read("quantum-ide/app/api/mission/route.ts")
++    assert "verifyLocalRequest(req)" in text
++    assert "receiptKnown" in text
++    assert 'requestWorkbench("receipts")' in text
++    assert 'requestWorkbench("agentTasks")' in text
++
++
++def test_the_workbench_transport_is_server_only_and_origin_checked():
++    text = read("quantum-ide/lib/osiris/workbench.ts")
++    assert 'import "server-only"' in text
++    assert "checkLocalOrigin" in text
++    assert "No credentials or backend URL are ever returned to the browser" in text
++
++
++def test_the_python_fixture_is_not_claimed_as_browser_proof():
++    data = load()
++    assert "TypeScript unit/integration results" in data["evidence_required"]
++    assert data["status"] == "PREPARED_NOT_RUN"
+diff --git a/docs/architecture/ENDPOINT_8766_MIGRATION.patch b/docs/architecture/ENDPOINT_8766_MIGRATION.patch
+new file mode 100644
+index 00000000..0b340dac
+--- /dev/null
++++ b/docs/architecture/ENDPOINT_8766_MIGRATION.patch
+@@ -0,0 +1,59 @@
++--- a/osiris_cli/ide_api.py
+++++ b/osiris_cli/ide_api.py
++@@ -1,6 +1,6 @@
++ """OSIRIS IDE API v1: a loopback-only HTTP service the OSIRIS console talks to.
++ 
++-    python -m osiris_cli.ide_api --port 8765 --console-dir <quantum-ide>/public/osiris-console
+++    python -m osiris_cli.ide_api --port 8766 --console-dir <quantum-ide>/public/osiris-console
++ 
++ Contract: docs/api/osiris-ide-api-v1.json (every response is validated against it in tests).
++ 
++@@ -1007,7 +1007,7 @@
++         raise
++ 
++ 
++-def serve(backend: Backend, *, host: str = "127.0.0.1", port: int = 8765, console_dir: Optional[str] = None,
+++def serve(backend: Backend, *, host: str = "127.0.0.1", port: int = 8766, console_dir: Optional[str] = None,
++           token: Optional[str] = None, token_file: Optional[str] = None) -> Tuple[ThreadingHTTPServer, str]:
++     """Create (not start) the server. Refuses any non-loopback bind address."""
++     venv_bin = os.path.dirname(os.path.abspath(sys.executable))
++@@ -1048,7 +1048,7 @@
++ def main(argv=None) -> int:
++     ap = argparse.ArgumentParser(prog="python -m osiris_cli.ide_api", description=__doc__.split("\n")[0])
++     ap.add_argument("--host", default="127.0.0.1")
++-    ap.add_argument("--port", type=int, default=8765)
+++    ap.add_argument("--port", type=int, default=8766)
++     ap.add_argument("--console-dir", default=os.environ.get("OSIRIS_CONSOLE_DIR"))
++     ap.add_argument("--examples-dir")
++     ap.add_argument("--workspace", action="append", default=[], help="local git checkout to report (repeatable)")
++--- a/quantum-ide/lib/osiris/capabilities.ts
+++++ b/quantum-ide/lib/osiris/capabilities.ts
++@@ -161,7 +161,7 @@
++ }
++ 
++ /**
++- * Probes `OSIRIS_API_BASE_URL` (default `http://127.0.0.1:8765`, `osiris_cli.ide_api`)
+++ * Probes `OSIRIS_API_BASE_URL` (default `http://127.0.0.1:8766`, `osiris_cli.ide_api`)
++  * against the real authenticated route `GET /api/v1/meta`.
++  * Valid token -> HTTP 200 (`authenticated: true`).
++  * Invalid or missing token -> HTTP 401/403 (`reachable: true, authenticated: false`).
++@@ -170,7 +170,7 @@
++   env: Env = process.env,
++   fetchImpl: typeof fetch = fetch,
++ ): Promise<OsirisIdeApiProbe> {
++-  const baseUrl = (env.OSIRIS_API_BASE_URL?.trim() || "http://127.0.0.1:8765").replace(/\/+$/, "")
+++  const baseUrl = (env.OSIRIS_API_BASE_URL?.trim() || "http://127.0.0.1:8766").replace(/\/+$/, "")
++   const token = env.OSIRIS_API_SESSION_TOKEN?.trim() || ""
++   const headerName = env.OSIRIS_SESSION_HEADER?.trim() || "X-OSIRIS-Token"
++   const headers: Record<string, string> = { Accept: "application/json" }
++--- a/quantum-ide/lib/osiris/worker-client.ts
+++++ b/quantum-ide/lib/osiris/worker-client.ts
++@@ -23,7 +23,7 @@
++   env: Env = process.env,
++   fetchImpl: typeof fetch = fetch,
++ ): Promise<WorkerResult<T>> {
++-  const baseUrl = (env.OSIRIS_API_BASE_URL?.trim() || "http://127.0.0.1:8765").replace(/\/+$/, "")
+++  const baseUrl = (env.OSIRIS_API_BASE_URL?.trim() || "http://127.0.0.1:8766").replace(/\/+$/, "")
++   const token = env.OSIRIS_API_SESSION_TOKEN?.trim()
++   if (!token) {
++     return { ok: false, status: 503, error_code: "WORKER_UNAUTHENTICATED", message: "OSIRIS_API_SESSION_TOKEN is not configured." }
+diff --git a/docs/architecture/MODEL_QUALIFICATION_V1.json b/docs/architecture/MODEL_QUALIFICATION_V1.json
+new file mode 100644
+index 00000000..085e77af
+--- /dev/null
++++ b/docs/architecture/MODEL_QUALIFICATION_V1.json
+@@ -0,0 +1,110 @@
++{
++  "schema": "osiris.model-qualification/v1",
++  "status": "PREPARED_NOT_RUN",
++  "created_utc": "2026-12-12",
++  "base_revision": "31e8c1cf6eedd3a8c658fedb4bd0711210e2a020",
++  "gate_card": "GC-03",
++  "authority": {
++    "grant": null,
++    "state": "BLOCKED_UNTIL_OPERATOR_GRANT",
++    "reason": "live inference needs its own recorded grant; this manifest runs nothing"
++  },
++  "provider": {
++    "runtime": "ollama",
++    "endpoint": "http://127.0.0.1:11434",
++    "cloud_allowed": false,
++    "downloads": false,
++    "max_heavy_jobs": 1,
++    "single_model_residency": true
++  },
++  "evaluator_revision": "model-qualification-evaluator/1",
++  "models": [
++    {
++      "model": "gemma3:4b",
++      "installed_tag": null,
++      "digest": null,
++      "source": "DEFAULT_ROUTES"
++    },
++    {
++      "model": "qwen3:8b",
++      "installed_tag": null,
++      "digest": null,
++      "source": "DEFAULT_ROUTES"
++    },
++    {
++      "model": "qwen2.5-coder:7b",
++      "installed_tag": null,
++      "digest": null,
++      "source": "L6 benchmark routes"
++    },
++    {
++      "model": "gemma3:1b",
++      "installed_tag": null,
++      "digest": null,
++      "source": "L4 preflight example"
++    }
++  ],
++  "task_families": [
++    "code",
++    "claims",
++    "backlog"
++  ],
++  "prompts": [
++    {
++      "id": "q1",
++      "text": "Reply with the single word READY.",
++      "synthetic": true,
++      "sensitive": false
++    },
++    {
++      "id": "q2",
++      "text": "Return the sum of 17 and 25 as a decimal integer.",
++      "synthetic": true,
++      "sensitive": false
++    },
++    {
++      "id": "q3",
++      "text": "List the three words in this sentence: alpha beta gamma.",
++      "synthetic": true,
++      "sensitive": false
++    },
++    {
++      "id": "q4",
++      "text": "State whether the following is a tautology: if A then A.",
++      "synthetic": true,
++      "sensitive": false
++    },
++    {
++      "id": "q5",
++      "text": "Rewrite the phrase 'the cat sat' in the past tense.",
++      "synthetic": true,
++      "sensitive": false
++    }
++  ],
++  "task_manifest_sha256": "44ad086f9cb4dad01032a30f5eb1d911fb935dc08a030986e22eed1862eefc12",
++  "measurements_required": [
++    "cold_latency_ms",
++    "warm_latency_ms",
++    "tokens_per_second",
++    "peak_memory_mb",
++    "completion_status",
++    "model_identity",
++    "evaluator_revision"
++  ],
++  "prohibited": [
++    "download",
++    "cloud_fallback",
++    "automatic_promotion",
++    "heldout_training"
++  ],
++  "probe_commands_for_the_granted_run": [
++    "curl -sS --max-time 5 http://127.0.0.1:11434/api/tags",
++    "curl -sS --max-time 120 http://127.0.0.1:11434/api/generate"
++  ],
++  "notes": [
++    "installed_tag and digest stay null until a granted /api/tags probe fills them",
++    "the five prompts are synthetic and non-sensitive",
++    "one heavyweight inference job maximum; no model download and no cloud fallback",
++    "a PASS here is qualification evidence, not promotion"
++  ]
++}
+diff --git a/docs/architecture/MOBILE_EDGE_VERIFICATION_V1.json b/docs/architecture/MOBILE_EDGE_VERIFICATION_V1.json
+new file mode 100644
+index 00000000..c9f980ff
+--- /dev/null
++++ b/docs/architecture/MOBILE_EDGE_VERIFICATION_V1.json
+@@ -0,0 +1,55 @@
++{
++  "schema": "osiris.mobile-edge-verification/v1",
++  "status": "PREPARED_NOT_RUN",
++  "created_utc": "2026-12-12",
++  "base_revision": "31e8c1cf6eedd3a8c658fedb4bd0711210e2a020",
++  "gate_card": "GC-05",
++  "device": {
++    "node": "Node Alpha",
++    "model": "Galaxy Z Fold 8 (SM-F971U1)",
++    "serial_resolution": "resolved at run time through osiris-adb; never written into a file",
++    "arbitrary_device_forbidden": true
++  },
++  "installed_boundary": {
++    "keyboard_manifest": "osiris-android/keyboard/src/main/AndroidManifest.xml",
++    "internet_permission": false,
++    "ime_permission": "android.permission.BIND_INPUT_METHOD",
++    "ordinary_typing_independent_of_worker": true
++  },
++  "canonical_request": {
++    "message": "timestamp + '.' + body",
++    "signature": "Ed25519, 64 raw bytes, base64 on the wire",
++    "headers": ["X-Signature-Ed25519", "X-Timestamp"],
++    "max_drift_s": 300,
++    "replay": "one accepted use per (timestamp, sha256(body)); persisted on device",
++    "enrollment": "trusted_keys.json; a rotation needs the existing key signature"
++  },
++  "checks": [
++    "keyboard module has no INTERNET permission",
++    "external typing works with the Edge Bridge stopped",
++    "secure field yields captured=false and no text digest",
++    "ordinary field yields only text_sha256",
++    "a valid signed request is accepted once and replayed request is rejected",
++    "timestamp drift is rejected",
++    "an unenrolled signer is rejected",
++    "the bridge binds 127.0.0.1:8080 only"
++  ],
++  "evidence_required": [
++    "APK SHA-256 and signing certificate fingerprint matching the recorded pin",
++    "manifest permission dump",
++    "bridge auth tag / verification reason",
++    "replay rejection reason",
++    "secure-field denial result with no captured text"
++  ],
++  "prohibited": [
++    "adb uninstall or pm clear",
++    "adb tcpip or port 5555",
++    "a public listener",
++    "logging keystrokes or submitting a terminal buffer",
++    "installing an APK whose signer does not match the pin"
++  ],
++  "fixtures": [
++    "tests/fixtures/edge_ipc/v1_vectors.json",
++    "tests/test_edge_ipc_contract.py"
++  ]
++}
+diff --git a/docs/architecture/WEB_INTEGRATION_V1.json b/docs/architecture/WEB_INTEGRATION_V1.json
+new file mode 100644
+index 00000000..b7520863
+--- /dev/null
++++ b/docs/architecture/WEB_INTEGRATION_V1.json
+@@ -0,0 +1,48 @@
++{
++  "schema": "osiris.web-integration/v1",
++  "status": "PREPARED_NOT_RUN",
++  "created_utc": "2026-12-12",
++  "base_revision": "31e8c1cf6eedd3a8c658fedb4bd0711210e2a020",
++  "gate_card": "GC-06",
++  "authoritative_files": [
++    "quantum-ide/app/api/mission/route.ts",
++    "quantum-ide/app/mission-control/page.tsx",
++    "quantum-ide/lib/osiris/mission-store.ts",
++    "quantum-ide/lib/osiris/workbench.ts",
++    "quantum-ide/lib/osiris/local-origin.ts"
++  ],
++  "contracts": {
++    "local_request": "verifyLocalRequest(req) on every mission API call",
++    "server_only_transport": "workbench.ts is marked server-only and calls checkLocalOrigin",
++    "receipt_binding": "research.verify and disposition.record need a receipt hash known to the OSIRIS service",
++    "stage_only": "no action dispatches a worker; dispatch.execute is operator-only",
++    "tenant_isolation": "every action carries a tenant; a missing tenant is refused",
++    "offline": "an unreachable service is shown as OFFLINE_UNAVAILABLE, never as success"
++  },
++  "actions": [
++    {"type": "project.create", "requires_receipt": false, "offline": true},
++    {"type": "research.verify", "requires_receipt": true, "offline": false},
++    {"type": "disposition.record", "requires_receipt": true, "offline": false},
++    {"type": "dispatch.execute", "requires_receipt": true, "offline": false, "operator_only": true}
++  ],
++  "tests_to_prepare": [
++    "browser -> API -> receipt: a known receipt is accepted and shown",
++    "unknown receipt: stage-only, no state mutation",
++    "missing tenant: refused before the store write",
++    "offline service: explicit OFFLINE_UNAVAILABLE, no false success",
++    "browser payload/response contains no worker URL or credential",
++    "stage-only action never calls a worker"
++  ],
++  "prohibited": [
++    "a public worker listener",
++    "browser-visible credentials or backend URLs",
++    "a hosted origin reaching Node Beta loopback",
++    "treating the Python mission fixture as proof of TypeScript or browser execution"
++  ],
++  "evidence_required": [
++    "TypeScript unit/integration results",
++    "a browser-to-API-to-receipt trace with the tenant and receipt hash",
++    "an offline-state screenshot or response",
++    "a network log showing no external worker endpoint"
++  ]
++}

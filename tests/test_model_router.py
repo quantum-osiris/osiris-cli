@@ -3,10 +3,28 @@ import json
 
 import pytest
 
-from osiris_cli.orchestration import council, model_router as mr
+from osiris_cli.orchestration import council
+from osiris_cli.orchestration import model_router as mr
 
 ROUTES = {"AURA": ["ollama:gemma3:4b", "gemini"], "AIDEN": ["ollama:qwen3:8b"]}
 INSTALLED = {"gemma3:4b": "sha-gemma", "qwen3:8b": "sha-qwen"}
+
+
+def _ctx(*models, cloud=False):
+    from osiris_cli.orchestration.model_eligibility import Observation
+
+    observations = []
+    for model, digest in models:
+        for kind in ("installation", "service", "inference"):
+            observations.append(Observation(
+                kind=kind, model=model, digest=digest, observed_epoch_s=1000,
+                evidence_sha256="b" * 64, source="probe",
+            ).to_dict())
+    return {"observations": observations, "now_epoch_s": 1000, "cloud_allowed": cloud}
+
+
+CTX_BOTH = _ctx(("gemma3:4b", "sha-gemma"), ("qwen3:8b", "sha-qwen"), cloud=True)
+CTX_EMPTY = _ctx()
 
 
 def kit(installed=INSTALLED, local_text="local answer", cloud=None, local_model=None):
@@ -33,7 +51,7 @@ def kit(installed=INSTALLED, local_text="local answer", cloud=None, local_model=
 
 def test_a_local_model_answers_and_the_record_names_what_ran():
     calls, kw = kit()
-    text, r = mr.route("AURA", "S", "P", **kw)
+    text, r = mr.route("AURA", "S", "P", eligibility=CTX_BOTH, **kw)
     assert text == "local answer" and calls == [("ollama", "gemma3:4b")]
     assert (r["runtime"], r["requested_model"], r["resolved_model"], r["resolved_digest"]) == \
         ("ollama", "gemma3:4b", "gemma3:4b", "sha-gemma")
@@ -44,7 +62,7 @@ def test_a_local_model_answers_and_the_record_names_what_ran():
 def test_a_missing_local_model_never_becomes_a_cloud_call_or_another_model(installed):
     calls, kw = kit(installed=installed)
     with pytest.raises(mr.RouteUnavailable) as e:
-        mr.route("AURA", "S", "P", **kw)                      # cloud not allowed
+        mr.route("AURA", "S", "P", eligibility=CTX_EMPTY, **kw)                      # cloud not allowed
     assert calls == []
     r = e.value.route
     assert r["status"] == "MODEL_UNAVAILABLE" and r["resolved_model"] is None and r["left_device"] is False
@@ -54,13 +72,13 @@ def test_a_missing_local_model_never_becomes_a_cloud_call_or_another_model(insta
 
 def test_the_cloud_is_used_only_when_allowed_and_listed_and_is_recorded_as_a_fallback():
     calls, kw = kit(installed={}, cloud="cloud answer")
-    text, r = mr.route("AURA", "S", "P", cloud_allowed=True, **kw)
+    text, r = mr.route("AURA", "S", "P", cloud_allowed=True, eligibility=CTX_BOTH, **kw)
     assert text == "cloud answer" and calls == [("gemini", "agents.task/AURA")]
     assert r["left_device"] is True and r["fallback_used"] is True and r["resolved_model"] == "vertex:gemini-x"
     assert r["attempts"][0]["status"] == "MODEL_UNAVAILABLE"
     calls, kw = kit(installed={}, cloud="cloud answer")
     with pytest.raises(mr.RouteUnavailable):                  # AIDEN's route lists no cloud candidate
-        mr.route("AIDEN", "S", "P", cloud_allowed=True, **kw)
+        mr.route("AIDEN", "S", "P", cloud_allowed=True, eligibility=CTX_BOTH, **kw)
     assert calls == []
 
 
@@ -72,13 +90,13 @@ def test_the_cloud_is_used_only_when_allowed_and_listed_and_is_recorded_as_a_fal
 def test_a_failed_empty_or_substituted_local_answer_is_a_failure_not_a_result(kwargs, reason):
     calls, kw = kit(**kwargs)
     with pytest.raises(mr.RouteUnavailable) as e:
-        mr.route("AIDEN", "S", "P", **kw)
+        mr.route("AIDEN", "S", "P", eligibility=CTX_BOTH, **kw)
     assert reason in e.value.route["attempts"][0]["reason"]
 
 
 def test_unknown_roles_candidates_and_malformed_route_files_are_errors(tmp_path):
     with pytest.raises(mr.RouteUnavailable):
-        mr.route("NOBODY", "S", "P", routes=ROUTES)
+        mr.route("NOBODY", "S", "P", routes=ROUTES, eligibility=CTX_EMPTY)
     with pytest.raises(ValueError):
         mr.parse_candidate("openai:gpt")
     bad = tmp_path / "r.json"
@@ -161,7 +179,9 @@ def test_required_capabilities_skips_gemma_without_tools_and_selects_tool_capabl
     calls, kw = kit(installed=installed)
     kw["routes"] = routes
     kw["capabilities"] = lambda: caps
-    text, rec = mr.route("CODER", "S", "P", required_capabilities=["tools"], **kw)
+    text, rec = mr.route("CODER", "S", "P", required_capabilities=["tools"],
+                         eligibility=_ctx(("gemma3:4b", "sha-gemma"),
+                                          ("qwen2.5-coder:7b", "sha-qwen-coder")), **kw)
     assert text == "local answer"
     assert calls == [("ollama", "qwen2.5-coder:7b")]
     assert rec["resolved_model"] == "qwen2.5-coder:7b"

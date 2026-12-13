@@ -16,15 +16,15 @@ transition appends one canonical `exec-canon-1` receipt to `~/.osiris/task_recei
 
 from __future__ import annotations
 
-from collections import deque
 import hashlib
 import json
 import os
-from pathlib import Path
 import threading
 import time
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 import uuid
+from collections import deque
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .exec_kernel import (
     ExecJournal,
@@ -35,13 +35,15 @@ from .exec_kernel import (
     default_artifacts_dir,
     default_journal_path,
     mint_grant,
-    run as kernel_run,
     verify_grant,
+)
+from .exec_kernel import (
+    run as kernel_run,
 )
 from .exec_policy import (
     AGENT_ORIGINS,
-    CommandRequest,
     ORIGINS,
+    CommandRequest,
     classify,
     load_policy,
     scrubbed_env,
@@ -293,6 +295,7 @@ class TaskGraphEngine:
         refs: Optional[Mapping[str, Optional[str]]] = None,
         verification: Optional[Dict[str, Any]] = None,
         evidence_class: str = "COMPUTED",
+        lease: Optional[Mapping[str, Any]] = None,
     ) -> Dict[str, Any]:
         current = node.get("state")
         if current is not None:
@@ -320,6 +323,7 @@ class TaskGraphEngine:
             evidence_class=evidence_class,
             hardware=False,
             recorded_ms=now_ms,
+            lease=lease,
         )
         row = self.receipts.append(body)
         node["state"] = target_state
@@ -895,6 +899,10 @@ class TaskGraphEngine:
         *,
         client_request_id: Optional[str] = None,
         pre_verify_hook: Optional[Callable[[Path], None]] = None,
+        lease_store: Optional[object] = None,
+        lease_id: Optional[str] = None,
+        fencing_token: Optional[int] = None,
+        now_epoch_s: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Run one AUTHORIZED node through exec_kernel + separate-process verifier."""
         with self._lock:
@@ -943,6 +951,32 @@ class TaskGraphEngine:
                         f"node {node_id} cannot start until dependency {dep_id} is VERIFIED (currently {dep['state']})",
                         409,
                     )
+
+            lease_ref: Optional[Dict[str, Any]] = None
+            if lease_store is not None or lease_id is not None or fencing_token is not None:
+                if lease_store is None or not isinstance(lease_id, str) or not lease_id.strip() \
+                        or not isinstance(fencing_token, int) or isinstance(fencing_token, bool):
+                    raise TaskGraphError(
+                        "LEASE_REQUIRED",
+                        "lease_store, lease_id and an integer fencing_token are required together",
+                        400,
+                    )
+                record = lease_store.check_writer(lease_id, fencing_token=fencing_token,
+                                                  now_epoch_s=now_epoch_s)
+                lease_ref = {
+                    "lease_id": record.lease_id,
+                    "fencing_token": record.fencing_token,
+                    "execution_epoch": int(time.time()) if now_epoch_s is None else int(now_epoch_s),
+                    "grant_digest": record.grant_digest,
+                    "input_manifest_sha256": record.intent_digest,
+                    "artifact_sha256": None,
+                    "disposition": "EXECUTING",
+                }
+
+            def lease_for(disposition: str, artifact_sha256: Optional[str] = None) -> Optional[Dict[str, Any]]:
+                if lease_ref is None:
+                    return None
+                return dict(lease_ref, disposition=disposition, artifact_sha256=artifact_sha256)
 
             # REQ-AUTH-2: Re-verify action digest & grant immediately before execution!
             recomputed_digest = compute_node_action_digest(node, node["policy_sha256"])
@@ -1052,6 +1086,7 @@ class TaskGraphEngine:
                 actor_role="orchestrator",
                 actor_origin="system",
                 grant=grant_ref,
+                lease=lease_for("EXECUTING"),
                 reason="grant verified and dependencies VERIFIED; starting adapter",
             )
             self._save_graph(graph)
@@ -1096,6 +1131,7 @@ class TaskGraphEngine:
                             actor_origin="system",
                             grant=grant_ref,
                             refs={"exec_journal_hash": exec_journal_hash, "artifact_sha256": cmd_res.artifact_sha256},
+                            lease=lease_for("FAILED", cmd_res.artifact_sha256),
                             reason=f"kernel execution decision={cmd_res.decision}: {'; '.join(cmd_res.reasons)}",
                         )
                         self._cascade_stop_dependents(graph, node_id)
@@ -1121,6 +1157,7 @@ class TaskGraphEngine:
                             actor_role="adapter",
                             actor_origin="system",
                             grant=grant_ref,
+                            lease=lease_for("FAILED"),
                             reason="PRE_IMAGE_MISMATCH: target file changed on disk since approval",
                         )
                         self._cascade_stop_dependents(graph, node_id)
@@ -1175,6 +1212,7 @@ class TaskGraphEngine:
                     actor_origin="system",
                     grant=grant_ref,
                     refs={"exec_journal_hash": exec_journal_hash},
+                    lease=lease_for("FAILED"),
                     reason=f"adapter error: {type(exc).__name__}: {exc}",
                 )
                 self._cascade_stop_dependents(graph, node_id)
@@ -1206,6 +1244,7 @@ class TaskGraphEngine:
                 grant=grant_ref,
                 refs={"exec_journal_hash": exec_journal_hash, "artifact_sha256": artifact_sha256},
                 evidence_class=evidence_class,
+                lease=lease_for("VERIFYING", artifact_sha256),
                 reason="execution finished and disk artifact hashed; invoking separate verifier",
             )
             self._save_graph(graph)
@@ -1249,6 +1288,7 @@ class TaskGraphEngine:
                     },
                     verification=ver_summary,
                     evidence_class=evidence_class,
+                    lease=lease_for("VERIFIED", artifact_sha256),
                     reason="separate verifier passed both integrity and acceptance",
                 )
             else:
@@ -1265,6 +1305,7 @@ class TaskGraphEngine:
                     },
                     verification=ver_summary,
                     evidence_class=evidence_class,
+                    lease=lease_for("FAILED", artifact_sha256),
                     reason=f"verifier rejected ({ver_report.get('code')}): integrity={ver_report.get('integrity')}, acceptance={ver_report.get('acceptance')}",
                 )
                 self._cascade_stop_dependents(graph, node_id)

@@ -91,6 +91,7 @@ class LeaseRecord:
     reconciliation_evidence_sha256: str
     last_outcome: str = ""
     last_outcome_evidence_sha256: str = ""
+    parent_lease_id: str = ""
 
     def __post_init__(self) -> None:
         if self.schema != SCHEMA:
@@ -151,9 +152,12 @@ class LeaseRecord:
         if unknown:
             raise LeaseError("UNKNOWN_FIELD", f"unexpected lease field(s): {unknown}")
         if missing:
-            raise LeaseError("MISSING_FIELD", f"missing lease field(s): {missing}")
+            missing = [name for name in missing if name != "parent_lease_id"]
+            if missing:
+                raise LeaseError("MISSING_FIELD", f"missing lease field(s): {missing}")
         try:
-            return cls(**{f.name: data[f.name] for f in fields(cls)})
+            return cls(**{f.name: data.get(f.name, "") if f.name == "parent_lease_id" else data[f.name]
+                          for f in fields(cls)})
         except TypeError as exc:
             raise LeaseError("MALFORMED_LEASE", str(exc)) from None
 
