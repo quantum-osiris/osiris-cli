@@ -29,6 +29,8 @@ CLOUD_MARKERS = {"gemini_gateway"}
 LOCAL = {
     "orchestration/model_router.py": "GOVERNED_ELIGIBILITY",
     "orchestration/inference_gateway.py": "GOVERNED_ADMISSION_BOUNDARY",
+    "orchestration/role_qualification.py": "GOVERNED_ADMISSION",
+    "engineering_lifecycle.py": "GOVERNED_ADMISSION",
     "orchestration/live_slice.py": "GOVERNED_ADMISSION",
     "code_agent.py": "GOVERNED_ADMISSION",
     "code_critic.py": "GOVERNED_ADMISSION",

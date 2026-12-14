@@ -399,28 +399,24 @@ class OllamaClient:
             )
 
     def pull_model(self, model_name: str) -> bool:
-        """
-        Pull a model from Ollama registry.
+        """Always denied: model acquisition is an explicit attended operator action.
 
-        Args:
-            model_name: Model to pull (e.g. "qwen2.5:1.5b")
+        This method used to POST /api/pull. Downloads now go only through
+        `python -m osiris_cli.ollama_bootstrap --pull --authorize-download <model>`,
+        which asks for confirmation on a terminal. Kept so existing imports fail
+        closed instead of acquiring weights silently.
 
         Returns:
-            True if successful
+            False, always.
         """
+        from osiris_cli import ollama_bootstrap
+
         try:
-            self._request(
-                "POST", "/api/pull",
-                data={"name": model_name, "stream": False},
-                timeout=600.0,  # Models can be large
-            )
-            # Refresh model list
-            self._available_models = []
-            self._selected_model = None
-            return True
-        except Exception as e:
-            logger.error(f"Failed to pull {model_name}: {e}")
-            return False
+            ollama_bootstrap.require_acquisition_authorization(
+                [model_name], authorization=None)
+        except ollama_bootstrap.ModelAcquisitionDenied as exc:
+            logger.error(f"Model acquisition denied for {model_name}: {exc}")
+        return False
 
     def status(self) -> OllamaStatus:
         """Get full status of Ollama instance."""
