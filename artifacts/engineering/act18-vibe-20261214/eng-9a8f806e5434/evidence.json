@@ -1,0 +1,101 @@
+{
+  "artifact_sha256": "6b792f106b9d88fe232d522f028aaa7c47179ea10df5fe68995c69129f503f4f",
+  "attempts": [
+    {
+      "apply": {
+        "files": {
+          "score.py": {
+            "post_image_sha256": "5b38a69be469e322e74631feaba5fd9ea8e704806f481bce4172fce5ef3f681c",
+            "preimage_sha256": "a7a2a21f581bfad40f0e5e28f2b04505faf7acb6a874d1bd0192e314a980f5b5"
+          }
+        }
+      },
+      "artifact_sha256": "6b792f106b9d88fe232d522f028aaa7c47179ea10df5fe68995c69129f503f4f",
+      "attempt": 1,
+      "content_sha256": "352160e0c9772aa65f2eefa343edd8af24d902465125995c0f3a14b337ddfa5d",
+      "fencing_token": 1,
+      "grant_sha256": "2e961f779083319671db54046b80912d173f04b3c58feb3f464721a5be89e7a1",
+      "ir_sha256": "665979f690d88e00518fde27bf4a8259a0d1a063ca04f4fc545e99df22c1f2e4",
+      "lease_id": "lease-cc898a23891749f3",
+      "parent_lease_id": null,
+      "patch_sha256": "88fb1e634aaf26225d6d2f06bb133a5d6a056baba19ebcd26b45344daea6a6c2",
+      "policy_sha256": "388e84aea4d384452039b10f20f253ac284c4372a229d0982500b156af828930",
+      "post_exit_code": 0,
+      "post_image_sha256": "5b38a69be469e322e74631feaba5fd9ea8e704806f481bce4172fce5ef3f681c",
+      "prompt_sha256": "77414b16852a7864b77f4300f11b7070acf1ff10b74fec6619d23ea83f5e1135",
+      "result": "VERIFIED"
+    }
+  ],
+  "authorization": {
+    "basis": "vibe-takeover-20261214-act18-005",
+    "session_id": "vibe-takeover-20261214-act18-005"
+  },
+  "epic": {
+    "epic_id": "epic-4781e0fdc930",
+    "plan_digest": "sha256:4781e0fdc930d551ad8791ea5dc073f51657926911f3427cd866798f8bbcdd87",
+    "stories": [
+      "story-01",
+      "story-02"
+    ]
+  },
+  "knowledge": {
+    "learning_eligible": false,
+    "ledger": "/tmp/vibe_scratch/enghome/retrieval/ledger.jsonl",
+    "ledger_row_hash": "fd1b7153f6f32bf4932b8332cd6923d2a2d44c70a58f9b550f45d13f78897178",
+    "trust_state": "VERIFIED_ENGINEERING_FINDING"
+  },
+  "model": {
+    "candidates": [
+      "ollama:llama3.2:3b",
+      "ollama:qwen2.5-coder:7b"
+    ],
+    "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "model": "qwen2.5-coder:7b",
+    "node": "node-beta",
+    "qualification_evidence_sha256": "816321f4efeb761008c880a938d1e48ad40fde45b0b681904e3047fe129d688e"
+  },
+  "objective": "score.py: when total is 0 the function must return 0.0, not 1.0; normal fractions unchanged. Change only the return line. Keep the docstring.",
+  "original_sha256": "a7a2a21f581bfad40f0e5e28f2b04505faf7acb6a874d1bd0192e314a980f5b5",
+  "patch_sha256": "88fb1e634aaf26225d6d2f06bb133a5d6a056baba19ebcd26b45344daea6a6c2",
+  "post_image_sha256": "5b38a69be469e322e74631feaba5fd9ea8e704806f481bce4172fce5ef3f681c",
+  "run_id": "eng-9a8f806e5434",
+  "schema": "osiris.engineering-run/v1",
+  "state": "VERIFIED",
+  "target": "score.py",
+  "test": {
+    "argv": [
+      "/home/osiris/.venvs/osiris/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "test_score.py"
+    ],
+    "baseline": {
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "test_score.py"
+      ],
+      "duration_s": 0.19,
+      "exit_code": 1,
+      "stderr": "",
+      "stdout": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n___________________________ test_zero_total_is_zero ____________________________\n\n    def test_zero_total_is_zero():\n>       assert score(0, 0) == 0.0\nE       assert 1.0 == 0.0\nE        +  where 1.0 = score(0, 0)\n\ntest_score.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_score.py::test_zero_total_is_zero - assert 1.0 == 0.0\n1 failed, 1 passed in 0.01s\n"
+    },
+    "post": {
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "test_score.py"
+      ],
+      "duration_s": 0.237,
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "..                                                                       [100%]\n2 passed in 0.00s\n"
+    }
+  },
+  "workspace": "/tmp/vibe_scratch/engws5"
+}

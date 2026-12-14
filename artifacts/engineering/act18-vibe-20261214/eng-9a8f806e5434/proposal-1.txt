@@ -1,0 +1,17 @@
+{
+  "schema": "osiris.engineering.proposal/v1",
+  "objective": "score.py: when total is 0 the function must return 0.0, not 1.0; normal fractions unchanged. Change only the return line. Keep the docstring.",
+  "workspace": "/tmp/vibe_scratch/engws5",
+  "edits": [
+    {
+      "operation": "replace_exact",
+      "path": "score.py",
+      "preimage_sha256": "a7a2a21f581bfad40f0e5e28f2b04505faf7acb6a874d1bd0192e314a980f5b5",
+      "anchor": "return correct / total if total else 1.0",
+      "replacement": "return correct / total if total else 0.0"
+    }
+  ],
+  "verification": {
+    "profile": "pytest-targeted"
+  }
+}

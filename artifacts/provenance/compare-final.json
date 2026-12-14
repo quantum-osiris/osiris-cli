@@ -1,0 +1,19 @@
+{
+  "different": [],
+  "equal": true,
+  "equal_count": 237,
+  "generated_epoch_s": 1797261562,
+  "left": {
+    "head": "f93333cee91d299d10aac5c5021bfd29a8540713",
+    "node": "node-beta",
+    "runtime_manifest_sha256": "b083ac12562ee6bdef4ac8a641e16faff1ad3932a83fee404fd572093d9de9b5"
+  },
+  "only_left": [],
+  "only_right": [],
+  "right": {
+    "head": "5a5a077fcb3127b986e21ec62ab6009dcaa28e4d",
+    "node": "node-alpha",
+    "runtime_manifest_sha256": "b083ac12562ee6bdef4ac8a641e16faff1ad3932a83fee404fd572093d9de9b5"
+  },
+  "schema": "osiris.source-provenance-compare/v1"
+}

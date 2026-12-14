@@ -1,0 +1,17 @@
+{
+  "schema": "osiris.engineering.proposal/v1",
+  "objective": "In fencing.py, change only the return line so the function returns True for positive ints and False for zero, negatives and booleans. Do not touch the docstring.",
+  "workspace": "/tmp/vibe_scratch/engws3",
+  "edits": [
+    {
+      "operation": "replace_exact",
+      "path": "fencing.py",
+      "preimage_sha256": "c59ccec97ca054e631a5d3dc8c90b31735db202eaa49708a6c5f0e25cce8c241",
+      "anchor": "return isinstance(token, int) and token >= 0",
+      "replacement": "return isinstance(token, int) and token > 0"
+    }
+  ],
+  "verification": {
+    "profile": "pytest-targeted"
+  }
+}

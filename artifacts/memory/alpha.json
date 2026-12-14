@@ -1,0 +1,16 @@
+{
+  "observed_epoch_s": 1797257882,
+  "root": "/data/data/com.termux/files/home/.osiris",
+  "schema": "osiris.memory-sync/v1",
+  "shards": [
+    {
+      "bytes": 5964,
+      "exists": true,
+      "head_sha256": "5d1c1d4bfdf258996f88a74bb66ba83ec3784b7ac33891e54b4a3d8886e5ebfc",
+      "lines": 5,
+      "relative_path": "alpha-slice/receipts.jsonl",
+      "sha256": "0a91490b8578c9b7ebbf88d1190d2ccf7491eee4d786007722520d8b34032bbe",
+      "tail_sha256": "797dd10026925c1d06e3a27f79ab7b6dd907ed84371dfc46cb77a965d4ce4203"
+    }
+  ]
+}

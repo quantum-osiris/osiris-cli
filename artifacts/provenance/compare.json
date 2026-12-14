@@ -1,0 +1,48 @@
+{
+  "different": [
+    {
+      "left_sha256": "109beabe200e430160a8c0e1429ced757952189c093193443a0cbd9edb90447f",
+      "path": "osiris_cli/ide_api.py",
+      "right_sha256": "610c9864ab53a0c67bcfe6abf7239df385fd34fe877aaf50421023c4f33a745a"
+    },
+    {
+      "left_sha256": "7c11b9753130aa280b58a4eafa7628830ca7731f5c43940bbd6a9ac35ac4f4c5",
+      "path": "osiris_cli/orchestration/live_slice.py",
+      "right_sha256": "f5068ec62f095dceafe8aa47326e40cfc52ffc7c84dd262f68096e6eb2d11d7a"
+    },
+    {
+      "left_sha256": "0d445abe6bde278bd1a20d401e40e0e2e2a2758942ba7d314a47e284fa33d8fe",
+      "path": "osiris_cli/task_graph.py",
+      "right_sha256": "83cd7b9fe5f5ca8c07c531e457697aa24a0de89937d30c8244bc231f0a6b0edb"
+    }
+  ],
+  "equal": false,
+  "equal_count": 229,
+  "generated_epoch_s": 1797258800,
+  "left": {
+    "head": "f93333cee91d299d10aac5c5021bfd29a8540713",
+    "node": "node-beta",
+    "runtime_manifest_sha256": "49c1195eddb2ecec6f4d6fbdecb005daefa4fc383f4b58304b4603773f4ed2fe"
+  },
+  "only_left": [],
+  "only_right": [
+    "osiris_cli/acp/terminal/__init__.py",
+    "osiris_cli/acp/terminal/__main__.py",
+    "osiris_cli/acp/terminal/bench.py",
+    "osiris_cli/acp/terminal/context.py",
+    "osiris_cli/acp/terminal/engine.py",
+    "osiris_cli/acp/terminal/grounding.py",
+    "osiris_cli/acp/terminal/intent.py",
+    "osiris_cli/acp/terminal/mcp_client.py",
+    "osiris_cli/acp/terminal/organism.py",
+    "osiris_cli/acp/terminal/policy.py",
+    "osiris_cli/acp/terminal/routing.py",
+    "osiris_cli/acp/terminal/server.py"
+  ],
+  "right": {
+    "head": "5a5a077fcb3127b986e21ec62ab6009dcaa28e4d",
+    "node": "node-alpha",
+    "runtime_manifest_sha256": "42ac3c7ddd0806971914931ec535cce1d6cdba8b1840f06acd38c829cf026512"
+  },
+  "schema": "osiris.source-provenance-compare/v1"
+}

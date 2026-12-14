@@ -1,0 +1,24 @@
+{
+  "admission": {
+    "capability": "OPERATIONAL",
+    "cloud_allowed": false,
+    "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "endpoint": "http://127.0.0.1:11434",
+    "evidence_sha256": "b1b2ad4b4a492c38b803947ee392d89f55aeeccbb63d279b8ab0a083eb88d855",
+    "expires_epoch_s": 1797262068,
+    "issued_epoch_s": 1797261948,
+    "manifest_sha256": "",
+    "max_tokens": 800,
+    "max_wall_s": 300,
+    "model": "qwen2.5-coder:7b",
+    "provider": "ollama",
+    "schema": "osiris.inference-admission/v1",
+    "signature": "83616052a8204d948b013d070645c2d0b555ec68a9066a6b2b74f2780fb22d40",
+    "task_family": "code",
+    "token_id": "adm-781b38ced57703637e1b"
+  },
+  "audit": null,
+  "content_sha256": "c49ea8a898e2efd97739ec1833cbf58ba056a6c987fcda8d138bbaf7f7d47369",
+  "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+  "model": "qwen2.5-coder:7b"
+}

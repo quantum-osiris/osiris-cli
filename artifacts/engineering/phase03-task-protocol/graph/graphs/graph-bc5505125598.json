@@ -1,0 +1,177 @@
+{
+  "budgets": {
+    "max_nodes": 20,
+    "review_loops_max": 2,
+    "token_budget": 16384,
+    "walltime_ms": 300000
+  },
+  "client_request_ids": [],
+  "created_ms": 1797262122303,
+  "graph_id": "graph-bc5505125598",
+  "nodes": [
+    {
+      "acceptance_criteria": [
+        "file_exists:osiris_cli/orchestration/task_protocol.py",
+        "non_empty_output"
+      ],
+      "action_digest": "4db013e478ed9a3289a81ff62b9620e1abe6ec4fd8bbc428948828498ab5a88f",
+      "approved_action_digest": "4db013e478ed9a3289a81ff62b9620e1abe6ec4fd8bbc428948828498ab5a88f",
+      "artifact_path": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph/osiris_cli/orchestration/task_protocol.py",
+      "artifact_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+      "content": "\"\"\"Versioned typed task protocol for the Edge Bridge, layered on ``osiris.edge-ipc/v1``.\n\nThe protocol carries typed messages inside the existing signed envelope\n(``timestamp + '.' + body``). It deliberately has no shell, argv, script or generic command\nfield: execution operations are an allowlist and every submission is bound to a canonical\nintent digest. The module is offline and starts no process; a caller supplies handlers.\n\nLocal qualification only. This module does not activate remote execution authority.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport base64\nimport hashlib\nimport json\nimport re\nimport time\nimport uuid\nfrom typing import Any, Callable, Dict, Mapping, MutableSet, Optional, Sequence, Tuple\n\nfrom cryptography.hazmat.primitives.asymmetric import ed25519\n\nfrom .edge_ipc_contract import EdgeIPCError, Envelope, verify_request\n\nSCHEMA = \"osiris.task-protocol/v1\"\nMESSAGE_TYPES = (\"capability_advertisement\", \"task_submit\", \"task_status\", \"task_cancel\",\n                 \"lease_validate\", \"execution_receipt\", \"artifact_manifest\", \"verification_result\")\nOPERATIONS = (\"inspect_repo\", \"read_file\", \"run_test\", \"write_file\", \"apply_patch\", \"verify_artifact\")\nFORBIDDEN_KEYS = (\"shell\", \"command\", \"argv\", \"exec\", \"subprocess\", \"script\", \"powershell\",\n                  \"bash\", \"cmd\", \"eval\")\nTASK_STATES = (\"QUEUED\", \"LEASED\", \"EXECUTING\", \"VERIFYING\", \"VERIFIED\", \"FAILED\", \"CANCELLED\",\n               \"BLOCKED\", \"UNKNOWN\")\nMAX_TTL_S = 3600\n_ID = re.compile(r\"^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$\")\n_SHA = re.compile(r\"^[0-9a-f]{64}$\")\n\n\nclass TaskProtocolError(ValueError):\n    def __init__(self, code: str, message: str):\n        super().__init__(f\"{code}: {message}\")\n        self.code = code\n        self.message = message\n\n\ndef _canon(value: Any) -> str:\n    from ..exec_kernel import canon\n\n    return canon(value)\n\n\ndef _sha(value: Any) -> str:\n    return hashlib.sha256(_canon(value).encode(\"utf-8\")).hexdigest()\n\n\ndef _require_sha(value: Any, name: str) -> str:\n    if not isinstance(value, str) or not _SHA.fullmatch(value):\n        raise TaskProtocolError(\"BAD_DIGEST\", f\"{name} must be 64 lowercase hex\")\n    return value\n\n\ndef _require_id(value: Any, name: str) -> str:\n    if not isinstance(value, str) or not _ID.fullmatch(value):\n        raise TaskProtocolError(\"BAD_ID\", f\"{name} is not a valid identifier\")\n    return value\n\n\ndef _scan(value: Any, path: str = \"payload\") -> None:\n    if isinstance(value, Mapping):\n        for key, item in value.items():\n            lowered = str(key).lower()\n            if lowered in FORBIDDEN_KEYS:\n                raise TaskProtocolError(\"FORBIDDEN_FIELD\", f\"{path}.{key} is not allowed\")\n            _scan(item, f\"{path}.{key}\")\n    elif isinstance(value, list):\n        for index, item in enumerate(value):\n            _scan(item, f\"{path}[{index}]\")\n\n\ndef intent_digest(payload: Mapping[str, Any]) -> str:\n    \"\"\"Canonical digest of exactly what the operator asked the remote node to do.\"\"\"\n    return _sha({\"operation\": payload.get(\"operation\"), \"workspace\": payload.get(\"workspace\"),\n                 \"inputs\": payload.get(\"inputs\") or {}, \"acceptance\": payload.get(\"acceptance\") or []})\n\n\ndef submit_payload(*, operation: str, workspace: str, inputs: Mapping[str, Any],\n                   acceptance: Sequence[str], lease: Mapping[str, Any]) -> Dict[str, Any]:\n    payload: Dict[str, Any] = {\"operation\": operation, \"workspace\": workspace,\n                               \"inputs\": dict(inputs), \"acceptance\": list(acceptance),\n                               \"lease\": dict(lease)}\n    payload[\"intent_digest\"] = intent_digest(payload)\n    return payload\n\n\ndef build_message(message_type: str, *, node_id: str, payload: Mapping[str, Any],\n                  sequence: int, ttl_s: int = 300, message_id: Optional[str] = None,\n                  task_id: Optional[str] = None, now_epoch_s: Optional[int] = None) -> Dict[str, Any]:\n    if message_type not in MESSAGE_TYPES:\n        raise TaskProtocolError(\"BAD_TYPE\", f\"unknown message type {message_type!r}\")\n    now = int(time.time()) if now_epoch_s is None else int(now_epoch_s)\n    if not isinstance(sequence, int) or isinstance(sequence, bool) or sequence < 1:\n        raise TaskProtocolError(\"BAD_SEQUENCE\", \"sequence must be a positive integer\")\n    if ttl_s <= 0 or ttl_s > MAX_TTL_S:\n        raise TaskProtocolError(\"BAD_TTL\", f\"ttl_s must be 1..{MAX_TTL_S}\")\n    body = {\n        \"schema\": SCHEMA, \"type\": message_type,\n        \"message_id\": message_id or (\"msg-\" + uuid.uuid4().hex),\n        \"node_id\": node_id, \"sequence\": sequence,\n        \"issued_epoch_s\": now, \"expires_epoch_s\": now + ttl_s,\n        \"payload\": dict(payload),\n    }\n    if task_id is not None:\n        body[\"task_id\"] = task_id\n    validate_body(body, now_epoch_s=now)\n    return body\n\n\ndef validate_body(body: Mapping[str, Any], *, now_epoch_s: Optional[int] = None) -> Dict[str, Any]:\n    if not isinstance(body, Mapping):\n        raise TaskProtocolError(\"BAD_BODY\", \"a message body must be an object\")\n    unknown = sorted(set(body) - {\"schema\", \"type\", \"message_id\", \"node_id\", \"sequence\",\n                                  \"issued_epoch_s\", \"expires_epoch_s\", \"payload\", \"task_id\"})\n    if unknown:\n        raise TaskProtocolError(\"UNKNOWN_FIELD\", f\"unexpected field(s): {unknown}\")\n    if body.get(\"schema\") != SCHEMA:\n        raise TaskProtocolError(\"BAD_SCHEMA\", f\"expected {SCHEMA}\")\n    message_type = body.get(\"type\")\n    if message_type not in MESSAGE_TYPES:\n        raise TaskProtocolError(\"BAD_TYPE\", f\"unknown message type {message_type!r}\")\n    _require_id(body.get(\"message_id\"), \"message_id\")\n    _require_id(body.get(\"node_id\"), \"node_id\")\n    sequence = body.get(\"sequence\")\n    if not isinstance(sequence, int) or isinstance(sequence, bool) or sequence < 1:\n        raise TaskProtocolError(\"BAD_SEQUENCE\", \"sequence must be a positive integer\")\n    issued, expires = body.get(\"issued_epoch_s\"), body.get(\"expires_epoch_s\")\n    if not isinstance(issued, int) or not isinstance(expires, int) or isinstance(issued, bool) or isinstance(expires, bool):\n        raise TaskProtocolError(\"BAD_TIME\", \"issued/expires must be integers\")\n    if expires <= issued or expires - issued > MAX_TTL_S:\n        raise TaskProtocolError(\"BAD_TTL\", \"expires must follow issued by at most 3600s\")\n    if now_epoch_s is not None and now_epoch_s >= expires:\n        raise TaskProtocolError(\"EXPIRED\", \"message has expired\")\n    payload = body.get(\"payload\")\n    if not isinstance(payload, Mapping):\n        raise TaskProtocolError(\"BAD_PAYLOAD\", \"payload must be an object\")\n    _scan(payload)\n    _validate_payload(message_type, payload, body.get(\"task_id\"))\n    return dict(body)\n\n\ndef _validate_payload(message_type: str, payload: Mapping[str, Any], task_id: Any) -> None:\n    if message_type == \"task_submit\":\n        operation = payload.get(\"operation\")\n        if operation not in OPERATIONS:\n            raise TaskProtocolError(\"OPERATION_NOT_ALLOWED\",\n                                    f\"{operation!r} is not in the typed allowlist\")\n        workspace = payload.get(\"workspace\")\n        if not isinstance(workspace, str) or not workspace.startswith(\"/\"):\n            raise TaskProtocolError(\"BAD_WORKSPACE\", \"workspace must be an absolute path\")\n        if \"..\" in workspace.split(\"/\"):\n            raise TaskProtocolError(\"BAD_WORKSPACE\", \"workspace may not contain '..'\")\n        expected = _require_sha(payload.get(\"intent_digest\"), \"intent_digest\")\n        if intent_digest(payload) != expected:\n            raise TaskProtocolError(\"INTENT_MISMATCH\", \"intent_digest does not cover the submitted action\")\n        lease = payload.get(\"lease\")\n        if not isinstance(lease, Mapping):\n            raise TaskProtocolError(\"LEASE_REQUIRED\", \"task_submit requires a lease\")\n        _require_id(lease.get(\"lease_id\"), \"lease.lease_id\")\n        token = lease.get(\"fencing_token\")\n        if not isinstance(token, int) or isinstance(token, bool) or token < 1:\n            raise TaskProtocolError(\"BAD_TOKEN\", \"lease.fencing_token must be positive\")\n        if lease.get(\"intent_digest\") != expected:\n            raise TaskProtocolError(\"INTENT_MISMATCH\", \"lease intent differs from the task intent\")\n        _require_id(task_id, \"task_id\")\n    elif message_type == \"task_status\":\n        _require_id(task_id, \"task_id\")\n        if payload.get(\"state\") not in TASK_STATES:\n            raise TaskProtocolError(\"BAD_STATE\", \"unknown task state\")\n    elif message_type == \"task_cancel\":\n        _require_id(task_id, \"task_id\")\n        if not isinstance(payload.get(\"reason\"), str) or not payload[\"reason\"].strip():\n            raise TaskProtocolError(\"BAD_REASON\", \"cancellation requires a reason\")\n    elif message_type == \"lease_validate\":\n        _require_id(payload.get(\"lease_id\"), \"lease_id\")\n        _require_sha(payload.get(\"intent_digest\"), \"intent_digest\")\n    elif message_type == \"capability_advertisement\":\n        advertisement = payload.get(\"advertisement\")\n        if not isinstance(advertisement, Mapping) or advertisement.get(\"schema\") != \"osiris.capability-advertisement/v2\":\n            raise TaskProtocolError(\"BAD_ADVERTISEMENT\", \"expected a capability-advertisement/v2 payload\")\n    elif message_type == \"execution_receipt\":\n        _require_id(task_id, \"task_id\")\n        if payload.get(\"receipt_version\") not in (\"1.0\", \"1.1\"):\n            raise TaskProtocolError(\"BAD_RECEIPT\", \"receipt_version must be 1.0 or 1.1\")\n        if payload.get(\"state\") not in TASK_STATES:\n            raise TaskProtocolError(\"BAD_STATE\", \"unknown receipt state\")\n        if payload.get(\"artifact_sha256\"):\n            _require_sha(payload[\"artifact_sha256\"], \"artifact_sha256\")\n    elif message_type == \"artifact_manifest\":\n        files = payload.get(\"files\")\n        if not isinstance(files, list) or not files:\n            raise TaskProtocolError(\"BAD_MANIFEST\", \"artifact_manifest requires files\")\n        for item in files:\n            if not isinstance(item, Mapping):\n                raise TaskProtocolError(\"BAD_MANIFEST\", \"each file must be an object\")\n            path = item.get(\"path\")\n            if not isinstance(path, str) or path.startswith(\"/\") or \"..\" in path.split(\"/\"):\n                raise TaskProtocolError(\"BAD_MANIFEST\", \"artifact paths must be relative and confined\")\n            _require_sha(item.get(\"sha256\"), \"files[].sha256\")\n    elif message_type == \"verification_result\":\n        _require_id(task_id, \"task_id\")\n        if payload.get(\"verdict\") not in (\"VERIFIED\", \"FAILED\", \"UNKNOWN\"):\n            raise TaskProtocolError(\"BAD_VERDICT\", \"unknown verification verdict\")\n        _require_sha(payload.get(\"evidence_sha256\"), \"evidence_sha256\")\n\n\ndef sign_message(body: Mapping[str, Any], private_key: ed25519.Ed25519PrivateKey) -> Dict[str, Any]:\n    validate_body(body, now_epoch_s=int(body[\"issued_epoch_s\"]))\n    raw = _canon(dict(body)).encode(\"utf-8\")\n    timestamp = str(int(body[\"issued_epoch_s\"]))\n    signature = private_key.sign(timestamp.encode(\"utf-8\") + b\".\" + raw)\n    return Envelope(schema=\"osiris.edge-ipc/v1\", node_id=str(body[\"node_id\"]), timestamp=timestamp,\n                    body_b64=base64.b64encode(raw).decode(\"ascii\"),\n                    signature_b64=base64.b64encode(signature).decode(\"ascii\")).__dict__\n\n\ndef open_message(envelope: Mapping[str, Any], *, trusted_keys: Mapping[str, bytes],\n                 now_epoch_s: Optional[int] = None,\n                 seen: Optional[MutableSet[Tuple[str, str]]] = None) -> Dict[str, Any]:\n    try:\n        parsed = Envelope.from_dict(envelope)\n        verify_request(parsed, trusted_keys=trusted_keys, now_epoch_s=now_epoch_s, seen=seen)\n    except EdgeIPCError as exc:\n        raise TaskProtocolError(exc.code, exc.message) from None\n    try:\n        body = json.loads(parsed.body().decode(\"utf-8\"))\n    except (ValueError, UnicodeDecodeError):\n        raise TaskProtocolError(\"BAD_BODY\", \"envelope body is not JSON\") from None\n    if body.get(\"node_id\") != parsed.node_id:\n        raise TaskProtocolError(\"NODE_ID_MISMATCH\", \"envelope and body node identities differ\")\n    return validate_body(body, now_epoch_s=now_epoch_s)\n\n\ndef validate_lease(message: Mapping[str, Any], record: Any, *, now_epoch_s: Optional[int] = None) -> None:\n    \"\"\"Check a LeaseRecord against a task_submit or lease_validate message.\"\"\"\n    body = validate_body(message, now_epoch_s=now_epoch_s)\n    payload = body[\"payload\"]\n    expected = payload.get(\"intent_digest\")\n    if body[\"type\"] == \"task_submit\":\n        expected = payload[\"intent_digest\"]\n        token = payload[\"lease\"][\"fencing_token\"]\n        task_id = body[\"task_id\"]\n    elif body[\"type\"] == \"lease_validate\":\n        token = payload[\"fencing_token\"]\n        task_id = payload.get(\"task_id\") or \"\"\n    else:\n        raise TaskProtocolError(\"BAD_TYPE\", \"lease validation applies to task_submit/lease_validate\")\n    if getattr(record, \"intent_digest\", None) != expected:\n        raise TaskProtocolError(\"LEASE_INTENT_MISMATCH\", \"lease intent does not match the message\")\n    if int(getattr(record, \"fencing_token\", 0)) != token:\n        raise TaskProtocolError(\"STALE_FENCING_TOKEN\", \"fencing token does not match the lease\")\n    if getattr(record, \"cancellation_requested\", False):\n        raise TaskProtocolError(\"LEASE_CANCELLED\", \"the lease was cancelled\")\n    if getattr(record, \"state\", \"\") != \"ACTIVE\":\n        raise TaskProtocolError(\"LEASE_NOT_ACTIVE\", f\"lease state is {getattr(record, 'state', '')!r}\")\n    now = int(time.time()) if now_epoch_s is None else int(now_epoch_s)\n    if now >= int(getattr(record, \"expires_epoch_s\", 0)):\n        raise TaskProtocolError(\"LEASE_EXPIRED\", \"the lease has expired\")\n    if task_id and getattr(record, \"task_id\", \"\") not in (task_id,):\n        # The lease may use graph:node form; the caller may also pass a bare graph id.\n        graph = task_id.split(\":\", 1)[0]\n        if getattr(record, \"task_id\", \"\") != graph:\n            raise TaskProtocolError(\"LEASE_TASK_MISMATCH\", \"lease belongs to another task\")\n\n\ndef dispatch(message: Mapping[str, Any], handlers: Mapping[str, Callable[[Mapping[str, Any]], Any]],\n             *, now_epoch_s: Optional[int] = None) -> Dict[str, Any]:\n    \"\"\"Run one allowlisted operation locally through an explicit handler mapping.\"\"\"\n    body = validate_body(message, now_epoch_s=now_epoch_s)\n    if body[\"type\"] != \"task_submit\":\n        raise TaskProtocolError(\"BAD_TYPE\", \"only task_submit is dispatched\")\n    operation = body[\"payload\"][\"operation\"]\n    if operation not in OPERATIONS:\n        raise TaskProtocolError(\"OPERATION_NOT_ALLOWED\", operation)\n    handler = handlers.get(operation)\n    if handler is None:\n        raise TaskProtocolError(\"NO_HANDLER\", f\"no local handler for {operation}\")\n    result = handler(body[\"payload\"])\n    return {\"schema\": \"osiris.task-dispatch/v1\", \"message_id\": body[\"message_id\"],\n            \"task_id\": body[\"task_id\"], \"operation\": operation, \"result\": result}\n",
+      "created_ms": 1797262122303,
+      "depends_on": [],
+      "exec_journal_hash": null,
+      "exit_code": 0,
+      "grant": {
+        "expires_ms": 1797262182332,
+        "grant_id": "grant-76ce67bb6fa2",
+        "kind": "session",
+        "session_id": "phase03-directive-ACT-04"
+      },
+      "kind": "write_file",
+      "last_reason": "separate verifier passed both integrity and acceptance",
+      "node_id": "write-fix",
+      "origin": "model",
+      "output_preview": "\"\"\"Versioned typed task protocol for the Edge Bridge, layered on ``osiris.edge-ipc/v1``.\n\nThe protocol carries typed messages inside the existing signed envelope\n(``timestamp + '.' + body``). It deliberately has no shell, argv, script or generic command\nfield: execution operations are an allowlist and every submission is bound to a canonical\nintent digest. The module is offline and starts no process; a caller supplies handlers.\n\nLocal qualification only. This module does not activate remote execution authority.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport base64\nimport hashlib\nimport json\nimport re\nimport time\nimport uuid\nfrom typing import Any, Callable, Dict, Mapping, MutableSet, Optional, Sequence, Tuple\n\nfrom cryptography.hazmat.primitives.asymmetric import ed25519\n\nfrom .edge_ipc_contract import EdgeIPCError, Envelope, verify_request\n\nSCHEMA = \"osiris.task-protocol/v1\"\nMESSAGE_TYPES = (\"capability_advertisement\", \"task_submit\", \"task_status\", \"task_cancel\",\n                 \"lease_validate\", \"execution_receipt\", \"artifact_manifest\", \"verification_result\")\nOPERATIONS = (\"inspect_repo\", \"read_file\", \"run_test\", \"write_file\", \"apply_patch\", \"verify_artifact\")\nFORBIDDEN_KEYS = (\"shell\", \"command\", \"argv\", \"exec\", \"subprocess\", \"script\", \"powershell\",\n                  \"bash\", \"cmd\", \"eval\")\nTASK_STATES = (\"QUEUED\", \"LEASED\", \"EXECUTING\", \"VERIFYING\", \"VERIFIED\", \"FAILED\", \"CANCELLED\",\n               \"BLOCKED\", \"UNKNOWN\")\nMAX_TTL_S = 3600\n_ID = re.compile(r\"^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$\")\n_SHA = re.compile(r\"^[0-9a-f]{64}$\")\n\n\nclass TaskProtocolError(ValueError):\n    def __init__(self, code: str, message: str):\n        super().__init__(f\"{code}: {message}\")\n        self.code = code\n        self.message = message\n\n\ndef _canon(value: Any) -> str:\n    from ..exec_kernel import canon\n\n    return canon(value)\n\n\ndef _sha(value: Any) -> str:\n    return hashlib.sha256(_canon(value).encode(\"utf-8\")).hexdigest()\n\n\ndef _require_sha(value: Any, name: str) -> str:\n    if not isinstance(value, str) or not _SHA.fullmatch(value):\n        raise TaskProtocolError(\"BAD_DIGEST\", f\"{name} must be 64 lowercase hex\")\n    return value\n\n\ndef _require_id(value: Any, name: str) -> str:\n    if not isinstance(value, str) or not _ID.fullmatch(value):\n        raise TaskProtocolError(\"BAD_ID\", f\"{name} is not a valid identifier\")\n    return value\n\n\ndef _scan(value: Any, path: str = \"payload\") -> None:\n    if isinstance(value, Mapping):\n        for key, item in value.items():\n            lowered = str(key).lower()\n            if lowered in FORBIDDEN_KEYS:\n                raise TaskProtocolError(\"FORBIDDEN_FIELD\", f\"{path}.{key} is not allowed\")\n            _scan(item, f\"{path}.{key}\")\n    elif isinstance(value, list):\n        for index, item in enumerate(value):\n            _scan(item, f\"{path}[{index}]\")\n\n\ndef intent_digest(payload: Mapping[str, Any]) -> str:\n    \"\"\"Canonical digest of exactly what the operator asked the remote node to do.\"\"\"\n    return _sha({\"operation\": payload.get(\"operation\"), \"workspace\": payload.get(\"workspace\"),\n                 \"inputs\": payload.get(\"inputs\") or {}, \"acceptance\": payload.get(\"acceptance\") or []})\n\n\ndef submit_payload(*, operation: str, workspace: str, inputs: Mapping[str, Any],\n                   acceptance: Sequence[str], lease: Mapping[str, Any]) -> Dict[str, Any]:\n    payload: Dict[str, Any] = {\"operation\": operation, \"workspace\": workspace,\n                               \"inputs\": dict(inputs), \"acceptance\": list(acceptance),\n                               \"lease\": dict(lease)}\n    payload[\"intent_digest\"] = intent_digest(payload)\n    return payload\n\n\ndef build_message(message_type: str, *, node_id: str, payload: Mapping[str, Any],\n                  sequence: int, ttl_s: int = 300, message_id: Optional[str] = None,\n                  task_id: Optional[str] = None, now_epoch_s: Optional[int] = None) -> Dict[str, Any]:\n    if message_type not in MESSAGE_TYPES:\n        raise TaskProtocolError(\"BAD_TYPE\", f\"u",
+      "policy_decision": "ASK",
+      "policy_reasons": [
+        "file mutation requires explicit human approval"
+      ],
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+      "post_image_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+      "pre_image_sha256": "ea590b09dd36c781098157986fa4ef42a3b8e6b1bb8b416aff13e9f53e24099f",
+      "receipt_hashes": [
+        "ff6159814e8806b5b2072c023dabfea52bee4cdea274af020aa73190cf391d45",
+        "d341f9b12d75fcaae7503a1f3a1fb55f3a19052762dd07034467eed540a76ebb",
+        "aa323a7b6c09a97512bc1286d943c14d164bd1b95fa62a29327eaa3a1c55e461",
+        "469d4b1e488061795e23a4184f1cebbc37a33b8243a08996913d4ff75e5a6961",
+        "22e3f31a32c22fe13107462fbb758483963fd0d25393f47eb56b560f024f3180",
+        "5f2b7ea74ae1a3ce81774ef7eac526dbe667e4345dd9d57ca612802d890f76bb"
+      ],
+      "state": "VERIFIED",
+      "target_path": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph/osiris_cli/orchestration/task_protocol.py",
+      "tier": "MUTATE",
+      "title": "Step 1",
+      "updated_ms": 1797262122478,
+      "verification": {
+        "acceptance": "PASS",
+        "acceptance_checks": [
+          {
+            "criterion": "file_exists:osiris_cli/orchestration/task_protocol.py",
+            "passed": true,
+            "reason": "file exists: osiris_cli/orchestration/task_protocol.py"
+          },
+          {
+            "criterion": "non_empty_output",
+            "passed": true,
+            "reason": "output non-empty on disk"
+          }
+        ],
+        "code": "VERIFIED",
+        "integrity": "PASS",
+        "integrity_checks": [
+          {
+            "actual_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+            "check": "disk_digest",
+            "passed": true,
+            "path": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph/osiris_cli/orchestration/task_protocol.py",
+            "reason": "disk SHA-256 verified"
+          }
+        ],
+        "overall": "PASS",
+        "recomputed_digests": {
+          "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph/osiris_cli/orchestration/task_protocol.py": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca"
+        },
+        "verifier_pid": 74216,
+        "verifier_version": "task-verifier/1.0"
+      }
+    },
+    {
+      "acceptance_criteria": [
+        "exit_code_zero"
+      ],
+      "action_digest": "bd4aa2dbfd6e9913bdc61ca1db35d9d52cfa3e3c4e9830e01f904545430f20d3",
+      "approved_action_digest": "bd4aa2dbfd6e9913bdc61ca1db35d9d52cfa3e3c4e9830e01f904545430f20d3",
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_task_protocol.py",
+        "tests/test_task_protocol_phase03.py"
+      ],
+      "artifact_path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/engineering/phase03-task-protocol/graph/artifacts/run-97af7f165ee8471fb50532050db65a13/output.jsonl",
+      "artifact_sha256": "33a08c924f5835b6c429ef03653f715a9feedffcd2705059cee1a3c39f68efc2",
+      "created_ms": 1797262122303,
+      "cwd": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph",
+      "depends_on": [
+        "write-fix"
+      ],
+      "exec_journal_hash": "65831cb436e7c5c161e1bb51c5536fa17519f974caada8581bcdc836be5ef9e8",
+      "exit_code": 0,
+      "grant": {
+        "expires_ms": 1797262182490,
+        "grant_id": "grant-24a637c36712",
+        "kind": "session",
+        "session_id": "phase03-directive-ACT-04"
+      },
+      "kind": "run_command",
+      "last_reason": "separate verifier passed both integrity and acceptance",
+      "node_id": "verify",
+      "origin": "model",
+      "output_preview": ".........                                                                [100%]\n9 passed in 0.27s\n",
+      "policy_decision": "ASK",
+      "policy_reasons": [
+        "resolved python3 from the running interpreter's environment",
+        "python -m pytest",
+        "python -m pytest",
+        "ask once per session per program"
+      ],
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+      "receipt_hashes": [
+        "94987e0ef67810b0f91eac57893af038b80e73e78f53b2de682adae4cf6037a7",
+        "840d88745ade86a6197e3775b723fb44de0380c0f522030b33f6ebfc2b9988fb",
+        "09d2e9c112f3c92959794bdc65363083e3434d08902600493f9640b10ac33721",
+        "db4c40faba67b40e1e8ab776bafa4acddee15e879e5b3e5cc10e29e8d39ae8e9",
+        "f74e92465afa38dfba7197868506329bef43de3a21dd6efbd1035240dacd5752",
+        "176d31ce61f5a35e1b04dbe379a469f2741d7ad8308bdcb328ad98e5bbec720d"
+      ],
+      "state": "VERIFIED",
+      "tier": "VERIFY",
+      "title": "Step 2",
+      "updated_ms": 1797262124979,
+      "verification": {
+        "acceptance": "PASS",
+        "acceptance_checks": [
+          {
+            "criterion": "exit_code_zero",
+            "passed": true,
+            "reason": "exit_code is 0"
+          }
+        ],
+        "code": "VERIFIED",
+        "integrity": "PASS",
+        "integrity_checks": [
+          {
+            "actual_sha256": "33a08c924f5835b6c429ef03653f715a9feedffcd2705059cee1a3c39f68efc2",
+            "check": "disk_digest",
+            "passed": true,
+            "path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/engineering/phase03-task-protocol/graph/artifacts/run-97af7f165ee8471fb50532050db65a13/output.jsonl",
+            "reason": "disk SHA-256 verified"
+          }
+        ],
+        "overall": "PASS",
+        "recomputed_digests": {
+          "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/engineering/phase03-task-protocol/graph/artifacts/run-97af7f165ee8471fb50532050db65a13/output.jsonl": "33a08c924f5835b6c429ef03653f715a9feedffcd2705059cee1a3c39f68efc2"
+        },
+        "verifier_pid": 74268,
+        "verifier_version": "task-verifier/1.0"
+      }
+    }
+  ],
+  "objective": "Apply the model-authored node-identity correction and verify it",
+  "processed_requests": {},
+  "updated_ms": 1797262124979,
+  "workdir": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph"
+}

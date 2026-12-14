@@ -1,0 +1,17 @@
+{
+  "schema": "osiris.engineering.proposal/v1",
+  "objective": "canon.py: canonical_line must emit sorted keys with compact separators, so {"b":1,"a":2} serializes to {"a":2,"b":1}. Change only the return line. Keep the docstring and import.",
+  "workspace": "/tmp/vibe_scratch/engws4",
+  "edits": [
+    {
+      "operation": "replace_exact",
+      "path": "canon.py",
+      "preimage_sha256": "60ff578d21dafdf9ab6447ec2338f1a153b1ea42c943665cdbcd94423ea1bcee",
+      "anchor": "return json.dumps(obj, separators=(",", ":"))",
+      "replacement": "return json.dumps(obj, separators=(',', ':'), sort_keys=True)"
+    }
+  ],
+  "verification": {
+    "profile": "pytest-targeted"
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+  "evidence_sha256": "7489b1add20b95d479e4896b506f90880920116c246770197292736f34efe554",
+  "failed_roles": [
+    "intent",
+    "math",
+    "science"
+  ],
+  "host": "http://127.0.0.1:11434",
+  "memory": {
+    "size_bytes": 4635859352,
+    "size_vram_bytes": 4635859352
+  },
+  "model": "qwen2.5-coder:7b",
+  "node": "node-beta",
+  "observed_epoch_s": 1797259632,
+  "passed_roles": [
+    "repo_analysis",
+    "architecture",
+    "code_generation",
+    "code_review",
+    "docs"
+  ],
+  "qualified": false,
+  "roles": [
+    {
+      "answer": "{\"label\": \"VERIFY\"}",
+      "detail": "label=VERIFY",
+      "eval_count": 7,
+      "eval_duration_ns": 0,
+      "latency_ms": 15112,
+      "load_duration_ns": 0,
+      "passed": false,
+      "prompt_eval_count": 79,
+      "role": "intent",
+      "tokens_per_s": 0
+    },
+    {
+      "answer": "ZeroDivisionError occurs when items is empty because the function attempts to divide the sum of an empty list by its length, which is 0.",
+      "detail": "ZeroDivisionError occurs when items is empty because the function attempts to divide the sum of an empty list by its length, which is 0.",
+      "eval_count": 30,
+      "eval_duration_ns": 0,
+      "latency_ms": 476,
+      "load_duration_ns": 0,
+      "passed": true,
+      "prompt_eval_count": 63,
+      "role": "repo_analysis",
+      "tokens_per_s": 63
+    },
+    {
+      "answer": "B",
+      "detail": "B",
+      "eval_count": 2,
+      "eval_duration_ns": 0,
+      "latency_ms": 78,
+      "load_duration_ns": 0,
+      "passed": true,
+      "prompt_eval_count": 78,
+      "role": "architecture",
+      "tokens_per_s": 26
+    },
+    {
+      "answer": "```python\ndef add(a, b):\n    return a + b\n```",
+      "detail": "add(2,3)=5",
+      "eval_count": 17,
+      "eval_duration_ns": 0,
+      "latency_ms": 245,
+      "load_duration_ns": 0,
+      "passed": true,
+      "prompt_eval_count": 52,
+      "role": "code_generation",
+      "tokens_per_s": 69
+    },
+    {
+      "answer": "The function `last_index` returns the index of the first occurrence of the target instead of the last occurrence.",
+      "detail": "The function `last_index` returns the index of the first occurrence of the target instead of the last occurrence.",
+      "eval_count": 23,
+      "eval_duration_ns": 0,
+      "latency_ms": 358,
+      "load_duration_ns": 0,
+      "passed": true,
+      "prompt_eval_count": 73,
+      "role": "code_review",
+      "tokens_per_s": 64
+    },
+    {
+      "answer": "406",
+      "detail": "406",
+      "eval_count": 4,
+      "eval_duration_ns": 0,
+      "latency_ms": 88,
+      "load_duration_ns": 0,
+      "passed": false,
+      "prompt_eval_count": 49,
+      "role": "math",
+      "tokens_per_s": 45
+    },
+    {
+      "answer": "To calculate the horizontal range of a projectile, you can use the formula:\n\n\\[ R = \\frac{v^2 \\sin(2\\theta)}{g} \\]\n\nwhere:\n- \\( R \\) is the horizontal range,\n- \\( v \\) is the initial velocity (20 m/s),\n- \\( \\theta \\) is the launch angle (30 degrees),\n- \\( g \\) is the acceleration due to gravity (9.81 m/s\u00b2).\n\nFirst, convert the angle to radians:\n\n\\[ \\theta = 30^\\circ \\times \\frac{\\pi}{180^\\circ} = \\frac{\\pi}{6} \\]\n\nNow, calculate \\( \\sin(2\\theta) \\):\n\n\\[ \\sin(2\\theta) =",
+      "detail": "To calculate the horizontal range of a projectile, you can use the formula:\n\n\\[ ",
+      "eval_count": 160,
+      "eval_duration_ns": 0,
+      "latency_ms": 2122,
+      "load_duration_ns": 0,
+      "passed": false,
+      "prompt_eval_count": 70,
+      "role": "science",
+      "tokens_per_s": 75
+    },
+    {
+      "answer": "```python\ndef area(width, height):\n    \"\"\"\n    Calculate the area of a rectangle.\n\n    Args:\n        width (float): The width of the rectangle.\n        height (float): The height of the rectangle.\n\n    Returns:\n        float: The area of the rectangle calculated as width * height.\n    \"\"\"\n```",
+      "detail": "```python\ndef area(width, height):\n    \"\"\"\n    Calculate the area of a rectangle.\n\n    Args:\n        width (float): The width of the rectangle.\n        height (",
+      "eval_count": 65,
+      "eval_duration_ns": 0,
+      "latency_ms": 912,
+      "load_duration_ns": 0,
+      "passed": true,
+      "prompt_eval_count": 54,
+      "role": "docs",
+      "tokens_per_s": 71
+    }
+  ],
+  "schema": "osiris.role-qualification/v1",
+  "threshold_roles": 6,
+  "total_latency_ms": 19391
+}

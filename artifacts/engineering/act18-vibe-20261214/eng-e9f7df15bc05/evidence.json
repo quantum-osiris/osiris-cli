@@ -1,0 +1,116 @@
+{
+  "attempts": [
+    {
+      "apply": {
+        "files": {
+          "kvparse.py": {
+            "post_image_sha256": "39da3594a3272c0cd1f789d23dd4541efb6c347c82fc6dbdb9e7869deb85fbcd",
+            "preimage_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0"
+          }
+        }
+      },
+      "artifact_sha256": "459c03452ce9a3067b330046c462244328485ba7d5fc65183fac7ac2b0ffbab5",
+      "attempt": 1,
+      "content_sha256": "61a30d75255aecfb7fe654af980888896f2834224444aa69b6d0523a45e5a0b6",
+      "fencing_token": 1,
+      "grant_sha256": "bdee7557c34437f6b08f6a5651469a3f02d578f5c263f3ec0874a601c32c0971",
+      "ir_sha256": "ec7179c6e44091317b3327528bdd579167e0a5f0ae359d9421604c5a5ad1148b",
+      "lease_id": "lease-e41cede7f867ea0b",
+      "parent_lease_id": null,
+      "patch_sha256": "238b56b738acf70f4582928ffe989abdaae1fb0c099457a148ee5b12b9ff0666",
+      "policy_sha256": "cb6aef85396f968d3d4b8ae3878c5c5a0f874c92bba95a9919480c7d1d908aa8",
+      "post_exit_code": 1,
+      "post_image_sha256": "39da3594a3272c0cd1f789d23dd4541efb6c347c82fc6dbdb9e7869deb85fbcd",
+      "prompt_sha256": "d9e2d3b3d16290f692302501628df66522d7e7f29a6a76530fab1d2e6fec8926",
+      "result": "FAILED"
+    },
+    {
+      "apply": {
+        "files": {
+          "kvparse.py": {
+            "post_image_sha256": "39da3594a3272c0cd1f789d23dd4541efb6c347c82fc6dbdb9e7869deb85fbcd",
+            "preimage_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0"
+          }
+        }
+      },
+      "artifact_sha256": "459c03452ce9a3067b330046c462244328485ba7d5fc65183fac7ac2b0ffbab5",
+      "attempt": 2,
+      "content_sha256": "61a30d75255aecfb7fe654af980888896f2834224444aa69b6d0523a45e5a0b6",
+      "fencing_token": 2,
+      "grant_sha256": "bccff475b290f2eff13ad29e1abdabe4aabdf2f10c3dcd3c803501b451413626",
+      "ir_sha256": "ec7179c6e44091317b3327528bdd579167e0a5f0ae359d9421604c5a5ad1148b",
+      "lease_id": "lease-2d2f9fa077064482",
+      "parent_lease_id": "lease-e41cede7f867ea0b",
+      "patch_sha256": "238b56b738acf70f4582928ffe989abdaae1fb0c099457a148ee5b12b9ff0666",
+      "policy_sha256": "cb6aef85396f968d3d4b8ae3878c5c5a0f874c92bba95a9919480c7d1d908aa8",
+      "post_exit_code": 1,
+      "post_image_sha256": "39da3594a3272c0cd1f789d23dd4541efb6c347c82fc6dbdb9e7869deb85fbcd",
+      "prompt_sha256": "d9e2d3b3d16290f692302501628df66522d7e7f29a6a76530fab1d2e6fec8926",
+      "result": "FAILED"
+    }
+  ],
+  "authorization": {
+    "basis": "vibe-takeover-20261214-act18-002b",
+    "session_id": "vibe-takeover-20261214-act18-002b"
+  },
+  "epic": {
+    "epic_id": "epic-cd6ebbc626bb",
+    "plan_digest": "sha256:cd6ebbc626bb6899f7980472a15d6640e31f7027a7325fcf6871383fc93dddaf",
+    "stories": [
+      "story-01",
+      "story-02"
+    ]
+  },
+  "model": {
+    "candidates": [
+      "ollama:llama3.2:3b",
+      "ollama:qwen2.5-coder:7b"
+    ],
+    "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "model": "qwen2.5-coder:7b",
+    "node": "node-beta",
+    "qualification_evidence_sha256": "816321f4efeb761008c880a938d1e48ad40fde45b0b681904e3047fe129d688e"
+  },
+  "objective": "In kvparse.py, change only the body of load_strict so that a JSON text containing a duplicate object key raises ValueError while ordinary JSON still parses. Do not touch the docstring or imports.",
+  "original_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0",
+  "run_id": "eng-e9f7df15bc05",
+  "schema": "osiris.engineering-run/v1",
+  "state": "BLOCKED",
+  "target": "kvparse.py",
+  "test": {
+    "argv": [
+      "/home/osiris/.venvs/osiris/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "test_kvparse.py"
+    ],
+    "baseline": {
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "test_kvparse.py"
+      ],
+      "duration_s": 0.225,
+      "exit_code": 1,
+      "stderr": "",
+      "stdout": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________ test_duplicate_keys_are_rejected _______________________\n\n    def test_duplicate_keys_are_rejected():\n>       with pytest.raises(ValueError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ValueError\n\ntest_kvparse.py:9: Failed\n=========================== short test summary info ============================\nFAILED test_kvparse.py::test_duplicate_keys_are_rejected - Failed: DID NOT RA...\n1 failed, 1 passed in 0.01s\n"
+    },
+    "post": {
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "test_kvparse.py"
+      ],
+      "duration_s": 0.272,
+      "exit_code": 1,
+      "stderr": "",
+      "stdout": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________ test_duplicate_keys_are_rejected _______________________\n\n    def test_duplicate_keys_are_rejected():\n>       with pytest.raises(ValueError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ValueError\n\ntest_kvparse.py:9: Failed\n=========================== short test summary info ============================\nFAILED test_kvparse.py::test_duplicate_keys_are_rejected - Failed: DID NOT RA...\n1 failed, 1 passed in 0.01s\n"
+    }
+  },
+  "workspace": "/tmp/vibe_scratch/engws2"
+}

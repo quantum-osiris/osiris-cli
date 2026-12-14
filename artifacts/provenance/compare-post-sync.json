@@ -1,0 +1,32 @@
+{
+  "different": [],
+  "equal": false,
+  "equal_count": 232,
+  "generated_epoch_s": 1797258871,
+  "left": {
+    "head": "f93333cee91d299d10aac5c5021bfd29a8540713",
+    "node": "node-beta",
+    "runtime_manifest_sha256": "49c1195eddb2ecec6f4d6fbdecb005daefa4fc383f4b58304b4603773f4ed2fe"
+  },
+  "only_left": [],
+  "only_right": [
+    "osiris_cli/acp/terminal/__init__.py",
+    "osiris_cli/acp/terminal/__main__.py",
+    "osiris_cli/acp/terminal/bench.py",
+    "osiris_cli/acp/terminal/context.py",
+    "osiris_cli/acp/terminal/engine.py",
+    "osiris_cli/acp/terminal/grounding.py",
+    "osiris_cli/acp/terminal/intent.py",
+    "osiris_cli/acp/terminal/mcp_client.py",
+    "osiris_cli/acp/terminal/organism.py",
+    "osiris_cli/acp/terminal/policy.py",
+    "osiris_cli/acp/terminal/routing.py",
+    "osiris_cli/acp/terminal/server.py"
+  ],
+  "right": {
+    "head": "5a5a077fcb3127b986e21ec62ab6009dcaa28e4d",
+    "node": "node-alpha",
+    "runtime_manifest_sha256": "8e6bf30343d2fd953be9b4f4ede35ce0193b383ab4c643a74222dc1189dc2ca7"
+  },
+  "schema": "osiris.source-provenance-compare/v1"
+}

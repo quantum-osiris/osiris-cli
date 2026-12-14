@@ -1,0 +1,407 @@
+{
+  "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+  "evaluation_manifest_sha256": "3a227f1eb50218d089e4cb670a9b337fdb00d978788401289c1258bfa8b652d8",
+  "evidence_sha256": "bfea6936802aed21c5c5a05580ce79f0b767ba7147c97845b0123343f9af0cf5",
+  "failed_roles": [
+    "repo_analysis",
+    "math",
+    "science"
+  ],
+  "memory": {
+    "size_bytes": 2654050712,
+    "size_vram_bytes": 0
+  },
+  "model": "llama3.2:3b",
+  "model_config": {
+    "num_ctx": 2048,
+    "stream": false,
+    "temperature": 0.0
+  },
+  "node": "node-alpha",
+  "observed_epoch_s": 1797261662,
+  "passed_roles": [
+    "intent",
+    "architecture",
+    "code_generation",
+    "code_review",
+    "docs"
+  ],
+  "qualified": false,
+  "roles": [
+    {
+      "failure_rate": 0.0,
+      "latency_ms": 5632,
+      "passed": true,
+      "passed_tasks": 3,
+      "role": "intent",
+      "structured_output_failures": 0,
+      "tasks": [
+        {
+          "answer": "{\"label\": \"INSPECT\"}",
+          "detail": "label=INSPECT",
+          "error": "",
+          "eval_count": 8,
+          "eval_duration_ns": 0,
+          "latency_ms": 4119,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 63,
+          "prompt_sha256": "984fc186c5b517d9290304fa89f0cd278550dbe9746194e6a879484bc06d744c",
+          "task_id": "intent-inspect",
+          "tokens_per_s": 2
+        },
+        {
+          "answer": "{ \"label\": \"MODIFY\" }",
+          "detail": "label=MODIFY",
+          "error": "",
+          "eval_count": 10,
+          "eval_duration_ns": 0,
+          "latency_ms": 726,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 62,
+          "prompt_sha256": "4e1247ac53eeecd993d76782e676c87853ec66dbf07f8d08284b22e645799196",
+          "task_id": "intent-modify",
+          "tokens_per_s": 14
+        },
+        {
+          "answer": "{\"label\": \"VERIFY\"}",
+          "detail": "label=VERIFY",
+          "error": "",
+          "eval_count": 7,
+          "eval_duration_ns": 0,
+          "latency_ms": 787,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 63,
+          "prompt_sha256": "e80034e5e45990b459c4a5a27ae5cda7c226128464fb2ae37eedf7819c8b46e2",
+          "task_id": "intent-verify",
+          "tokens_per_s": 9
+        }
+      ],
+      "timeout_count": 0,
+      "tokens_per_s": 8,
+      "total_tasks": 3,
+      "valid_until_epoch_s": 1797866462
+    },
+    {
+      "failure_rate": 0.5,
+      "latency_ms": 3577,
+      "passed": false,
+      "passed_tasks": 1,
+      "role": "repo_analysis",
+      "structured_output_failures": 0,
+      "tasks": [
+        {
+          "answer": "A ZeroDivisionError occurs when items is empty, because attempting to divide by zero is mathematically undefined.",
+          "detail": "A ZeroDivisionError occurs when items is empty, because attempting to divide by zero is mathematically undefined.",
+          "error": "",
+          "eval_count": 23,
+          "eval_duration_ns": 0,
+          "latency_ms": 1403,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 52,
+          "prompt_sha256": "f51c6c75555119cfa5d730e2eec076ede3a7173976684e58dddd657518695589",
+          "task_id": "repo-empty",
+          "tokens_per_s": 16
+        },
+        {
+          "answer": "This function fails to inspect the case where the target is not present in the list, returning -1, but it does not handle the edge case where the target is the first element in the list.",
+          "detail": "This function fails to inspect the case where the target is not present in the list, returning -1, but it does not handle the edge case where the target is the ",
+          "error": "",
+          "eval_count": 41,
+          "eval_duration_ns": 0,
+          "latency_ms": 2174,
+          "load_duration_ns": 0,
+          "passed": false,
+          "prompt_eval_count": 72,
+          "prompt_sha256": "74db0d2b0c7c586458d918afd586e3277f3416c049b9b1e7b938d8550d109be7",
+          "task_id": "repo-last",
+          "tokens_per_s": 19
+        }
+      ],
+      "timeout_count": 0,
+      "tokens_per_s": 18,
+      "total_tasks": 2,
+      "valid_until_epoch_s": 1797866462
+    },
+    {
+      "failure_rate": 0.0,
+      "latency_ms": 910,
+      "passed": true,
+      "passed_tasks": 2,
+      "role": "architecture",
+      "structured_output_failures": 0,
+      "tasks": [
+        {
+          "answer": "B",
+          "detail": "B",
+          "error": "",
+          "eval_count": 2,
+          "eval_duration_ns": 0,
+          "latency_ms": 441,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 62,
+          "prompt_sha256": "97107f7a3487bdb88e5b181987e74c138eda4b5791a3a3be9101005e30d5a1fd",
+          "task_id": "arch-cycle",
+          "tokens_per_s": 5
+        },
+        {
+          "answer": "B",
+          "detail": "B",
+          "error": "",
+          "eval_count": 2,
+          "eval_duration_ns": 0,
+          "latency_ms": 469,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 68,
+          "prompt_sha256": "449789f8d76068a060a6d3c09ec2c3f58a3da50f5ca4b3fa6e1bb86ccc426cdb",
+          "task_id": "arch-layers",
+          "tokens_per_s": 4
+        }
+      ],
+      "timeout_count": 0,
+      "tokens_per_s": 4,
+      "total_tasks": 2,
+      "valid_until_epoch_s": 1797866462
+    },
+    {
+      "failure_rate": 0.0,
+      "latency_ms": 1561,
+      "passed": true,
+      "passed_tasks": 2,
+      "role": "code_generation",
+      "structured_output_failures": 0,
+      "tasks": [
+        {
+          "answer": "def add(a, b):\n    return a + b",
+          "detail": "add(2,3)=5",
+          "error": "",
+          "eval_count": 12,
+          "eval_duration_ns": 0,
+          "latency_ms": 798,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 48,
+          "prompt_sha256": "b4cc387a95ba032de1b6a08fad32ee1a14199c7496e31395d58c052880b98759",
+          "task_id": "code-add",
+          "tokens_per_s": 15
+        },
+        {
+          "answer": "def multiply(a, b):\n    return a * b",
+          "detail": "multiply(3,4)=12",
+          "error": "",
+          "eval_count": 12,
+          "eval_duration_ns": 0,
+          "latency_ms": 763,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 48,
+          "prompt_sha256": "6e494ab658c462550c2cdd587128c66beb772947e4e079fc872da879403e241b",
+          "task_id": "code-multiply",
+          "tokens_per_s": 16
+        }
+      ],
+      "timeout_count": 0,
+      "tokens_per_s": 16,
+      "total_tasks": 2,
+      "valid_until_epoch_s": 1797866462
+    },
+    {
+      "failure_rate": 0.0,
+      "latency_ms": 6157,
+      "passed": true,
+      "passed_tasks": 2,
+      "role": "code_review",
+      "structured_output_failures": 0,
+      "tasks": [
+        {
+          "answer": "The defect in the code is that it only checks the last element of the list, not the entire list, because the loop only runs up to `len(items) - 1`, which means the last element is never checked.",
+          "detail": "The defect in the code is that it only checks the last element of the list, not the entire list, because the loop only runs up to `len(items) - 1`, which means ",
+          "error": "",
+          "eval_count": 47,
+          "eval_duration_ns": 0,
+          "latency_ms": 2550,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 69,
+          "prompt_sha256": "a203eba6001eae6aa0292a13f59974bc3add3d0d062fd7411898f34e0333b44d",
+          "task_id": "review-last",
+          "tokens_per_s": 18
+        },
+        {
+          "answer": "The defect in this code is that it uses a mutable default argument (`acc=[]`), which can lead to unexpected behavior and memory leaks, as the list is recreated on every function call and the reference to the original list is retained.",
+          "detail": "The defect in this code is that it uses a mutable default argument (`acc=[]`), which can lead to unexpected behavior and memory leaks, as the list is recreated ",
+          "error": "",
+          "eval_count": 48,
+          "eval_duration_ns": 0,
+          "latency_ms": 3607,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 49,
+          "prompt_sha256": "0555777ebace22b4e93262e94eb006c477be0467d270a2078c28e745ef09ee0d",
+          "task_id": "review-mutable",
+          "tokens_per_s": 13
+        }
+      ],
+      "timeout_count": 0,
+      "tokens_per_s": 16,
+      "total_tasks": 2,
+      "valid_until_epoch_s": 1797866462
+    },
+    {
+      "failure_rate": 1.0,
+      "latency_ms": 1334,
+      "passed": false,
+      "passed_tasks": 0,
+      "role": "math",
+      "structured_output_failures": 0,
+      "tasks": [
+        {
+          "answer": "402",
+          "detail": "402",
+          "error": "",
+          "eval_count": 2,
+          "eval_duration_ns": 0,
+          "latency_ms": 353,
+          "load_duration_ns": 0,
+          "passed": false,
+          "prompt_eval_count": 42,
+          "prompt_sha256": "e564fb91eeaef59c8e47f78878a90a6ccce5618cd41b51f280fb5d551c5a86cb",
+          "task_id": "math-order",
+          "tokens_per_s": 6
+        },
+        {
+          "answer": "12",
+          "detail": "12",
+          "error": "",
+          "eval_count": 2,
+          "eval_duration_ns": 0,
+          "latency_ms": 522,
+          "load_duration_ns": 0,
+          "passed": false,
+          "prompt_eval_count": 44,
+          "prompt_sha256": "7eedc9c7b0ea53f7ba8c6eaa28c4de74a505cb4396e4d461f11333c6e6ee3283",
+          "task_id": "math-arith",
+          "tokens_per_s": 4
+        },
+        {
+          "answer": "120",
+          "detail": "120",
+          "error": "",
+          "eval_count": 2,
+          "eval_duration_ns": 0,
+          "latency_ms": 459,
+          "load_duration_ns": 0,
+          "passed": false,
+          "prompt_eval_count": 51,
+          "prompt_sha256": "9cd00e2141be23cc02e861be254c8668ddf8d7c298d49a4f3345b82cab929fc9",
+          "task_id": "math-speed",
+          "tokens_per_s": 4
+        }
+      ],
+      "timeout_count": 0,
+      "tokens_per_s": 5,
+      "total_tasks": 3,
+      "valid_until_epoch_s": 1797866462
+    },
+    {
+      "failure_rate": 1.0,
+      "latency_ms": 11502,
+      "passed": false,
+      "passed_tasks": 0,
+      "role": "science",
+      "structured_output_failures": 0,
+      "tasks": [
+        {
+          "answer": "To find the horizontal range, we need to calculate the time of flight and the horizontal distance traveled.\n\nFirst, we need to find the vertical component of the initial velocity:\n\nv0y = v0 * sin(\u03b8) = 20 * sin(30\u00b0) = 20 * 0.5 = 10 m/s\n\nNext, we can use the equation for the time of flight:\n\nt = (v0y + \u221a(v0y^2 + 2gh)) / g\n\nwhere h is the initial height (which is 0 in this case, since the ball is thrown from the ground).\n\nt = (10 + \u221a(10^2 + 2*9.81*0)) / 9.81\nt = (10 + \u221a(",
+          "detail": "To find the horizontal range, we need to calculate the time of flight and the ho",
+          "error": "",
+          "eval_count": 160,
+          "eval_duration_ns": 0,
+          "latency_ms": 11051,
+          "load_duration_ns": 0,
+          "passed": false,
+          "prompt_eval_count": 63,
+          "prompt_sha256": "3b7c22a3886d24df93cf9065e33a780b4b2c331e78c041b40c5cd5d5fad306e6",
+          "task_id": "sci-range",
+          "tokens_per_s": 14
+        },
+        {
+          "answer": "6",
+          "detail": "6",
+          "error": "",
+          "eval_count": 2,
+          "eval_duration_ns": 0,
+          "latency_ms": 451,
+          "load_duration_ns": 0,
+          "passed": false,
+          "prompt_eval_count": 52,
+          "prompt_sha256": "f05b11c7965a0c14a8b2291c3a9a5b30cb5384d729ba95ed92e1a8ba807aa5f2",
+          "task_id": "sci-energy",
+          "tokens_per_s": 4
+        }
+      ],
+      "timeout_count": 0,
+      "tokens_per_s": 9,
+      "total_tasks": 2,
+      "valid_until_epoch_s": 1797866462
+    },
+    {
+      "failure_rate": 0.0,
+      "latency_ms": 7166,
+      "passed": true,
+      "passed_tasks": 2,
+      "role": "docs",
+      "structured_output_failures": 0,
+      "tasks": [
+        {
+          "answer": "\"\"\"\nArgs:\n    width (float): The width of the rectangle.\n    height (float): The height of the rectangle.\n\nReturns:\n    float: The area of the rectangle.",
+          "detail": "\"\"\"\nArgs:\n    width (float): The width of the rectangle.\n    height (float): The height of the rectangle.\n\nReturns:\n    float: The area of the rectangle.",
+          "error": "",
+          "eval_count": 37,
+          "eval_duration_ns": 0,
+          "latency_ms": 2584,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 50,
+          "prompt_sha256": "fddad7dbcc35cb151d5a95336eb6a78d0e4f709bf1e4130f6414ae5463aabb77",
+          "task_id": "docs-area",
+          "tokens_per_s": 14
+        },
+        {
+          "answer": "\"\"\"\nArgs:\n    value (float): The value to be clamped.\n    low (float): The lower bound of the clamp range (inclusive).\n    high (float): The upper bound of the clamp range (inclusive).\n\nReturns:\n    float: The clamped value, within the range [low, high].\n\"\"\"",
+          "detail": "\"\"\"\nArgs:\n    value (float): The value to be clamped.\n    low (float): The lower bound of the clamp range (inclusive).\n    high (float): The upper bound of the ",
+          "error": "",
+          "eval_count": 65,
+          "eval_duration_ns": 0,
+          "latency_ms": 4582,
+          "load_duration_ns": 0,
+          "passed": true,
+          "prompt_eval_count": 52,
+          "prompt_sha256": "bcbcd69b227fb8b2d04462a5f133adc439d0fe89fbbb32d2225f649d0bad5a13",
+          "task_id": "docs-clamp",
+          "tokens_per_s": 14
+        }
+      ],
+      "timeout_count": 0,
+      "tokens_per_s": 14,
+      "total_tasks": 2,
+      "valid_until_epoch_s": 1797866462
+    }
+  ],
+  "schema": "osiris.role-qualification/v2",
+  "substrate": {
+    "host": "http://127.0.0.1:11434",
+    "machine": "aarch64",
+    "node": "node-alpha",
+    "platform": "Android-17-aarch64-64bit-ELF"
+  },
+  "threshold_roles": 6,
+  "total_latency_ms": 37839,
+  "valid_until_epoch_s": 1797866462,
+  "validity_s": 604800
+}

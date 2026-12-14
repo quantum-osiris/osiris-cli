@@ -1,0 +1,17 @@
+{
+  "artifact_sha256": "55daafc0e4c8cfb3b996a90e53dc01aacc6ce64eed286d71b14b59cd1d0eb5a1",
+  "edits": [
+    {
+      "anchor_occurrences": 1,
+      "patch_sha256": "2dfa1bf694f0da24634f3a11b2d40466f60be42ec3a58bbe7e80582ad04719bd",
+      "path": "fencing.py",
+      "post_image_sha256": "75b6932578a61abe498fbd532a7191906b657509a8a46840413e6aab09f99262",
+      "preimage_sha256": "c59ccec97ca054e631a5d3dc8c90b31735db202eaa49708a6c5f0e25cce8c241"
+    }
+  ],
+  "objective": "In fencing.py, change only the return line so the function returns True for positive ints and False for zero, negatives and booleans. Do not touch the docstring.",
+  "proposal_sha256": "791ca10d2bdf2d21fe3b549cfa9cb122854dbfda21573f4390f4b39c8c597a5b",
+  "schema": "osiris.engineering.compiled/v1",
+  "verification_profile": "pytest-targeted",
+  "workspace": "/tmp/vibe_scratch/engws3"
+}

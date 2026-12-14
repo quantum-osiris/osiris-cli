@@ -1,0 +1,72 @@
+{
+  "attempts": [
+    {
+      "attempt": 1,
+      "code": "BAD_JSON",
+      "content_sha256": "11a0fbe50c423eeba6ccb92f974cf20d65abf14eac5461b9e0b9e5c9023c8ebe",
+      "prompt_sha256": "8f3fd008601de173bd4e1c11c712d9078ff314938857e869c3598532882bbd34",
+      "reason": "the proposal is not valid JSON",
+      "result": "REJECTED"
+    },
+    {
+      "attempt": 2,
+      "code": "BAD_JSON",
+      "content_sha256": "14eff153104ea84e62831a9130ceccc97ffc1590f6e16ed33a1dfe3f12052969",
+      "prompt_sha256": "8f3fd008601de173bd4e1c11c712d9078ff314938857e869c3598532882bbd34",
+      "reason": "the proposal is not valid JSON",
+      "result": "REJECTED"
+    }
+  ],
+  "authorization": {
+    "basis": "vibe-takeover-20261214-act18-002",
+    "session_id": "vibe-takeover-20261214-act18-002"
+  },
+  "epic": {
+    "epic_id": "epic-df0596cad1f7",
+    "plan_digest": "sha256:df0596cad1f78e304543bd49c55c7746e136f8dc3b63153e2271b0f33ce44d93",
+    "stories": [
+      "story-01",
+      "story-02"
+    ]
+  },
+  "model": {
+    "candidates": [
+      "ollama:llama3.2:3b",
+      "ollama:qwen2.5-coder:7b"
+    ],
+    "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "model": "qwen2.5-coder:7b",
+    "node": "node-beta",
+    "qualification_evidence_sha256": "816321f4efeb761008c880a938d1e48ad40fde45b0b681904e3047fe129d688e"
+  },
+  "objective": "Make load_strict reject JSON objects with duplicate keys by raising ValueError, while still parsing normal objects. Keep the signature.",
+  "original_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0",
+  "run_id": "eng-6d948be4b65c",
+  "schema": "osiris.engineering-run/v1",
+  "state": "BLOCKED",
+  "target": "kvparse.py",
+  "test": {
+    "argv": [
+      "/home/osiris/.venvs/osiris/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "test_kvparse.py"
+    ],
+    "baseline": {
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "test_kvparse.py"
+      ],
+      "duration_s": 0.194,
+      "exit_code": 1,
+      "stderr": "",
+      "stdout": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________ test_duplicate_keys_are_rejected _______________________\n\n    def test_duplicate_keys_are_rejected():\n>       with pytest.raises(ValueError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ValueError\n\ntest_kvparse.py:9: Failed\n=========================== short test summary info ============================\nFAILED test_kvparse.py::test_duplicate_keys_are_rejected - Failed: DID NOT RA...\n1 failed, 1 passed in 0.01s\n"
+    },
+    "post": null
+  },
+  "workspace": "/tmp/vibe_scratch/engws2"
+}

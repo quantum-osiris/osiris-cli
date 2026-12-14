@@ -1,0 +1,17 @@
+{
+  "artifact_sha256": "b62f4c478cb05282e8ab66a26f3d077efe8a1c31502ffae367ff11cb44e429f6",
+  "edits": [
+    {
+      "anchor_occurrences": 1,
+      "patch_sha256": "2dfa1bf694f0da24634f3a11b2d40466f60be42ec3a58bbe7e80582ad04719bd",
+      "path": "fencing.py",
+      "post_image_sha256": "75b6932578a61abe498fbd532a7191906b657509a8a46840413e6aab09f99262",
+      "preimage_sha256": "c59ccec97ca054e631a5d3dc8c90b31735db202eaa49708a6c5f0e25cce8c241"
+    }
+  ],
+  "objective": "fencing.py: a token is valid only when type(token) is exactly int and token >= 1. Change the return expression so True, 0 and -3 are all rejected while 7 passes. Do not touch the docstring.",
+  "proposal_sha256": "4a35ea18f2868884454cb52237fc40eef393a0f6c2a007e306db724fcfa88f17",
+  "schema": "osiris.engineering.compiled/v1",
+  "verification_profile": "pytest-targeted",
+  "workspace": "/tmp/vibe_scratch/engws3"
+}

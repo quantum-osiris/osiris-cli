@@ -1,0 +1,37 @@
+{
+  "records": [
+    {
+      "agent_id": "osiris-engineering",
+      "cancellation_reason": "",
+      "cancellation_requested": false,
+      "expires_epoch_s": 1797268649,
+      "fencing_token": 1,
+      "grant_digest": "da8a0644c3dbe31c4f2a468b5d6b964010a68c9b9cbea64fa41d740b37f61b3f",
+      "heartbeat_epoch_s": 1797268349,
+      "intent_digest": "160e5f2726f2acf31fbd014b3a1d75073c3e87abd9e748d34cf20c61c659a712",
+      "issued_epoch_s": 1797268349,
+      "last_outcome": "VERIFIED",
+      "last_outcome_evidence_sha256": "35a5e8ad0d081dc82932ea9cd553ba5649ee36b46a0dfb0f642018682bcfa3df",
+      "lease_id": "lease-c51fc652991105df",
+      "memory_budget_mb": 512,
+      "node": "beta",
+      "output_budget_bytes": 1048576,
+      "parent_fencing_token": 0,
+      "parent_lease_id": "",
+      "policy_sha256": "bf0a0a4b470bbe30e7473cce4889141cbd9294ea16ba113cc88b3075ac9c4aa7",
+      "reconciliation_evidence_sha256": "",
+      "reconciliation_id": "",
+      "schema": "osiris.subagent-lease/v1",
+      "source_revision": "f93333cee91d299d10aac5c5021bfd29a8540713",
+      "spawn_budget": 1,
+      "state": "RELEASED",
+      "substrate": "wsl2",
+      "task_id": "eng-38e074d11ce7",
+      "wall_budget_ms": 240000,
+      "worker_id": "engineering-eng-38e074d11ce7",
+      "worktree": "/tmp/vibe_scratch/engws1"
+    }
+  ],
+  "schema": "osiris.subagent-leases/v1",
+  "updated_epoch_s": 1797268349
+}

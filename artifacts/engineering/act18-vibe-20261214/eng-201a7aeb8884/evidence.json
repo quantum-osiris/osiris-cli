@@ -1,0 +1,72 @@
+{
+  "attempts": [
+    {
+      "attempt": 1,
+      "code": "BAD_JSON",
+      "content_sha256": "5ab26ac1980cfcd5a4e41a7e60d21c36e6dbb6f1ad19a61e00fb88fa4b5632b1",
+      "prompt_sha256": "ec08bda7250b628fe44d1eeffcf775f48622d43a2f0974f65f2f311d135a5469",
+      "reason": "the proposal is not valid JSON",
+      "result": "REJECTED"
+    },
+    {
+      "attempt": 2,
+      "code": "BAD_JSON",
+      "content_sha256": "5ab26ac1980cfcd5a4e41a7e60d21c36e6dbb6f1ad19a61e00fb88fa4b5632b1",
+      "prompt_sha256": "ec08bda7250b628fe44d1eeffcf775f48622d43a2f0974f65f2f311d135a5469",
+      "reason": "the proposal is not valid JSON",
+      "result": "REJECTED"
+    }
+  ],
+  "authorization": {
+    "basis": "vibe-takeover-20261214-act18-004",
+    "session_id": "vibe-takeover-20261214-act18-004"
+  },
+  "epic": {
+    "epic_id": "epic-13cbf2d8a21e",
+    "plan_digest": "sha256:13cbf2d8a21e9275d07ad4bfb4d81e00c60a06c369c8771fca61552b4cd46883",
+    "stories": [
+      "story-01",
+      "story-02"
+    ]
+  },
+  "model": {
+    "candidates": [
+      "ollama:llama3.2:3b",
+      "ollama:qwen2.5-coder:7b"
+    ],
+    "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "model": "qwen2.5-coder:7b",
+    "node": "node-beta",
+    "qualification_evidence_sha256": "816321f4efeb761008c880a938d1e48ad40fde45b0b681904e3047fe129d688e"
+  },
+  "objective": "canon.py: canonical_line must emit sorted keys with compact separators, so {\"b\":1,\"a\":2} serializes to {\"a\":2,\"b\":1}. Change only the return line. Keep the docstring and import.",
+  "original_sha256": "60ff578d21dafdf9ab6447ec2338f1a153b1ea42c943665cdbcd94423ea1bcee",
+  "run_id": "eng-201a7aeb8884",
+  "schema": "osiris.engineering-run/v1",
+  "state": "BLOCKED",
+  "target": "canon.py",
+  "test": {
+    "argv": [
+      "/home/osiris/.venvs/osiris/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "test_canon.py"
+    ],
+    "baseline": {
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "test_canon.py"
+      ],
+      "duration_s": 0.179,
+      "exit_code": 1,
+      "stderr": "",
+      "stdout": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________________ test_keys_sorted _______________________________\n\n    def test_keys_sorted():\n>       assert canonical_line({\"b\": 1, \"a\": 2}) == '{\"a\":2,\"b\":1}'\nE       assert '{\"b\":1,\"a\":2}' == '{\"a\":2,\"b\":1}'\nE         \nE         - {\"a\":2,\"b\":1}\nE         + {\"b\":1,\"a\":2}\n\ntest_canon.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_canon.py::test_keys_sorted - assert '{\"b\":1,\"a\":2}' == '{\"a\":2,\"b...\n1 failed, 1 passed in 0.01s\n"
+    },
+    "post": null
+  },
+  "workspace": "/tmp/vibe_scratch/engws4"
+}

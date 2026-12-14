@@ -1,0 +1,85 @@
+{
+  "budgets": {
+    "max_nodes": 20,
+    "review_loops_max": 2,
+    "token_budget": 16384,
+    "walltime_ms": 300000
+  },
+  "client_request_ids": [],
+  "created_ms": 1797258719867,
+  "graph_id": "graph-3414556fb966",
+  "nodes": [
+    {
+      "acceptance_criteria": [
+        "exit_code_zero"
+      ],
+      "action_digest": "35952e9fddbec3e4ef03d3f49594d63d0069358ea449f316278c24300064eda2",
+      "approved_action_digest": null,
+      "argv": [
+        "/usr/bin/git",
+        "status",
+        "--short"
+      ],
+      "artifact_path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/artifacts/run-9dd0ae2d030f4d8f9efaa573777f7e89/output.jsonl",
+      "artifact_sha256": "5bd0bed4865e8bb93379abcb4dfaba96b36f866f1342b7cf78cac4bb7954853a",
+      "created_ms": 1797258719867,
+      "cwd": "/home/osiris/src/quantum-osiris/osiris-cli",
+      "depends_on": [],
+      "exec_journal_hash": "cd489a451dd5663f0eb6e51c442de7764fadf2d1bc06004399b0aa7ffe3755fd",
+      "exit_code": 0,
+      "grant": null,
+      "kind": "run_command",
+      "last_reason": "separate verifier passed both integrity and acceptance",
+      "node_id": "node-1",
+      "origin": "model",
+      "output_preview": " M osiris_cli/engineering_intake.py\n M osiris_cli/ide_api.py\n M osiris_cli/orchestration/live_slice.py\n M osiris_cli/providers/openai_compat.py\n M osiris_cli/providers/unified.py\n M osiris_cli/task_graph.py\n M tests/test_p0_admission_and_lease_hardening.py\n M tests/test_task_graph_lease_receipts.py\n?? artifacts/capabilities/\n?? artifacts/live-slice/1797258709/\n?? artifacts/memory/\n?? osiris_cli/capability_registry.py\n?? osiris_cli/credential_broker.py\n?? osiris_cli/memory_sync.py\n?? tests/test_capability_registry.py\n?? tests/test_credential_broker.py\n?? tests/test_credential_provider_scoping.py\n?? tests/test_memory_sync.py\n",
+      "policy_decision": "ALLOW",
+      "policy_reasons": [
+        "git status read"
+      ],
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+      "receipt_hashes": [
+        "cb80f6f69dc662700a7a7979f86324a97cafcc7f8793a9efe6faed67376678d4",
+        "8086fe53708f2a7c624895b2b0c1b6540cb5c8d70749e7d0ecb8c17629df89b3",
+        "3783d4f0152db33a215adda482669d52feba8abeeaa361ec1b05a0154685b90a",
+        "91d5b226f8baf14bd9ef3c485579bfa77decc418e4b05ec47abd0751af876a64",
+        "dafe27ecd234237f39a0f5f18cf40aa4151e4eedeba4a1bec8d0af3761fb1c26"
+      ],
+      "state": "VERIFIED",
+      "tier": "READ",
+      "title": "Step 1",
+      "updated_ms": 1797258720103,
+      "verification": {
+        "acceptance": "PASS",
+        "acceptance_checks": [
+          {
+            "criterion": "exit_code_zero",
+            "passed": true,
+            "reason": "exit_code is 0"
+          }
+        ],
+        "code": "VERIFIED",
+        "integrity": "PASS",
+        "integrity_checks": [
+          {
+            "actual_sha256": "5bd0bed4865e8bb93379abcb4dfaba96b36f866f1342b7cf78cac4bb7954853a",
+            "check": "disk_digest",
+            "passed": true,
+            "path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/artifacts/run-9dd0ae2d030f4d8f9efaa573777f7e89/output.jsonl",
+            "reason": "disk SHA-256 verified"
+          }
+        ],
+        "overall": "PASS",
+        "recomputed_digests": {
+          "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/artifacts/run-9dd0ae2d030f4d8f9efaa573777f7e89/output.jsonl": "5bd0bed4865e8bb93379abcb4dfaba96b36f866f1342b7cf78cac4bb7954853a"
+        },
+        "verifier_pid": 6464,
+        "verifier_version": "task-verifier/1.0"
+      }
+    }
+  ],
+  "objective": "Inspect the repository state before a change. The check must be read-only.",
+  "processed_requests": {},
+  "updated_ms": 1797258720103,
+  "workdir": "/home/osiris/src/quantum-osiris/osiris-cli"
+}
