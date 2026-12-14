@@ -76,9 +76,12 @@ def _wilson(passed: float, n: float, z: float = 1.96) -> Tuple[float, float]:
 
 
 def _get(path: str, timeout: float = 1.5) -> Dict[str, Any]:
-    from osiris_cli.providers.ollama_compat import ollama_base_url
+    from osiris_cli.providers.ollama_compat import OllamaCompatibilityProvider, ollama_base_url
 
-    with urllib.request.urlopen(f"{ollama_base_url()}{path}", timeout=timeout) as resp:
+    base = ollama_base_url()
+    prov = OllamaCompatibilityProvider(host=base, timeout=timeout, loopback_only=True)
+    req = urllib.request.Request(f"{base}{path}", method="GET")
+    with prov._urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 

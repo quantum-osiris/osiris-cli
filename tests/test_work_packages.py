@@ -21,6 +21,11 @@ def reg(tmp_path):
     return WorkPackageRegistry(TaskCoordinator(osiris_home=tmp_path / "home"))
 
 
+def ALLOW(*_args, **_kwargs):
+    """A test-local operator confirmation."""
+    return True
+
+
 def _ensure(reg, tid="S117-WP-01"):
     return reg.ensure(tid, wp_id="WP-01", owner_role="repo_engineer", description="exact QASM",
                       allowed_write_paths=["dnalang/"], repository="dnalang-core")
@@ -54,9 +59,9 @@ def test_update_validates_and_maps_status(reg):
 def test_run_and_record_persists_intent_result_and_log(reg, tmp_path):
     _ensure(reg)
     ok = reg.run_and_record("S117-WP-01", "echo", [sys.executable, "-c", "print('== 3 passed, 1 skipped in 0.1s ==')"],
-                            cwd=tmp_path, acceptance="exit 0")
+                            cwd=tmp_path, acceptance="exit 0", origin="human", confirm=ALLOW)
     bad = reg.run_and_record("S117-WP-01", "fail", [sys.executable, "-c", "raise SystemExit(3)"],
-                             cwd=tmp_path, acceptance="exit 0")
+                             cwd=tmp_path, acceptance="exit 0", origin="human", confirm=ALLOW)
     assert (ok["status"], ok["exit_code"], ok["pytest"]) == ("PASSED", 0, {"passed": 3, "skipped": 1})
     assert (bad["status"], bad["exit_code"]) == ("FAILED", 3)
     ops = reg.get("S117-WP-01")["work_package"]["operations"]

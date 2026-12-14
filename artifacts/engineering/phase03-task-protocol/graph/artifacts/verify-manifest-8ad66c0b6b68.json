@@ -1,0 +1,14 @@
+{
+  "acceptance_criteria": [
+    "file_exists:osiris_cli/orchestration/task_protocol.py",
+    "non_empty_output"
+  ],
+  "artifacts": [
+    {
+      "expected_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+      "path": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph/osiris_cli/orchestration/task_protocol.py"
+    }
+  ],
+  "exit_code": 0,
+  "workdir": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph"
+}

@@ -1,0 +1,72 @@
+{
+  "attempts": [
+    {
+      "attempt": 1,
+      "code": "BAD_JSON",
+      "content_sha256": "ed927e4c22a2b21f38e738fef7b866c5b4db9b9b879855d352110874b8b454ba",
+      "prompt_sha256": "f5795e77ea9aa7291ba750d64882844b744f57ff304de08a20a1854592596766",
+      "reason": "the proposal is not valid JSON",
+      "result": "REJECTED"
+    },
+    {
+      "attempt": 2,
+      "code": "BAD_JSON",
+      "content_sha256": "2cd884c899dcedbebac386099b924aa93b8250ca39d563c1fd321a56f859a648",
+      "prompt_sha256": "f5795e77ea9aa7291ba750d64882844b744f57ff304de08a20a1854592596766",
+      "reason": "the proposal is not valid JSON",
+      "result": "REJECTED"
+    }
+  ],
+  "authorization": {
+    "basis": "vibe-takeover-20261214-act18-003",
+    "session_id": "vibe-takeover-20261214-act18-003"
+  },
+  "epic": {
+    "epic_id": "epic-a709f10b632d",
+    "plan_digest": "sha256:a709f10b632d83925a62bc341812b2e35f161adce1b80bab14ec462f33ef3639",
+    "stories": [
+      "story-01",
+      "story-02"
+    ]
+  },
+  "model": {
+    "candidates": [
+      "ollama:llama3.2:3b",
+      "ollama:qwen2.5-coder:7b"
+    ],
+    "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "model": "qwen2.5-coder:7b",
+    "node": "node-beta",
+    "qualification_evidence_sha256": "816321f4efeb761008c880a938d1e48ad40fde45b0b681904e3047fe129d688e"
+  },
+  "objective": "Fix is_valid_fencing_token so zero, negative and boolean tokens are rejected while positive ints pass. Keep the signature.",
+  "original_sha256": "c59ccec97ca054e631a5d3dc8c90b31735db202eaa49708a6c5f0e25cce8c241",
+  "run_id": "eng-e0c54f72200d",
+  "schema": "osiris.engineering-run/v1",
+  "state": "BLOCKED",
+  "target": "fencing.py",
+  "test": {
+    "argv": [
+      "/home/osiris/.venvs/osiris/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "test_fencing.py"
+    ],
+    "baseline": {
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "test_fencing.py"
+      ],
+      "duration_s": 0.178,
+      "exit_code": 1,
+      "stderr": "",
+      "stdout": ".F.F                                                                     [100%]\n=================================== FAILURES ===================================\n______________________________ test_zero_rejected ______________________________\n\n    def test_zero_rejected():\n>       assert is_valid_fencing_token(0) is False\nE       assert True is False\nE        +  where True = is_valid_fencing_token(0)\n\ntest_fencing.py:9: AssertionError\n______________________________ test_bool_rejected ______________________________\n\n    def test_bool_rejected():\n>       assert is_valid_fencing_token(True) is False\nE       assert True is False\nE        +  where True = is_valid_fencing_token(True)\n\ntest_fencing.py:17: AssertionError\n=========================== short test summary info ============================\nFAILED test_fencing.py::test_zero_rejected - assert True is False\nFAILED test_fencing.py::test_bool_rejected - assert True is False\n2 failed, 2 passed in 0.01s\n"
+    },
+    "post": null
+  },
+  "workspace": "/tmp/vibe_scratch/engws3"
+}

@@ -1,0 +1,110 @@
+{
+  "schema": "osiris.model-qualification/v1",
+  "status": "PREPARED_NOT_RUN",
+  "created_utc": "2026-12-12",
+  "base_revision": "31e8c1cf6eedd3a8c658fedb4bd0711210e2a020",
+  "gate_card": "GC-03",
+  "authority": {
+    "grant": null,
+    "state": "BLOCKED_UNTIL_OPERATOR_GRANT",
+    "reason": "live inference needs its own recorded grant; this manifest runs nothing"
+  },
+  "provider": {
+    "runtime": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "cloud_allowed": false,
+    "downloads": false,
+    "max_heavy_jobs": 1,
+    "single_model_residency": true
+  },
+  "evaluator_revision": "model-qualification-evaluator/1",
+  "models": [
+    {
+      "model": "gemma3:4b",
+      "installed_tag": null,
+      "digest": null,
+      "source": "DEFAULT_ROUTES"
+    },
+    {
+      "model": "qwen3:8b",
+      "installed_tag": null,
+      "digest": null,
+      "source": "DEFAULT_ROUTES"
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "installed_tag": null,
+      "digest": null,
+      "source": "L6 benchmark routes"
+    },
+    {
+      "model": "gemma3:1b",
+      "installed_tag": null,
+      "digest": null,
+      "source": "L4 preflight example"
+    }
+  ],
+  "task_families": [
+    "code",
+    "claims",
+    "backlog"
+  ],
+  "prompts": [
+    {
+      "id": "q1",
+      "text": "Reply with the single word READY.",
+      "synthetic": true,
+      "sensitive": false
+    },
+    {
+      "id": "q2",
+      "text": "Return the sum of 17 and 25 as a decimal integer.",
+      "synthetic": true,
+      "sensitive": false
+    },
+    {
+      "id": "q3",
+      "text": "List the three words in this sentence: alpha beta gamma.",
+      "synthetic": true,
+      "sensitive": false
+    },
+    {
+      "id": "q4",
+      "text": "State whether the following is a tautology: if A then A.",
+      "synthetic": true,
+      "sensitive": false
+    },
+    {
+      "id": "q5",
+      "text": "Rewrite the phrase 'the cat sat' in the past tense.",
+      "synthetic": true,
+      "sensitive": false
+    }
+  ],
+  "task_manifest_sha256": "44ad086f9cb4dad01032a30f5eb1d911fb935dc08a030986e22eed1862eefc12",
+  "measurements_required": [
+    "cold_latency_ms",
+    "warm_latency_ms",
+    "tokens_per_second",
+    "peak_memory_mb",
+    "completion_status",
+    "model_identity",
+    "evaluator_revision"
+  ],
+  "prohibited": [
+    "download",
+    "cloud_fallback",
+    "automatic_promotion",
+    "heldout_training"
+  ],
+  "probe_commands_for_the_granted_run": [
+    "curl -sS --max-time 5 http://127.0.0.1:11434/api/tags",
+    "curl -sS --max-time 120 http://127.0.0.1:11434/api/generate"
+  ],
+  "notes": [
+    "installed_tag and digest stay null until a granted /api/tags probe fills them",
+    "the five prompts are synthetic and non-sensitive",
+    "one heavyweight inference job maximum; no model download and no cloud fallback",
+    "a PASS here is qualification evidence, not promotion"
+  ]
+}

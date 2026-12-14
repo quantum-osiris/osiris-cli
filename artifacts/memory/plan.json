@@ -1,0 +1,75 @@
+{
+  "action": "no divergent ledger",
+  "auto_merge": false,
+  "conflicts": [],
+  "generated_epoch_s": 1797257889,
+  "left_root": "/home/osiris/.osiris",
+  "results": [
+    {
+      "left_lines": 0,
+      "left_sha256": "",
+      "relative_path": "alpha-slice/receipts.jsonl",
+      "right_lines": 5,
+      "right_sha256": "0a91490b8578c9b7ebbf88d1190d2ccf7491eee4d786007722520d8b34032bbe",
+      "status": "RIGHT_ONLY"
+    },
+    {
+      "left_lines": 0,
+      "left_sha256": "",
+      "relative_path": "authorization_ledger.jsonl",
+      "right_lines": 0,
+      "right_sha256": "",
+      "status": "LEFT_ONLY"
+    },
+    {
+      "left_lines": 119,
+      "left_sha256": "772941d850e32cbeed5d829e13eeef74f867315d1f0dba8f2627e2f49d6f8527",
+      "relative_path": "bench/results.ledger.jsonl",
+      "right_lines": 0,
+      "right_sha256": "",
+      "status": "LEFT_ONLY"
+    },
+    {
+      "left_lines": 0,
+      "left_sha256": "",
+      "relative_path": "genome_ledger.jsonl",
+      "right_lines": 0,
+      "right_sha256": "",
+      "status": "LEFT_ONLY"
+    },
+    {
+      "left_lines": 261,
+      "left_sha256": "97d157cf04c552a26b4c53ea6904a9eecc2f177756e5caa23f28ae39e67ad336",
+      "relative_path": "living/exchanges.jsonl",
+      "right_lines": 0,
+      "right_sha256": "",
+      "status": "LEFT_ONLY"
+    },
+    {
+      "left_lines": 0,
+      "left_sha256": "",
+      "relative_path": "receipts/vertical_slice.jsonl",
+      "right_lines": 0,
+      "right_sha256": "",
+      "status": "LEFT_ONLY"
+    },
+    {
+      "left_lines": 0,
+      "left_sha256": "",
+      "relative_path": "task_receipts.jsonl",
+      "right_lines": 0,
+      "right_sha256": "",
+      "status": "LEFT_ONLY"
+    },
+    {
+      "left_lines": 140,
+      "left_sha256": "79c4726d9cb68ebab22659678c5de559b8bbc49ed8019eb3e5ef8c0d171837c7",
+      "relative_path": "tasks/task_runs.jsonl",
+      "right_lines": 0,
+      "right_sha256": "",
+      "status": "LEFT_ONLY"
+    }
+  ],
+  "right_root": "/data/data/com.termux/files/home/.osiris",
+  "schema": "osiris.memory-sync-plan/v1"
+}

@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import abc
 import enum
-import time
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, List, Optional
@@ -142,6 +141,7 @@ class ProviderStreamChunk:
     request_id: str = ""
     finish_reason: Optional[FinishReason] = None
     metadata: Dict[str, Any] = field(default_factory=dict)
+    model: str = ""
 
 
 class BaseModelProvider(abc.ABC):

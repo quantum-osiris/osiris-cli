@@ -1,0 +1,7 @@
+{
+  "logical_node_id": "node-alpha",
+  "physical_device": "SM-F971U1",
+  "physical_identity_material": "model=SM-F971U1;device=h8q;fingerprint=samsung/h8quew/h8q:17/CP2A.260605.016/F971U1UES4AZK5_OYM4AZK5:user/release-keys;release=17;sdk=37",
+  "runtime_identity": "Termux 0.119.0-beta.3; Python 3.14.10; Android 17/SDK 37; aarch64",
+  "key_dir": "/data/data/com.termux/files/home/.osiris/capability-key"
+}

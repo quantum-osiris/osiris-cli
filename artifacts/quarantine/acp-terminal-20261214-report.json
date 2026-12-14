@@ -1,0 +1,11 @@
+{
+  "acp_package_import_after": "/data/data/com.termux/files/home/src/osiris-cli/osiris_cli/acp/__init__.py",
+  "all_originals_absent": true,
+  "archive": "/data/data/com.termux/files/home/.osiris/quarantine/acp-terminal-20261214-151537/acp-terminal-quarantine.tgz",
+  "archive_sha256": "7d240dee07dd724aca23e27251334ed80bffd93052d76114b45e128af080059e",
+  "file_count": 14,
+  "manifest_sha256": "fe1d181968485dcc4d9ba39fc0db83a55f26fde118f6a589fb4cd10af3557fd0",
+  "quarantine_dir": "/data/data/com.termux/files/home/.osiris/quarantine/acp-terminal-20261214-151537",
+  "schema": "osiris.stale-source-quarantine-report/v1",
+  "terminal_import_after": null
+}

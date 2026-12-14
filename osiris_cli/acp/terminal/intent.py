@@ -405,8 +405,9 @@ def _listing(cwd: str, limit: int = 24) -> List[str]:
         entries = sorted(os.scandir(cwd), key=lambda e: e.name)
     except OSError:
         return []
+    root = Path(cwd)
     names = [e.name + ("/" if e.is_dir(follow_symlinks=False) else "") for e in entries
-             if not e.name.startswith(".") and not is_secret_path(Path(cwd, e.name))]
+             if not e.name.startswith(".") and not is_secret_path(Path(cwd, e.name), root=root)]
     return names[:limit] + ([f"(+{len(names) - limit} more)"] if len(names) > limit else [])
 
 

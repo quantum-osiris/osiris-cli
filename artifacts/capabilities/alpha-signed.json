@@ -1,0 +1,53 @@
+{
+  "architecture": "aarch64",
+  "cpu_count": 8,
+  "disk_free_mb": 157987,
+  "executables": {
+    "adb": "/data/data/com.termux/files/usr/bin/adb",
+    "gh": "/data/data/com.termux/files/usr/bin/gh",
+    "git": "/data/data/com.termux/files/usr/bin/git",
+    "node": "",
+    "ollama": "/data/data/com.termux/files/usr/bin/ollama",
+    "pytest": "",
+    "python3": "/data/data/com.termux/files/usr/bin/python3"
+  },
+  "expires_epoch_s": 1797259291,
+  "identity": {
+    "logical_node_id": "node-alpha",
+    "physical_device": "SM-F971U1",
+    "physical_identity_sha256": "c7bab8b41b37186e7ca0370e9299227b75963b39b37a4ab63df85429fc879fc8",
+    "runtime_identity": "Termux 0.119.0-beta.3; Python 3.14.10; Android 17/SDK 37; aarch64",
+    "signing_key_sha256": "6769c654910c990b4aa3dd42435aaa40b02db6481db89726108fa3b24d9715ba"
+  },
+  "lease_available": true,
+  "manifest_sha256": "b5cb389303268e0a289e42470bc95c0db7c8bbe44cb239c8878256ca6f34a311",
+  "memory_available_mb": 2870,
+  "models": [
+    {
+      "capabilities": [
+        "completion",
+        "tools"
+      ],
+      "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+      "model": "llama3.2:3b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    }
+  ],
+  "node": "node-alpha",
+  "nonce": "c72ead128d63693539c6f735",
+  "observed_epoch_s": 1797258991,
+  "operating_system": "Android-17-aarch64-64bit-ELF",
+  "protocols": [
+    "osiris.edge-ipc/v1"
+  ],
+  "python_version": "3.14.10",
+  "schema": "osiris.capability-advertisement/v2",
+  "sequence": 1,
+  "signature_b64": "R3BY7j6DmGIZKZx8o0XgVcpi/7bFX2TUOlG52IdXOm1X0hmt6RLKuAr+VFQTmtOPliVPTcyUXX7HFkzx+D+TBg==",
+  "signature_kind": "software-ed25519",
+  "source_digest": "8aefb0d57790a0f775cfa5457c0678fecb59f8bf8b2d022d08be0c3312680f55",
+  "source_revision": "5a5a077fcb3127b986e21ec62ab6009dcaa28e4d",
+  "substrate": "termux",
+  "workload": ""
+}

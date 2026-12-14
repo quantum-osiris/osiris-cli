@@ -1,0 +1,62 @@
+{
+  "authorization": {
+    "basis": "operator directive OSIRIS-DUAL-SUBSTRATE-PHASE-03 ACT-04",
+    "scope": "isolated engineering workspace",
+    "session_id": "phase03-directive-ACT-04"
+  },
+  "chain_error": null,
+  "chain_valid": true,
+  "expected_post_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+  "graph_id": "graph-bc5505125598",
+  "original_sha256": "ea590b09dd36c781098157986fa4ef42a3b8e6b1bb8b416aff13e9f53e24099f",
+  "post_image_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+  "receipt_versions": [
+    "1.0",
+    "1.0",
+    "1.0",
+    "1.0",
+    "1.0",
+    "1.1",
+    "1.1",
+    "1.1",
+    "1.0",
+    "1.1",
+    "1.1",
+    "1.1"
+  ],
+  "receipts_checked": 12,
+  "runs": [
+    {
+      "action_digest": "4db013e478ed9a3289a81ff62b9620e1abe6ec4fd8bbc428948828498ab5a88f",
+      "fencing_token": 1,
+      "lease_id": "lease-f11412f0e58a1b11",
+      "node_id": "write-fix",
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+      "state": "VERIFIED"
+    },
+    {
+      "action_digest": "bd4aa2dbfd6e9913bdc61ca1db35d9d52cfa3e3c4e9830e01f904545430f20d3",
+      "fencing_token": 1,
+      "lease_id": "lease-ae0e17ca5f8f4260",
+      "node_id": "verify",
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+      "state": "VERIFIED"
+    }
+  ],
+  "schema": "osiris.engineering-run/v1",
+  "states": [
+    "DRAFT",
+    "AWAITING_APPROVAL",
+    "DRAFT",
+    "AWAITING_APPROVAL",
+    "AUTHORIZED",
+    "EXECUTING",
+    "VERIFYING",
+    "VERIFIED",
+    "AUTHORIZED",
+    "EXECUTING",
+    "VERIFYING",
+    "VERIFIED"
+  ],
+  "workspace": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph"
+}

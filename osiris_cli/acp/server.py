@@ -72,13 +72,23 @@ class ACPTool:
         """Adapt an ``osiris_cli.runtime.FunctionTool`` into an ACP tool."""
         func = ft.func
 
-        def _run(arguments: Dict[str, Any], **_kw: Any) -> Any:
+        def _run(arguments: Dict[str, Any], **kw: Any) -> Any:
+            from pathlib import Path
+            from .tools import _resolve_within
             args = ft.validate_arguments(arguments)
+            cwd = kw.get("cwd")
+            for p_name in getattr(ft, "path_params", ()) or ():
+                val = args.get(p_name)
+                if isinstance(val, str):
+                    _resolve_within(cwd, val)
+                elif isinstance(val, Path):
+                    _resolve_within(cwd, str(val))
             if inspect.iscoroutinefunction(func):
                 return asyncio.run(func(**args))
             return func(**args)
 
-        approval_mode = "ask" if getattr(ft, "approval_mode", "never") != "never" else "never"
+        approval_mode = "ask" if getattr(ft, "approval_mode", "never") not in ("never", "never_require") else "never"
+        wants_cwd = bool(getattr(ft, "path_params", ()) or ())
         return cls(
             name=ft.name,
             description=ft.description,
@@ -86,6 +96,7 @@ class ACPTool:
             handler=_run,
             toolset=toolset,
             approval_mode=approval_mode,
+            wants_cwd=wants_cwd,
         )
 
 
@@ -185,6 +196,8 @@ class ACPServer:
             return self._call_tool(params)
         if method == "session/new":
             return self._new_session(params)
+        if method == "session/list":
+            return {"sessions": self.sessions.list_all()}
         if method == "session/prompt":
             return self._prompt(params)
         if method == "session/cancel":
@@ -230,9 +243,13 @@ class ACPServer:
     # -- sessions --------------------------------------------------------
 
     def _new_session(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        from osiris_cli.code_workspace import location_problem
         cwd = params.get("cwd")
         if not isinstance(cwd, str) or not cwd:
             raise JsonRpcError(INVALID_PARAMS, "session/new requires a 'cwd' string")
+        problem = location_problem(cwd)
+        if problem is not None:
+            raise JsonRpcError(INVALID_PARAMS, f"session/new refused unsafe workspace cwd ({problem})")
         model = params.get("model")
         session = self.sessions.new(cwd=cwd, model=model if isinstance(model, str) else None)
         self._log(f"acp: session {session.session_id} opened at {cwd}")

@@ -1,0 +1,149 @@
+{
+  "manifest": {
+    "directive": "OSIRIS-INTEGRATION-20261214-01",
+    "operator": "Devin Davis (QUANTUM-OSIRIS / quantum-osiris)",
+    "generated_utc": "2026-12-14T20:18:54Z",
+    "github_identity": "quantum-osiris",
+    "repositories": {
+      "osiris-cli": {
+        "previous_head": "f93333cee91d299d10aac5c5021bfd29a8540713",
+        "base_branch": "origin/fix/acp-security-hardening@b61b0890",
+        "integration_branch": "integration/vibe-takeover-20261214-01",
+        "integration_head": "750ea8664406ea2dfa1f9da74829771a505c9fa5",
+        "backup_branch": "backup/vibe-takeover-20261214-01",
+        "pr": "https://github.com/quantum-osiris/osiris-cli/pull/162",
+        "pr_state": "OPEN",
+        "commits": [
+          "f5630f1c",
+          "7ea177dc",
+          "3104cbef",
+          "fd7c8906",
+          "b7ec1fcb",
+          "056854eb",
+          "(p0-test drop)",
+          "(audit map x2)",
+          "(ide_api fenced fix)"
+        ],
+        "ci": {
+          "lint": "pass",
+          "quantinuum": "pass",
+          "guppy-ladder": "pass",
+          "vercel": "pass",
+          "test (3.9)": "remediated: editable base install (-e .) on Python 3.9 + workspace-relative is_secret_path + single-repo sibling skip guards",
+          "test (3.10/3.11/3.12)": "remediated: workspace-relative is_secret_path + single-repo sibling skip guards",
+          "pytest": "remediated: workspace-relative is_secret_path + single-repo sibling skip guards",
+          "claude-review": "non-required review bot"
+        },
+        "local_full_regression_merged_branch": {
+          "passed": 5544,
+          "skipped": 43,
+          "failed": 0,
+          "duration_s": 778.2,
+          "rc": 0,
+          "sole_failure": null
+        },
+        "local_focused": {
+          "passed": 425,
+          "rc": 0
+        },
+        "merged_to_main": false,
+        "blocker": null,
+        "f93333ce_hardening_restored": true,
+        "restored_from_backup_commit": "3b7799139b334cd195120d6af0e9d544960dd38a"
+      },
+      "dnalang-core": {
+        "previous_head": "8e8b3e69bba636ee5ffe53f25dae10f401994118",
+        "merged_head": "44c5a924e081c914722511ecc739ced06b28e2d4",
+        "pr": "https://github.com/quantum-osiris/dnalang-core/pull/11",
+        "pr_state": "MERGED",
+        "ci": {
+          "test (3.10)": "pass",
+          "test (3.12)": "pass",
+          "core-light (3.10)": "pass",
+          "core-light (3.12)": "pass"
+        },
+        "local_tests": {
+          "test_frontier_compiler.py": "14 passed, RC=0"
+        },
+        "local_main_synced": "44c5a924e081c914722511ecc739ced06b28e2d4 (clean)",
+        "ruff_fix_commit": "c322fc8"
+      },
+      "quantum-ide": {
+        "previous_head": "261be42c3806783e7abe6f0af3b9fe33a8d148513",
+        "merged_head": "9744f3a773b4b4882882575bac81051f55ec9d5c",
+        "pr": "https://github.com/quantum-osiris/quantum-ide/pull/65",
+        "pr_state": "MERGED",
+        "ci": {
+          "verify": "pass",
+          "verify-capsule": "pass",
+          "Supabase Preview": "fail (non-required preview)"
+        },
+        "local_main_synced": "9744f3a773b4b4882882575bac81051f55ec9d5c",
+        "changes": "46 modified / 40 new / 3 receipt deletions (recoverable from history)"
+      },
+      "quantum-osiris/termux-app (fork of termux/termux-app)": {
+        "upstream_base": "e634d8f981f48b6b89202cf0e04533f0889e03b3 (v0.119.0-beta.3)",
+        "act03_commit": "c8d6cfe",
+        "published_branches": [
+          "osiris-integration/v0.119.0-beta.3",
+          "feat/osiris-console-launcher",
+          "v0.119.0-beta.3-osiris-base"
+        ],
+        "pr": "https://github.com/quantum-osiris/termux-app/pull/1 (closed: published via integration branch; upstream master diverged, candidate pins beta.3)",
+        "never_pushed_to": "termux/termux-app (official upstream untouched)",
+        "verification": {
+          "compile": "PASS (:app:compileDebugJavaWithJavac)",
+          "gradle_rc": 0,
+          "jvm_tests": "17 passed / 1 skipped (POSIX-only on Windows host) / 0 failed",
+          "device_acceptance": "NOT_RUN",
+          "candidate_install": "NOT_RUN"
+        },
+        "candidate_apk": {
+          "name": "termux-app_apt-android-7-debug_arm64-v8a.apk",
+          "sha256": "9FD6B22D09E4F56A82078DEF76F1E5CA710E1A42241BB8A91A25F90F2CC12B3E",
+          "size_bytes": 35746783,
+          "signer_sha256": "b6da01480eefd5fbf2cd3771b8d1021ec791304bdd6c4bf41d3faabad48ee5e1",
+          "zipalign_4p": "OK",
+          "classification": [
+            "BUILD_VERIFIED",
+            "DEVICE_ACCEPTANCE_NOT_RUN",
+            "16KB_PAGE_SIZE_NOT_QUALIFIED",
+            "DEBUG_CANDIDATE"
+          ],
+          "elf_pt_load_align": "4096 on libtermux.so/libtermux-bootstrap.so/liblocal-socket.so -> B-06 OPEN"
+        }
+      },
+      "osiris-governance": {
+        "state": "clean main @ 9141245, no changes to integrate"
+      },
+      "osiris-edge-bridge": {
+        "state": "clean main @ 6e42967, no changes to integrate"
+      },
+      "osiris-android": {
+        "state": "clean main @ 966ffdc, no changes to integrate"
+      },
+      "osiris-terminal": {
+        "state": "not a git repo; docs/evidence in workspace (BLOCKERS.md, BUILD_STATUS.md, ACT-03-ACCEPTANCE.md, artifacts/P1/act09-candidate/CANDIDATE.md, evidence/P1/act02a/)"
+      }
+    },
+    "alpha_sync": {
+      "device": "RFGLA2L296N (SM-F971U1)",
+      "git_fetch": "OK (rc=0, github.com reachable from device)",
+      "device_main": "5a5a077fcb3127b986e21ec62ab6009dcaa28e4d == origin/main",
+      "integration_ref_fetched": "origin/integration/vibe-takeover-20261214-01 @ 31571dde (pre-fix; current 750ea866 on Beta)",
+      "device_worktree": "128 porcelain entries preserved; no branch switch performed (deployed runtime in place)"
+    },
+    "b07_evidence": "osiris-terminal/evidence/P1/act02a/ (Beta + physical Alpha clean-env PTY default-deny)",
+    "boundaries_respected": [
+      "no force push",
+      "no destructive reset",
+      "no credential/key publication",
+      "no APK install",
+      "no model downloads",
+      "no branch-protection bypass",
+      "official termux upstream untouched"
+    ]
+  },
+  "canonicalization": "RFC 8785 (rfc8785==0.1.4)",
+  "sha256": "c1c365d875ed30d4dfeb988b0b5d023bbb6252fb355625d5ff9b01e6188d85e8"
+}

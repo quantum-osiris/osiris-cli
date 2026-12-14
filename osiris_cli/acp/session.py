@@ -72,3 +72,7 @@ class SessionManager:
     def __len__(self) -> int:
         with self._lock:
             return len(self._sessions)
+
+    def list_all(self) -> List[Dict[str, Optional[str]]]:
+        with self._lock:
+            return [s.to_dict() for s in self._sessions.values()]

@@ -1,0 +1,79 @@
+{
+  "authorization": {
+    "basis": "operator directive OSIRIS-DUAL-SUBSTRATE-PHASE-03 ACT-04",
+    "scope": "isolated engineering workspace",
+    "session_id": "phase03-directive-ACT-04"
+  },
+  "baseline": {
+    "failure": "DID NOT RAISE TaskProtocolError",
+    "result": "FAILED",
+    "test": "tests/test_task_protocol_phase03.py"
+  },
+  "expected_post_image_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+  "expected_postconditions": [
+    "tests exit 0",
+    "post-image digest matches"
+  ],
+  "intent_digest": "4db013e478ed9a3289a81ff62b9620e1abe6ec4fd8bbc428948828498ab5a88f",
+  "leases": [
+    {
+      "action_digest": "4db013e478ed9a3289a81ff62b9620e1abe6ec4fd8bbc428948828498ab5a88f",
+      "fencing_token": 1,
+      "lease_id": "lease-f11412f0e58a1b11",
+      "node_id": "write-fix",
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+      "state": "VERIFIED"
+    },
+    {
+      "action_digest": "bd4aa2dbfd6e9913bdc61ca1db35d9d52cfa3e3c4e9830e01f904545430f20d3",
+      "fencing_token": 1,
+      "lease_id": "lease-ae0e17ca5f8f4260",
+      "node_id": "verify",
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+      "state": "VERIFIED"
+    }
+  ],
+  "model": {
+    "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "model": "qwen2.5-coder:7b",
+    "qualification_evidence_sha256": "816321f4efeb761008c880a938d1e48ad40fde45b0b681904e3047fe129d688e",
+    "roles": [
+      "intent",
+      "repo_analysis",
+      "architecture",
+      "code_generation",
+      "code_review",
+      "docs"
+    ]
+  },
+  "modified_file_allowlist": [
+    "osiris_cli/orchestration/task_protocol.py"
+  ],
+  "original_source_digests": {
+    "osiris_cli/orchestration/task_protocol.py": "ea590b09dd36c781098157986fa4ef42a3b8e6b1bb8b416aff13e9f53e24099f"
+  },
+  "policy_digest": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+  "proposal_digest": "9449054df87304e269ce11649de60951e17a679ba8e42147202c740479f9f467",
+  "proposal_id": "prop-f0b88b185cd4",
+  "proposed_diff": "--- a/osiris_cli/orchestration/task_protocol.py\n+++ b/osiris_cli/orchestration/task_protocol.py\n@@ -232,5 +232,7 @@ def process_task(parsed, now_epoch_s):\n     try:\n         body = json.loads(parsed.body().decode(\"utf-8\"))\n     except (ValueError, UnicodeDecodeError):\n         raise TaskProtocolError(\"BAD_BODY\", \"envelope body is not JSON\") from None\n+    if body.get(\"node_id\") != parsed.node_id:\n+        raise TaskProtocolError(\"NODE_ID_MISMATCH\", \"envelope and body node identities differ\")\n     return validate_body(body, now_epoch_s=now_epoch_s)\n",
+  "proposed_diff_sha256": "f0b88b185cd4f876719e4be352c1334b126021dda3deb2ca0e1a46bb25e6a85f",
+  "repository": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph",
+  "required_regression_commands": [
+    [
+      "python3",
+      "-m",
+      "pytest",
+      "-q",
+      "tests/test_task_protocol.py",
+      "tests/test_task_protocol_phase03.py"
+    ]
+  ],
+  "schema": "osiris.engineering-proposal/v1",
+  "target": "osiris_cli/orchestration/task_protocol.py",
+  "verification": {
+    "post_image_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+    "result": "VERIFIED",
+    "tests": "9 passed"
+  },
+  "workspace": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph"
+}

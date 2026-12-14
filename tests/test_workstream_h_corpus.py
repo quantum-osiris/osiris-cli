@@ -254,6 +254,7 @@ def test_fixture_06_missing_ollama_model_and_offline_provider_classified_as_unav
             "prompt",
             routes={"AIDEN": ["ollama:nonexistent-coder:99b"]},
             installed=lambda: {"gemma3:4b": "sha-gemma", "qwen2.5-coder:7b": "sha-qwen"},
+            eligibility={"observations": [], "now_epoch_s": 1000},
         )
     assert exc_missing.value.route["status"] == "MODEL_UNAVAILABLE"
     assert exc_missing.value.route["attempts"][0]["status"] == "MODEL_UNAVAILABLE"
@@ -266,6 +267,7 @@ def test_fixture_06_missing_ollama_model_and_offline_provider_classified_as_unav
             "prompt",
             routes={"AURA": ["ollama:gemma3:4b"]},
             installed=lambda: (_ for _ in ()).throw(ConnectionRefusedError("127.0.0.1:11434 refused")),
+            eligibility={"observations": [], "now_epoch_s": 1000},
         )
     assert exc_offline.value.route["attempts"][0]["status"] == "RUNTIME_UNAVAILABLE"
 

@@ -1,0 +1,135 @@
+{
+  "architecture": "x86_64",
+  "cpu_count": 24,
+  "disk_free_mb": 1428052,
+  "executables": {
+    "adb": "/usr/bin/adb",
+    "gh": "/snap/bin/gh",
+    "git": "/usr/bin/git",
+    "node": "/usr/bin/node",
+    "ollama": "/home/osiris/.local/bin/ollama",
+    "pytest": "/usr/bin/pytest",
+    "python3": "/usr/bin/python3"
+  },
+  "lease_available": true,
+  "memory_available_mb": 9135,
+  "models": [
+    {
+      "capabilities": [
+        "completion",
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "digest": "f3c4f42086593225d8be9bb4270658d0e05f5232fb2b5e8faa49ef74d2cc843a",
+      "model": "bonsai-2:27b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "insert"
+      ],
+      "digest": "0898a8b286d56d8105587049fec69634fce83c957230fc13f0acfe03b7b11909",
+      "model": "codestral:22b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion"
+      ],
+      "digest": "97558784bdc9175075a72655bf360b15da17df6b3b9e5182af9f8c0c8e58ba7c",
+      "model": "gemma3:1b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "vision"
+      ],
+      "digest": "68ceab7e468a31c988b44d5a4984a0e21f58c4f7158c6ce29c1804babac38df7",
+      "model": "gemma3:4b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "tools"
+      ],
+      "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+      "model": "llama3.2:3b",
+      "qualification_evidence_sha256": "938baf6116c730f72b6775498a8fe0c0f9b9a793fb32250ef49a7462e1df3b31",
+      "qualified": true
+    },
+    {
+      "capabilities": [
+        "completion",
+        "tools"
+      ],
+      "digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+      "model": "mistral:7b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "tools"
+      ],
+      "digest": "ed76ab18784f5a01c9ec5b3c250e964d4f9c7a983e59ba041bb995f0fe2e8fb3",
+      "model": "nemotron-mini:4b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "tools",
+        "insert"
+      ],
+      "digest": "a9d7a32dbcb71d953f2d434e94492d6e7d0e6de3e9989600fd17d0fe97477fb5",
+      "model": "qiskit-coder:14b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "tools",
+        "insert"
+      ],
+      "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "model": "qwen2.5-coder:7b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "tools",
+        "thinking"
+      ],
+      "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "model": "qwen3:8b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    }
+  ],
+  "node": "node-beta",
+  "nonce": "c273a16db49898ef488a677a",
+  "observed_epoch_s": 1797257778,
+  "operating_system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "protocols": [
+    "osiris.edge-ipc/v1"
+  ],
+  "python_version": "3.14.4",
+  "schema": "osiris.capability-advertisement/v1",
+  "signature_b64": "",
+  "source_revision": "31e8c1cf6eedd3a8c658fedb4bd0711210e2a020",
+  "substrate": "wsl2",
+  "workload": ""
+}

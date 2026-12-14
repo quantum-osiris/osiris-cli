@@ -1,0 +1,102 @@
+{
+  "artifact_sha256": "160e5f2726f2acf31fbd014b3a1d75073c3e87abd9e748d34cf20c61c659a712",
+  "attempts": [
+    {
+      "apply": {
+        "files": {
+          "ranger.py": {
+            "post_image_sha256": "7f538b2af6219ac4b2c0f00342a483301630aab961c6b1110ad291703a5a2c09",
+            "preimage_sha256": "45d6435bf4ff16035cd06c87b0679b4c457f157c2fd7666266dd73adf84381e2"
+          }
+        }
+      },
+      "artifact_sha256": "160e5f2726f2acf31fbd014b3a1d75073c3e87abd9e748d34cf20c61c659a712",
+      "attempt": 1,
+      "content_sha256": "f444d766ae5641d421768c8aaa723471319f8f83119e34988b9705d6cce45539",
+      "fencing_token": 1,
+      "grant_sha256": "da8a0644c3dbe31c4f2a468b5d6b964010a68c9b9cbea64fa41d740b37f61b3f",
+      "ir_sha256": "5bb666a43c13a15c45de43e8501f559c1ffccd55010e2383fa25319e070eed24",
+      "lease_id": "lease-c51fc652991105df",
+      "parent_lease_id": null,
+      "patch_sha256": "81fca913d7e29115b3fb301e1106b1841cecb1647a17349e14475ca537a7253a",
+      "policy_sha256": "bf0a0a4b470bbe30e7473cce4889141cbd9294ea16ba113cc88b3075ac9c4aa7",
+      "post_exit_code": 0,
+      "post_image_sha256": "7f538b2af6219ac4b2c0f00342a483301630aab961c6b1110ad291703a5a2c09",
+      "prompt_sha256": "b501cbf6e7f63c8d9305ef1b96b5773be6be7602246e1d1b47f9b2421280bd8a",
+      "result": "VERIFIED"
+    }
+  ],
+  "authorization": {
+    "basis": "vibe-takeover-20261214-act18-001",
+    "session_id": "vibe-takeover-20261214-act18-001"
+  },
+  "epic": {
+    "epic_id": "epic-1abc7a0d7745",
+    "plan_digest": "sha256:1abc7a0d7745dbba2e42f0582967b504648e34ac87474e853a503ba566125d8d",
+    "stories": [
+      "story-01",
+      "story-02",
+      "story-03"
+    ]
+  },
+  "knowledge": {
+    "learning_eligible": false,
+    "ledger": "/tmp/vibe_scratch/enghome/retrieval/ledger.jsonl",
+    "ledger_row_hash": "734d80f26756a81d21cae0c4cd453a240a949d28be45a6c0c4fbf6697e148bf2",
+    "trust_state": "VERIFIED_ENGINEERING_FINDING"
+  },
+  "model": {
+    "candidates": [
+      "ollama:llama3.2:3b",
+      "ollama:qwen2.5-coder:7b"
+    ],
+    "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "model": "qwen2.5-coder:7b",
+    "node": "node-beta",
+    "qualification_evidence_sha256": "816321f4efeb761008c880a938d1e48ad40fde45b0b681904e3047fe129d688e"
+  },
+  "objective": "Fix the nearest-rank percentile boundary defect in ranger.py: pct=100 must not raise IndexError and must return the maximum, and pct=50 on 1..10 must return 5 (true nearest-rank). Keep the function signature and the empty-input ValueError.",
+  "original_sha256": "45d6435bf4ff16035cd06c87b0679b4c457f157c2fd7666266dd73adf84381e2",
+  "patch_sha256": "81fca913d7e29115b3fb301e1106b1841cecb1647a17349e14475ca537a7253a",
+  "post_image_sha256": "7f538b2af6219ac4b2c0f00342a483301630aab961c6b1110ad291703a5a2c09",
+  "run_id": "eng-38e074d11ce7",
+  "schema": "osiris.engineering-run/v1",
+  "state": "VERIFIED",
+  "target": "ranger.py",
+  "test": {
+    "argv": [
+      "/home/osiris/.venvs/osiris/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "test_ranger.py"
+    ],
+    "baseline": {
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "test_ranger.py"
+      ],
+      "duration_s": 0.235,
+      "exit_code": 1,
+      "stderr": "",
+      "stdout": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n_________________________ test_percentile_top_boundary _________________________\n\n    def test_percentile_top_boundary():\n>       assert percentile(list(range(1, 11)), 100) == 10\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntest_ranger.py:5: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nvalues = [1, 2, 3, 4, 5, 6, ...], pct = 100\n\n    def percentile(values, pct):\n        \"\"\"Return the pct-th percentile (0..100) of values using nearest-rank.\"\"\"\n        ordered = sorted(values)\n        if not ordered:\n            raise ValueError(\"empty input\")\n        rank = int(pct / 100 * len(ordered))\n>       return ordered[rank]\n               ^^^^^^^^^^^^^\nE       IndexError: list index out of range\n\nranger.py:7: IndexError\n____________________________ test_percentile_median ____________________________\n\n    def test_percentile_median():\n>       assert percentile(list(range(1, 11)), 50) == 5\nE       assert 6 == 5\nE        +  where 6 = percentile([1, 2, 3, 4, 5, 6, ...], 50)\nE        +    where [1, 2, 3, 4, 5, 6, ...] = list(range(1, 11))\nE        +      where range(1, 11) = range(1, 11)\n\ntest_ranger.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_ranger.py::test_percentile_top_boundary - IndexError: list index ...\nFAILED test_ranger.py::test_percentile_median - assert 6 == 5\n2 failed in 0.01s\n"
+    },
+    "post": {
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "test_ranger.py"
+      ],
+      "duration_s": 0.369,
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "..                                                                       [100%]\n2 passed in 0.00s\n"
+    }
+  },
+  "workspace": "/tmp/vibe_scratch/engws1"
+}

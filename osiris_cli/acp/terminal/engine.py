@@ -143,8 +143,70 @@ def interruptible(fn: Callable[[], T], cancelled: Callable[[], bool]) -> T:
 
 def make_client(model: str, schema: Optional[Dict[str, Any]], thinks: bool, timeout: float = 120.0,
                 max_tokens: Optional[int] = None) -> Any:
+    from osiris_cli.orchestration import model_router
+    from osiris_cli.providers.base import FinishReason, ProviderRequest, ProviderResponse
     from osiris_cli.providers.ollama_compat import OllamaCompatibilityProvider, ollama_base_url
     from osiris_cli.runtime import ProviderChatClient
+
+    base = ollama_base_url()
+    # Validate loopback boundary eagerly via OllamaCompatibilityProvider(loopback_only=True).
+    OllamaCompatibilityProvider(host=base, model=model, timeout=float(timeout), loopback_only=True)
+
+    class _AdmittedTerminalProvider:
+        name = "ollama_compat"
+        selected_model = model
+
+        def chat(self, request: ProviderRequest) -> ProviderResponse:
+            wire_msgs = [
+                {"role": m.role, "content": m.content, **(m.metadata or {})}
+                for m in request.messages
+            ]
+            try:
+                out = model_router.admitted_ollama_chat(
+                    model=request.model or model,
+                    endpoint=base,
+                    messages=wire_msgs,
+                    system=request.system or "",
+                    tools=request.tools,
+                    max_tokens=int(request.max_tokens),
+                    temperature=float(request.temperature),
+                    timeout_s=float(request.timeout),
+                    num_ctx=int(request.num_ctx or NUM_CTX),
+                    think=request.think,
+                    response_schema=request.response_schema,
+                    task_family="code",
+                )
+            except Exception as exc:  # noqa: BLE001
+                return ProviderResponse(
+                    content="",
+                    model=request.model or model,
+                    provider="ollama_compat",
+                    request_id=request.request_id,
+                    finish_reason=FinishReason.ERROR,
+                    error=str(exc),
+                )
+            if not out.get("ok"):
+                return ProviderResponse(
+                    content="",
+                    model=request.model or model,
+                    provider="ollama_compat",
+                    request_id=request.request_id,
+                    finish_reason=FinishReason.ERROR,
+                    error=str(out.get("error") or "admission dispatch failed"),
+                )
+            res = out.get("result") or {}
+            return ProviderResponse(
+                content=str(res.get("content") or ""),
+                model=str(res.get("model") or request.model or model),
+                provider="ollama_compat",
+                request_id=request.request_id,
+                finish_reason=FinishReason.STOP,
+                prompt_eval_count=int(res.get("prompt_eval_count") or 0),
+                eval_count=int(res.get("eval_count") or 0),
+                tool_calls=res.get("tool_calls") or None,
+                structured_output=res.get("structured_output"),
+                is_mock=bool(res.get("is_mock", False)),
+            )
 
     class TerminalChatClient(ProviderChatClient):
         def to_request(self, messages: Any, tools: Any = (), options: Any = None) -> Any:
@@ -154,8 +216,7 @@ def make_client(model: str, schema: Optional[Dict[str, Any]], thinks: bool, time
             request.think = False if thinks else None
             return request
 
-    provider = OllamaCompatibilityProvider(host=ollama_base_url(), model=model)
-    return TerminalChatClient(provider, model=model, flavor="ollama", temperature=0.0,
+    return TerminalChatClient(_AdmittedTerminalProvider(), model=model, flavor="ollama", temperature=0.0,
                               max_tokens=max_tokens or (500 if schema else 900), timeout=timeout)
 
 
@@ -200,14 +261,16 @@ class Refused(RuntimeError):
 def stay_loaded(model: str) -> None:
     """Load the model if need be, and keep it in memory. Reading a 9 GB model off a slow disk takes a minute or more,
     which is longer than a request may take, and Ollama drops a load whose caller gives up."""
-    import urllib.request
+    from osiris_cli.providers.ollama_compat import OllamaCompatibilityProvider, ollama_base_url
 
-    from osiris_cli.providers.ollama_compat import ollama_base_url
-
-    body = json.dumps({"model": model, "keep_alive": KEEP_ALIVE, "options": {"num_ctx": NUM_CTX}}).encode()
     try:
-        urllib.request.urlopen(urllib.request.Request(
-            f"{ollama_base_url()}/api/generate", body, {"Content-Type": "application/json"}), timeout=LOAD_TIMEOUT).close()
+        prov = OllamaCompatibilityProvider(
+            host=ollama_base_url(),
+            model=model,
+            timeout=float(LOAD_TIMEOUT),
+            loopback_only=True,
+        )
+        prov.keep_loaded(model, keep_alive=KEEP_ALIVE, num_ctx=NUM_CTX, timeout=float(LOAD_TIMEOUT))
     except (OSError, ValueError) as exc:
         raise ModelFailed(f"{model} did not load: {exc}") from exc
 

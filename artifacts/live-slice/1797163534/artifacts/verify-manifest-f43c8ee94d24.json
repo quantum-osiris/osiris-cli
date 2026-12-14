@@ -1,0 +1,13 @@
+{
+  "acceptance_criteria": [
+    "exit_code_zero"
+  ],
+  "artifacts": [
+    {
+      "expected_sha256": "02e5b99670dfe9dd0ee4bcbaaca1a915d48ef386e80ff5b049b536d10f23b853",
+      "path": "artifacts/live-slice/1797163534/artifacts/run-945870bbf4584b30bf2bafabea56659b/output.jsonl"
+    }
+  ],
+  "exit_code": 0,
+  "workdir": "/home/osiris/src/quantum-osiris/osiris-cli"
+}

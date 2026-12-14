@@ -34,9 +34,9 @@ jobs:
           python -c 'import subprocess, sys; sys.version_info >= (3, 10) and subprocess.check_call([sys.executable, "-m", "pip", "install", "qiskit", "qiskit-qasm3-import"])'
           # The sibling repos that osiris_cli imports (dnalang, organism_sim, aegis-bridge,
           # osiris-governance) are pinned by commit in pyproject's [research] extra. dnalang and
-          # osiris-governance need Python 3.10+, so 3.9 runs without them; tests/conftest.py
-          # names the tests that leaves out, and they are reported as skipped with that reason.
-          python -c 'import subprocess, sys; sys.version_info >= (3, 10) and subprocess.check_call([sys.executable, "-m", "pip", "install", "-e", ".[research]"])'
+          # osiris-governance need Python 3.10+, so 3.9 installs the base package without [research];
+          # tests/conftest.py names the tests that leaves out, and they are reported as skipped.
+          python -c 'import subprocess, sys; subprocess.check_call([sys.executable, "-m", "pip", "install", "-e", ".[research]" if sys.version_info >= (3, 10) else "."])'
 
       - name: Check the research packages are importable (Python 3.10+)
         run: |

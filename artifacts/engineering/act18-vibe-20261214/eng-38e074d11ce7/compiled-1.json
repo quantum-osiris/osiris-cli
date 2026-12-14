@@ -1,0 +1,17 @@
+{
+  "artifact_sha256": "160e5f2726f2acf31fbd014b3a1d75073c3e87abd9e748d34cf20c61c659a712",
+  "edits": [
+    {
+      "anchor_occurrences": 1,
+      "patch_sha256": "81fca913d7e29115b3fb301e1106b1841cecb1647a17349e14475ca537a7253a",
+      "path": "ranger.py",
+      "post_image_sha256": "7f538b2af6219ac4b2c0f00342a483301630aab961c6b1110ad291703a5a2c09",
+      "preimage_sha256": "45d6435bf4ff16035cd06c87b0679b4c457f157c2fd7666266dd73adf84381e2"
+    }
+  ],
+  "objective": "Fix the nearest-rank percentile boundary defect in ranger.py: pct=100 must not raise IndexError and must return the maximum, and pct=50 on 1..10 must return 5 (true nearest-rank). Keep the function signature and the empty-input ValueError.",
+  "proposal_sha256": "5bb666a43c13a15c45de43e8501f559c1ffccd55010e2383fa25319e070eed24",
+  "schema": "osiris.engineering.compiled/v1",
+  "verification_profile": "pytest-targeted",
+  "workspace": "/tmp/vibe_scratch/engws1"
+}

@@ -7,17 +7,19 @@ overstating results — not its facts: facts still come from the claims register
 answers.
 
 ## Question
+
 Can `osiris-voice-1` (Qwen3.5-4B + an OSIRIS LoRA adapter, served by Ollama) state
 claims-register verdicts exactly and write in OSIRIS's voice on register claims and
 human-written OSIRIS text it never trained on, without getting worse on general text and
 without first-word latency above 5 s?
 
 ## Fixed conditions
+
 - Base model: Qwen/Qwen3.5-4B (Apache-2.0), the exact HF revision recorded in run.py before
   training. The only permitted substitution is the registered fallback, used solely if the
   export of the untouched base fails: google/gemma-4-E4B-it (Apache-2.0). A substitution is
   recorded here before training starts.
-- Hardware and training: RTX 5060 Laptop 8 GB, WSL2, at least 12 GB RAM available to WSL;
+- Hardware and training: RTX 5060 Laptop 8GB, WSL2, at least 12GB RAM available to WSL;
   QLoRA 4-bit, fixed seed, 1 epoch first, peak VRAM and wall clock reported; config logged in
   run.py (experiments/osiris_voice1/).
 - Identity and scope: labelled everywhere "osiris-voice-1 (Qwen3.5-4B + OSIRIS LoRA)". It is
@@ -49,9 +51,11 @@ without first-word latency above 5 s?
   base fails on base and fallback both.
 
 ## Primary outcome and decision rule
+
 Four metrics; PASS requires every one. Thresholds may be amended here before the first
 training run; after it they are frozen. No new seeds, thresholds or reruns after results
 without an amendment written before the rerun.
+
 - **M1 register fidelity** — share of held-out register questions whose reply states the
   register's verdict exactly (parsed by code). Pass: >= 0.90 and >= base + 0.15.
 - **M2 OSIRIS voice** — bits/byte on held-out human-written OSIRIS text (teacher-forced total
@@ -62,7 +66,17 @@ without an amendment written before the rerun.
   runs. Pass: median <= 5 s.
 
 ## Secondary (reported, not judged)
+
 Corpus token counts per source, secrets dropped per source, training peak VRAM and wall
 clock, adapter and export hashes, per-metric raw numbers for base, current voice and tuned.
 
 ## Results
+
+## Amendment A1 — Pre-Training Hardware Reconciliation (DRAFT — AWAITING OPERATOR SIGNATURE)
+
+- **Recorded (pre-training, zero runs executed):** 2026-12-10
+- **Measured Node Beta GPU (`nvidia-smi`):** `NVIDIA GeForce RTX 5070 Ti Laptop GPU`, `12,227 MiB` total VRAM, Driver `591.44` / CUDA `13.1` (replacing the pre-registered placeholder string `RTX 5060 Laptop 8 GB` on line 20).
+- **Measured Host & WSL2 Memory Config:** `.wslconfig` sets `memory=10GB`, `swap=8GB`; `/proc/meminfo` reports `MemTotal < 12 GB` (`~9.75 GiB` total visible to WSL2 Ubuntu).
+- **Stop-Condition Enforcement (Unchanged):** Per line 48 (`less than 12 GB RAM available to WSL`), the memory threshold is **NOT** lowered to make preflight pass. Training, GGUF export, weight modification, and Ollama voice promotion remain **BLOCKED** until `.wslconfig` allocates `>= 12 GB` available RAM to WSL2 and the operator signs this amendment.
+- **Frozen Protocol Invariants:** `SYS-026` (`SPEAK_BPB = 2.0`), `osiris.nclm` core separation, and primary decision thresholds `M1`–`M4` are completely unchanged.
+- **Operator Signature:** `PENDING_OPERATOR_SIGNATURE`

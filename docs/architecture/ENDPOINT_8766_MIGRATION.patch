@@ -1,0 +1,59 @@
+--- a/osiris_cli/ide_api.py
++++ b/osiris_cli/ide_api.py
+@@ -1,6 +1,6 @@
+ """OSIRIS IDE API v1: a loopback-only HTTP service the OSIRIS console talks to.
+ 
+-    python -m osiris_cli.ide_api --port 8765 --console-dir <quantum-ide>/public/osiris-console
++    python -m osiris_cli.ide_api --port 8766 --console-dir <quantum-ide>/public/osiris-console
+ 
+ Contract: docs/api/osiris-ide-api-v1.json (every response is validated against it in tests).
+ 
+@@ -1007,7 +1007,7 @@
+         raise
+ 
+ 
+-def serve(backend: Backend, *, host: str = "127.0.0.1", port: int = 8765, console_dir: Optional[str] = None,
++def serve(backend: Backend, *, host: str = "127.0.0.1", port: int = 8766, console_dir: Optional[str] = None,
+           token: Optional[str] = None, token_file: Optional[str] = None) -> Tuple[ThreadingHTTPServer, str]:
+     """Create (not start) the server. Refuses any non-loopback bind address."""
+     venv_bin = os.path.dirname(os.path.abspath(sys.executable))
+@@ -1048,7 +1048,7 @@
+ def main(argv=None) -> int:
+     ap = argparse.ArgumentParser(prog="python -m osiris_cli.ide_api", description=__doc__.split("\n")[0])
+     ap.add_argument("--host", default="127.0.0.1")
+-    ap.add_argument("--port", type=int, default=8765)
++    ap.add_argument("--port", type=int, default=8766)
+     ap.add_argument("--console-dir", default=os.environ.get("OSIRIS_CONSOLE_DIR"))
+     ap.add_argument("--examples-dir")
+     ap.add_argument("--workspace", action="append", default=[], help="local git checkout to report (repeatable)")
+--- a/quantum-ide/lib/osiris/capabilities.ts
++++ b/quantum-ide/lib/osiris/capabilities.ts
+@@ -161,7 +161,7 @@
+ }
+ 
+ /**
+- * Probes `OSIRIS_API_BASE_URL` (default `http://127.0.0.1:8765`, `osiris_cli.ide_api`)
++ * Probes `OSIRIS_API_BASE_URL` (default `http://127.0.0.1:8766`, `osiris_cli.ide_api`)
+  * against the real authenticated route `GET /api/v1/meta`.
+  * Valid token -> HTTP 200 (`authenticated: true`).
+  * Invalid or missing token -> HTTP 401/403 (`reachable: true, authenticated: false`).
+@@ -170,7 +170,7 @@
+   env: Env = process.env,
+   fetchImpl: typeof fetch = fetch,
+ ): Promise<OsirisIdeApiProbe> {
+-  const baseUrl = (env.OSIRIS_API_BASE_URL?.trim() || "http://127.0.0.1:8765").replace(/\/+$/, "")
++  const baseUrl = (env.OSIRIS_API_BASE_URL?.trim() || "http://127.0.0.1:8766").replace(/\/+$/, "")
+   const token = env.OSIRIS_API_SESSION_TOKEN?.trim() || ""
+   const headerName = env.OSIRIS_SESSION_HEADER?.trim() || "X-OSIRIS-Token"
+   const headers: Record<string, string> = { Accept: "application/json" }
+--- a/quantum-ide/lib/osiris/worker-client.ts
++++ b/quantum-ide/lib/osiris/worker-client.ts
+@@ -23,7 +23,7 @@
+   env: Env = process.env,
+   fetchImpl: typeof fetch = fetch,
+ ): Promise<WorkerResult<T>> {
+-  const baseUrl = (env.OSIRIS_API_BASE_URL?.trim() || "http://127.0.0.1:8765").replace(/\/+$/, "")
++  const baseUrl = (env.OSIRIS_API_BASE_URL?.trim() || "http://127.0.0.1:8766").replace(/\/+$/, "")
+   const token = env.OSIRIS_API_SESSION_TOKEN?.trim()
+   if (!token) {
+     return { ok: false, status: 503, error_code: "WORKER_UNAUTHENTICATED", message: "OSIRIS_API_SESSION_TOKEN is not configured." }

@@ -61,10 +61,18 @@ def _read_framed_body(stream: TextIO, first_line: str) -> str:
         raise JsonRpcProtocolError(f"negative Content-Length: {length}")
     if length > MAX_FRAME_BYTES:
         raise JsonRpcProtocolError(f"Content-Length {length} exceeds MAX_FRAME_BYTES ({MAX_FRAME_BYTES})")
-    body = stream.read(length)
-    if body is None or len(body) != length:
-        raise JsonRpcProtocolError("truncated body for declared Content-Length")
-    return body
+    # LSP Content-Length declares UTF-8 byte length, not Python code-point count (SEAM-ACP-05).
+    chunks: list[str] = []
+    byte_count = 0
+    while byte_count < length:
+        ch = stream.read(1)
+        if not ch:
+            raise JsonRpcProtocolError("truncated body for declared Content-Length")
+        chunks.append(ch)
+        byte_count += len(ch.encode("utf-8"))
+    if byte_count != length:
+        raise JsonRpcProtocolError("UTF-8 character boundary mismatch for declared Content-Length")
+    return "".join(chunks)
 
 
 def read_message(stream: TextIO) -> Optional[Dict[str, Any]]:
@@ -80,7 +88,7 @@ def read_message(stream: TextIO) -> Optional[Dict[str, Any]]:
             return None
         if len(line) > MAX_FRAME_BYTES and not line.endswith("\n"):
             raise JsonRpcProtocolError(f"JSON-RPC line exceeds MAX_FRAME_BYTES ({MAX_FRAME_BYTES})")
-        stripped = line.strip()
+        stripped = line.lstrip("\ufeff").strip()
         if not stripped:
             continue
         if stripped.lower().startswith("content-length:"):

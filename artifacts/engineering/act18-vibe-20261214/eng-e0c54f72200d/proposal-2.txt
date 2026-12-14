@@ -1,0 +1,17 @@
+{
+  "schema": "osiris.engineering.proposal/v1",
+  "objective": "Fix is_valid_fencing_token so zero, negative and boolean tokens are rejected while positive ints pass. Keep the signature.",
+  "workspace": "/tmp/vibe_scratch/engws3",
+  "edits": [
+    {
+      "operation": "replace_exact",
+      "path": "fencing.py",
+      "preimage_sha256": "c59ccec97ca054e631a5d3dc8c90b31735db202eaa49708a6c5f0e25cce8c241",
+      "anchor": "def is_valid_fencing_token(token):",
+      "replacement": "def is_valid_fencing_token(token):\\n    """A fencing token must be a positive integer (bool is not an int here).\"\"\"\\n    return isinstance(token, int) and token > 0"
+    }
+  ],
+  "verification": {
+    "profile": "pytest-targeted"
+  }
+}

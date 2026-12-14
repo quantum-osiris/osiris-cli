@@ -1,0 +1,17 @@
+{
+  "artifact_sha256": "50cca12d72d18120a23fc086ff98c5a441e34f4452534b0445a36c69daf1ccfd",
+  "edits": [
+    {
+      "anchor_occurrences": 1,
+      "patch_sha256": "9f019c98cecdf72617fe1ecb594084919ea362ac6c9fc3e741349adbf2f0d36d",
+      "path": "kvparse.py",
+      "post_image_sha256": "7dc95f52a22a13996652e6bfbdcb6379d7c7171203e9b78dd6d97f45d4dbfee0",
+      "preimage_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0"
+    }
+  ],
+  "objective": "kvparse.py load_strict must raise ValueError whenever any JSON object in the text (at any nesting depth) contains the same key twice; a text with all-distinct keys must parse normally. Replace only the return statement. Keep imports and docstring unchanged.",
+  "proposal_sha256": "496c662552887f626515e2e72a6f916d9bb93619adf01bed63c718741eee9d00",
+  "schema": "osiris.engineering.compiled/v1",
+  "verification_profile": "pytest-targeted",
+  "workspace": "/tmp/vibe_scratch/engws2"
+}

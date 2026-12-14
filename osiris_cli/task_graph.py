@@ -16,15 +16,15 @@ transition appends one canonical `exec-canon-1` receipt to `~/.osiris/task_recei
 
 from __future__ import annotations
 
-from collections import deque
 import hashlib
 import json
 import os
-from pathlib import Path
 import threading
 import time
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 import uuid
+from collections import deque
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .exec_kernel import (
     ExecJournal,
@@ -35,18 +35,22 @@ from .exec_kernel import (
     default_artifacts_dir,
     default_journal_path,
     mint_grant,
-    run as kernel_run,
     verify_grant,
+)
+from .exec_kernel import (
+    run as kernel_run,
 )
 from .exec_policy import (
     AGENT_ORIGINS,
-    CommandRequest,
     ORIGINS,
+    CommandRequest,
     classify,
     load_policy,
     scrubbed_env,
 )
 from .orchestration.governance_scope import protected_reason
+from .orchestration.lease_contract import FencingViolation, LeaseError
+from .orchestration.lease_runtime import FencedFileWriter
 from .task_receipts import TaskReceiptLedger, build_transition_body, default_task_receipts_path
 from .task_verifier import run_separate_verifier
 
@@ -57,6 +61,7 @@ __all__ = [
     "TRANSITIONS",
     "ApprovalRefusedError",
     "ChainIntegrityError",
+    "FencingViolation",
     "TaskGraphEngine",
     "TaskGraphError",
     "compute_node_action_digest",
@@ -74,6 +79,8 @@ ALL_STATES = frozenset(
         "FAILED",
         "BLOCKED",
         "CANCELLED",
+        "UNKNOWN",
+        "RECONCILING",
     }
 )
 TERMINAL_STATES = frozenset({"VERIFIED", "FAILED", "BLOCKED", "CANCELLED"})
@@ -81,8 +88,10 @@ TRANSITIONS: Mapping[str, frozenset[str]] = {
     "DRAFT": frozenset({"AWAITING_APPROVAL", "AUTHORIZED", "BLOCKED", "CANCELLED", "FAILED"}),
     "AWAITING_APPROVAL": frozenset({"AUTHORIZED", "BLOCKED", "CANCELLED", "FAILED"}),
     "AUTHORIZED": frozenset({"EXECUTING", "BLOCKED", "CANCELLED", "FAILED"}),
-    "EXECUTING": frozenset({"VERIFYING", "FAILED"}),
-    "VERIFYING": frozenset({"VERIFIED", "FAILED"}),
+    "EXECUTING": frozenset({"VERIFYING", "FAILED", "UNKNOWN", "RECONCILING"}),
+    "VERIFYING": frozenset({"VERIFIED", "FAILED", "UNKNOWN", "RECONCILING"}),
+    "UNKNOWN": frozenset({"RECONCILING", "VERIFIED", "FAILED"}),
+    "RECONCILING": frozenset({"VERIFIED", "FAILED"}),
     "VERIFIED": frozenset(),
     "FAILED": frozenset(),
     "BLOCKED": frozenset(),
@@ -220,11 +229,13 @@ class TaskGraphEngine:
         referenced_ledgers: Optional[Mapping[str, object]] = None,
         default_workdir: Optional[str] = None,
         slice_runner: Optional[Callable[..., Dict[str, Any]]] = None,
+        require_leases: bool = False,
     ) -> None:
         self.graphs_dir = Path(graphs_dir) if graphs_dir is not None else default_task_graphs_dir()
         self.receipts = TaskReceiptLedger(receipts_path if receipts_path is not None else default_task_receipts_path())
         self.exec_journal = ExecJournal(exec_journal_path if exec_journal_path is not None else default_journal_path())
         self.artifacts_dir = Path(artifacts_dir) if artifacts_dir is not None else default_artifacts_dir()
+        self.require_leases = bool(require_leases)
         self._extra_refs: Dict[str, Path] = {}
         if referenced_ledgers:
             for k, v in referenced_ledgers.items():
@@ -293,6 +304,7 @@ class TaskGraphEngine:
         refs: Optional[Mapping[str, Optional[str]]] = None,
         verification: Optional[Dict[str, Any]] = None,
         evidence_class: str = "COMPUTED",
+        lease: Optional[Mapping[str, Any]] = None,
     ) -> Dict[str, Any]:
         current = node.get("state")
         if current is not None:
@@ -320,6 +332,7 @@ class TaskGraphEngine:
             evidence_class=evidence_class,
             hardware=False,
             recorded_ms=now_ms,
+            lease=lease,
         )
         row = self.receipts.append(body)
         node["state"] = target_state
@@ -333,6 +346,10 @@ class TaskGraphEngine:
         states = [n["state"] for n in graph["nodes"]]
         if all(s == "VERIFIED" for s in states):
             return "VERIFIED"
+        if any(s == "RECONCILING" for s in states):
+            return "RECONCILING"
+        if any(s == "UNKNOWN" for s in states):
+            return "UNKNOWN"
         if any(s == "FAILED" for s in states):
             return "FAILED"
         if any(s == "BLOCKED" for s in states):
@@ -894,7 +911,13 @@ class TaskGraphEngine:
         node_id: str,
         *,
         client_request_id: Optional[str] = None,
+        pre_write_hook: Optional[Callable[[Path], None]] = None,
         pre_verify_hook: Optional[Callable[[Path], None]] = None,
+        lease_store: Optional[object] = None,
+        lease_id: Optional[str] = None,
+        fencing_token: Optional[int] = None,
+        now_epoch_s: Optional[int] = None,
+        require_lease: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """Run one AUTHORIZED node through exec_kernel + separate-process verifier."""
         with self._lock:
@@ -943,6 +966,117 @@ class TaskGraphEngine:
                         f"node {node_id} cannot start until dependency {dep_id} is VERIFIED (currently {dep['state']})",
                         409,
                     )
+
+            lease_ref: Optional[Dict[str, Any]] = None
+            lease_required = self.require_leases if require_lease is None else bool(require_lease)
+            if lease_required and lease_store is None:
+                raise TaskGraphError(
+                    "LEASE_REQUIRED",
+                    f"node {node_id} may not execute without a lease on this engine",
+                    409,
+                )
+            if lease_store is not None or lease_id is not None or fencing_token is not None:
+                if lease_store is None or not isinstance(lease_id, str) or not lease_id.strip() \
+                        or not isinstance(fencing_token, int) or isinstance(fencing_token, bool):
+                    raise TaskGraphError(
+                        "LEASE_REQUIRED",
+                        "lease_store, lease_id and an integer fencing_token are required together",
+                        400,
+                    )
+                record = lease_store.check_writer(lease_id, fencing_token=fencing_token,
+                                                  now_epoch_s=now_epoch_s)
+                # REQ-AUTH-2: a lease is authority for exactly one graph node, policy and action.
+                if record.task_id not in (graph_id, f"{graph_id}:{node_id}"):
+                    raise TaskGraphError(
+                        "LEASE_TASK_MISMATCH",
+                        f"lease {record.lease_id} is bound to task {record.task_id!r}, not {graph_id!r}",
+                        409,
+                    )
+                if record.policy_sha256 != node["policy_sha256"]:
+                    raise TaskGraphError(
+                        "LEASE_POLICY_MISMATCH",
+                        f"lease {record.lease_id} policy digest does not match the node policy",
+                        409,
+                    )
+                if record.intent_digest != node["action_digest"]:
+                    raise TaskGraphError(
+                        "LEASE_INTENT_MISMATCH",
+                        f"lease {record.lease_id} intent digest does not match the node action digest",
+                        409,
+                    )
+                lease_root = Path(record.worktree).expanduser().resolve()
+                graph_root = Path(graph.get("workdir") or self.default_workdir).expanduser().resolve()
+                if lease_root != graph_root:
+                    raise TaskGraphError(
+                        "LEASE_WORKTREE_MISMATCH",
+                        f"lease {record.lease_id} is bound to {lease_root}, not {graph_root}",
+                        409,
+                    )
+                if node.get("cwd"):
+                    node_cwd = Path(node["cwd"]).resolve()
+                    if node_cwd != graph_root and graph_root not in node_cwd.parents:
+                        raise TaskGraphError(
+                            "LEASE_WORKTREE_ESCAPE",
+                            f"node {node_id} cwd {node_cwd} is outside lease workspace {graph_root}",
+                            409,
+                        )
+                lease_ref = {
+                    "lease_id": record.lease_id,
+                    "fencing_token": record.fencing_token,
+                    "execution_epoch": int(time.time()) if now_epoch_s is None else int(now_epoch_s),
+                    "grant_digest": record.grant_digest,
+                    "input_manifest_sha256": record.intent_digest,
+                    "artifact_sha256": None,
+                    "disposition": "EXECUTING",
+                }
+
+            def lease_for(disposition: str, artifact_sha256: Optional[str] = None) -> Optional[Dict[str, Any]]:
+                if lease_ref is None:
+                    return None
+                return dict(lease_ref, disposition=disposition, artifact_sha256=artifact_sha256)
+
+            def _record_fencing_violation(
+                exc: LeaseError,
+                *,
+                actor_role: str,
+                artifact_sha: Optional[str] = None,
+                exec_hash: Optional[str] = None,
+                ev_class: str = "COMPUTED",
+                ver_info: Optional[Dict[str, Any]] = None,
+            ) -> None:
+                if exc.code == "LEASE_EXPIRED" and hasattr(lease_store, "recover"):
+                    try:
+                        lease_store.recover(now_epoch_s=now_epoch_s)
+                    except Exception:
+                        pass
+                node["lease_disposition"] = "UNKNOWN"
+                self._transition(
+                    graph,
+                    node,
+                    "UNKNOWN",
+                    actor_role=actor_role,
+                    actor_origin="system",
+                    grant=grant_ref,
+                    refs={"exec_journal_hash": exec_hash, "artifact_sha256": artifact_sha},
+                    verification=ver_info,
+                    evidence_class=ev_class,
+                    lease=lease_for("UNKNOWN", artifact_sha),
+                    reason=f"FENCING_VIOLATION ({exc.code}): {exc.message}; ambiguous or fenced effect entered UNKNOWN (no automatic retry)",
+                )
+                self._save_graph(graph)
+                ok_chain, _, err_chain = self.verify_chains()
+                raise FencingViolation(
+                    exc.code,
+                    exc.message,
+                    disposition="UNKNOWN",
+                    result={
+                        "graph": self._public_graph(graph),
+                        "node": {k: v for k, v in node.items() if k != "content"},
+                        "chain_valid": ok_chain,
+                        "chain_error": err_chain or None,
+                        "idempotent_replay": False,
+                    },
+                ) from exc
 
             # REQ-AUTH-2: Re-verify action digest & grant immediately before execution!
             recomputed_digest = compute_node_action_digest(node, node["policy_sha256"])
@@ -1052,6 +1186,7 @@ class TaskGraphEngine:
                 actor_role="orchestrator",
                 actor_origin="system",
                 grant=grant_ref,
+                lease=lease_for("EXECUTING"),
                 reason="grant verified and dependencies VERIFIED; starting adapter",
             )
             self._save_graph(graph)
@@ -1096,6 +1231,7 @@ class TaskGraphEngine:
                             actor_origin="system",
                             grant=grant_ref,
                             refs={"exec_journal_hash": exec_journal_hash, "artifact_sha256": cmd_res.artifact_sha256},
+                            lease=lease_for("FAILED", cmd_res.artifact_sha256),
                             reason=f"kernel execution decision={cmd_res.decision}: {'; '.join(cmd_res.reasons)}",
                         )
                         self._cascade_stop_dependents(graph, node_id)
@@ -1121,6 +1257,7 @@ class TaskGraphEngine:
                             actor_role="adapter",
                             actor_origin="system",
                             grant=grant_ref,
+                            lease=lease_for("FAILED"),
                             reason="PRE_IMAGE_MISMATCH: target file changed on disk since approval",
                         )
                         self._cascade_stop_dependents(graph, node_id)
@@ -1133,17 +1270,30 @@ class TaskGraphEngine:
                             "chain_error": err or None,
                             "idempotent_replay": False,
                         }
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    tmp_target = target.with_name(f".{target.name}.{uuid.uuid4().hex[:8]}.tmp")
                     raw_bytes = str(node["content"]).encode("utf-8")
-                    fd = os.open(tmp_target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                    with os.fdopen(fd, "wb") as fh:
-                        fh.write(raw_bytes)
-                        fh.flush()
-                        os.fsync(fh.fileno())
-                    os.replace(tmp_target, target)
-                    artifact_path = target
-                    artifact_sha256 = _sha256_bytes(raw_bytes)
+                    if pre_write_hook is not None:
+                        pre_write_hook(target)
+                    if lease_store is not None:
+                        write_res = FencedFileWriter(lease_store, graph["workdir"]).write(
+                            lease_id=str(lease_id),
+                            fencing_token=int(fencing_token),
+                            path=target,
+                            data=raw_bytes,
+                            now_epoch_s=now_epoch_s,
+                        )
+                        artifact_path = Path(write_res["path"])
+                        artifact_sha256 = str(write_res["sha256"])
+                    else:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        tmp_target = target.with_name(f".{target.name}.{uuid.uuid4().hex[:8]}.tmp")
+                        fd = os.open(tmp_target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                        with os.fdopen(fd, "wb") as fh:
+                            fh.write(raw_bytes)
+                            fh.flush()
+                            os.fsync(fh.fileno())
+                        os.replace(tmp_target, target)
+                        artifact_path = target
+                        artifact_sha256 = _sha256_bytes(raw_bytes)
                     observed_exit_code = 0
                 elif node["kind"] == "simulate":
                     from .vertical_slice import run_slice
@@ -1166,6 +1316,14 @@ class TaskGraphEngine:
                     artifact_sha256 = _sha256_bytes(raw_sim)
                     observed_exit_code = 0 if sim_result.get("status") == "COMPLETED" else 1
                     evidence_class = "SIMULATED"
+            except LeaseError as lease_exc:
+                _record_fencing_violation(
+                    lease_exc,
+                    actor_role="adapter",
+                    artifact_sha=artifact_sha256,
+                    exec_hash=exec_journal_hash,
+                    ev_class=evidence_class,
+                )
             except Exception as exc:
                 self._transition(
                     graph,
@@ -1175,6 +1333,7 @@ class TaskGraphEngine:
                     actor_origin="system",
                     grant=grant_ref,
                     refs={"exec_journal_hash": exec_journal_hash},
+                    lease=lease_for("FAILED"),
                     reason=f"adapter error: {type(exc).__name__}: {exc}",
                 )
                 self._cascade_stop_dependents(graph, node_id)
@@ -1196,6 +1355,21 @@ class TaskGraphEngine:
                 from .task_verifier import _read_artifact_text
                 node["output_preview"] = _read_artifact_text(artifact_path)[:4000]
 
+            # Post-effect lease re-verification for run_command / simulate before promoting to VERIFYING
+            if lease_store is not None and node["kind"] in ("run_command", "simulate"):
+                try:
+                    lease_store.check_writer(
+                        str(lease_id), fencing_token=int(fencing_token), now_epoch_s=now_epoch_s
+                    )
+                except LeaseError as lease_exc:
+                    _record_fencing_violation(
+                        lease_exc,
+                        actor_role="adapter",
+                        artifact_sha=artifact_sha256,
+                        exec_hash=exec_journal_hash,
+                        ev_class=evidence_class,
+                    )
+
             # EXECUTING -> VERIFYING
             self._transition(
                 graph,
@@ -1206,6 +1380,7 @@ class TaskGraphEngine:
                 grant=grant_ref,
                 refs={"exec_journal_hash": exec_journal_hash, "artifact_sha256": artifact_sha256},
                 evidence_class=evidence_class,
+                lease=lease_for("VERIFYING", artifact_sha256),
                 reason="execution finished and disk artifact hashed; invoking separate verifier",
             )
             self._save_graph(graph)
@@ -1235,6 +1410,20 @@ class TaskGraphEngine:
                 "verifier_version": ver_report.get("verifier_version", "unknown"),
                 "code": ver_report.get("code", "FAIL"),
             }
+            if lease_store is not None:
+                try:
+                    lease_store.check_writer(
+                        str(lease_id), fencing_token=int(fencing_token), now_epoch_s=now_epoch_s
+                    )
+                except LeaseError as lease_exc:
+                    _record_fencing_violation(
+                        lease_exc,
+                        actor_role="verifier",
+                        artifact_sha=artifact_sha256,
+                        exec_hash=ver_exec_hash or exec_journal_hash,
+                        ev_class=evidence_class,
+                        ver_info=ver_summary,
+                    )
             if ver_report.get("integrity") == "PASS" and ver_report.get("acceptance") == "PASS":
                 self._transition(
                     graph,
@@ -1249,6 +1438,7 @@ class TaskGraphEngine:
                     },
                     verification=ver_summary,
                     evidence_class=evidence_class,
+                    lease=lease_for("VERIFIED", artifact_sha256),
                     reason="separate verifier passed both integrity and acceptance",
                 )
             else:
@@ -1265,6 +1455,7 @@ class TaskGraphEngine:
                     },
                     verification=ver_summary,
                     evidence_class=evidence_class,
+                    lease=lease_for("FAILED", artifact_sha256),
                     reason=f"verifier rejected ({ver_report.get('code')}): integrity={ver_report.get('integrity')}, acceptance={ver_report.get('acceptance')}",
                 )
                 self._cascade_stop_dependents(graph, node_id)

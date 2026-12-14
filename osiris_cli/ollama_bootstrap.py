@@ -5,18 +5,35 @@
 1. If the configured Ollama endpoint answers, nothing is started.
 2. If it is a loopback endpoint and does not answer, `ollama serve` is launched detached
    (its output goes to ``$OSIRIS_HOME/logs/ollama-serve.log``) and polled for a few seconds.
-3. Models in the default set that are not installed yet are pulled by one detached background
-   process, so the console never waits on a download. A lock file keeps it to one puller.
-   The default set is fitted to the device: a model whose weights exceed the RAM (+ GPU memory)
-   budget or the free disk is skipped and named, so a phone does not try codestral:22b.
-4. Every start prints one status line (installed N/M, still pulling, last failures), so a
-   re-exec after /update says what is going on even when there is nothing new to start.
+3. Installed and missing models are reported. **Model downloads never happen automatically.**
+   A missing model is named, with the exact operator command that would fetch it; the console
+   still starts and stays usable, including when Ollama is absent.
+4. Every start prints one status line (installed N/M, an operator-authorized pull already in
+   flight, last failures), so a re-exec after /update says what is going on.
+
+Model-acquisition invariant for this module (SYS-025 boundary):
+
+    MODEL_DISCOVERY       permitted
+    INSTALLED_MODEL_LOAD  permitted
+    LOCAL_INFERENCE       permitted
+    MODEL_DOWNLOAD        denied without explicit operator authorization
+    MODEL_UPDATE          denied without explicit operator authorization
+    MODEL_REMOVAL         denied without explicit operator authorization
+
+Authorization is an explicit attended command, never a default and never the mere presence of
+an environment variable. The only path that may download is::
+
+    python -m osiris_cli.ollama_bootstrap --pull --authorize-download <model>...
+
+which asks for confirmation on a terminal and refuses models outside ``OSIRIS_OLLAMA_MODELS``
+when that allowlist is set. ``OSIRIS_OLLAMA_AUTOPULL`` can no longer enable boot-time pulls;
+``=0`` remains valid and is now redundant.
 
 Environment:
     OSIRIS_OLLAMA            endpoint (default http://localhost:11434)
     OSIRIS_OLLAMA_AUTOSTART  0 disables starting `ollama serve`
-    OSIRIS_OLLAMA_AUTOPULL   0 disables pulling models
-    OSIRIS_OLLAMA_MODELS     comma-separated model list replacing the default set
+    OSIRIS_OLLAMA_AUTOPULL   accepted for compatibility; automatic pulls are disabled
+    OSIRIS_OLLAMA_MODELS     installed-model set and acquisition allowlist
 
 Nothing here runs under pytest, and a remote endpoint is never started or pulled into.
 """
@@ -81,6 +98,51 @@ def desired_models() -> List[str]:
     if raw is not None:
         return [m.strip() for m in raw.split(",") if m.strip()]
     return list(DEFAULT_MODELS)
+
+
+AUTHORIZATION_TOKEN = "operator-attended"
+
+
+class ModelAcquisitionDenied(PermissionError):
+    """A model download was attempted without an explicit operator-authorized request."""
+
+
+def acquisition_denial(models: Sequence[str]) -> Optional[str]:
+    """Why `models` may not be acquired, or None when they respect the allowlist.
+
+    `OSIRIS_OLLAMA_MODELS`, when set, is an allowlist as well as a status list: a model
+    outside it is refused even for an attended request. An empty or malformed list
+    therefore denies everything rather than allowing everything.
+    """
+    if not models:
+        return "no models requested"
+    raw = os.environ.get("OSIRIS_OLLAMA_MODELS")
+    if raw is None:
+        return None
+    allowed = [m.strip() for m in raw.split(",") if m.strip()]
+    extra = [m for m in models if m not in allowed]
+    if extra:
+        return (f"{', '.join(extra)} outside OSIRIS_OLLAMA_MODELS "
+                f"({', '.join(allowed) or 'empty'})")
+    return None
+
+
+def require_acquisition_authorization(models: Sequence[str], *,
+                                     authorization: Optional[str]) -> None:
+    """Fail closed unless the caller is the explicit attended CLI path.
+
+    There is no environment variable that satisfies this on its own. Boot code and
+    library callers pass no token and are always denied.
+    """
+    if authorization != AUTHORIZATION_TOKEN:
+        raise ModelAcquisitionDenied(
+            "model acquisition requires an explicit operator request; run "
+            "`python -m osiris_cli.ollama_bootstrap --pull --authorize-download <model>` "
+            "from an attended terminal"
+        )
+    denial = acquisition_denial(models)
+    if denial:
+        raise ModelAcquisitionDenied(denial)
 
 
 def _ram_gb() -> Optional[float]:
@@ -381,9 +443,11 @@ def last_failures() -> List[str]:
         return []
 
 
-def spawn_puller(models: Sequence[str]) -> Optional[str]:
-    """Pull `models` in one detached process unless a puller is already running."""
-    if not models or _puller_running():
+def spawn_puller(models: Sequence[str], *,
+                 authorization: Optional[str] = None) -> Optional[str]:
+    """Pull `models` in one detached process after an explicit operator request."""
+    require_acquisition_authorization(models, authorization=authorization)
+    if _puller_running():
         return None
     proc = _detached([sys.executable, "-m", "osiris_cli.ollama_bootstrap", "--pull", *models],
                      _pull_log())
@@ -434,28 +498,24 @@ def ensure_ollama(base: Optional[str] = None, spawn: bool = True) -> List[str]:
     notes.append(f"Ollama up at {base} · {len(wanted) - len(missing)}/{len(wanted)} models installed")
     if not missing or not is_loopback(base):
         return notes
-    custom = os.environ.get("OSIRIS_OLLAMA_MODELS") is not None
-    pull, skipped = plan_pull(missing, None if custom else memory_budget_gb(), free_disk_gb())
-    if skipped:
-        notes.append("skipped on this device: " + ", ".join(skipped)
-                     + " (set OSIRIS_OLLAMA_MODELS to choose the list yourself)")
-    failed = [m for m in last_failures() if m in pull]
-    if failed:
-        notes.append(f"last pull failed for {', '.join(failed)}; retrying (log: {_pull_log()})")
     pid = _puller_pid()
-    if pull and pid is not None:
-        notes.append(f"still pulling in the background (pid {pid}): {', '.join(pull)} "
+    if pid is not None:
+        notes.append(f"operator-authorized pull in progress (pid {pid}): {', '.join(missing)} "
                      f"(progress: tail -f {_pull_log()})")
-    elif pull and spawn and _enabled("OSIRIS_OLLAMA_AUTOPULL"):
-        note = spawn_puller(pull)
-        if note:
-            notes.append(note)
-    elif pull:
-        notes.append(f"not installed yet: {', '.join(pull)}")
+        return notes
+    failed = [m for m in last_failures() if m in missing]
+    if failed:
+        notes.append(f"last attended pull failed for {', '.join(failed)} (log: {_pull_log()})")
+    notes.append(
+        "model acquisition disabled: " + ", ".join(missing) + " not installed "
+        "(operator action: python -m osiris_cli.ollama_bootstrap --pull "
+        "--authorize-download " + " ".join(missing) + ")"
+    )
     return notes
 
 
-def _pull_all(models: Sequence[str]) -> int:
+def _pull_all(models: Sequence[str], *, authorization: Optional[str] = None) -> int:
+    require_acquisition_authorization(models, authorization=authorization)
     exe = shutil.which("ollama")
     if not exe:
         print("ollama is not installed", flush=True)
@@ -499,8 +559,44 @@ def _pull_all(models: Sequence[str]) -> int:
     return 1 if failed else 0
 
 
+def _pull_cli(argv: Sequence[str]) -> int:
+    """The one attended, explicit model-acquisition path. Returns a process exit code."""
+    args = list(argv)
+    if "--authorize-download" not in args:
+        print("model acquisition denied: pass --authorize-download to request it",
+              file=sys.stderr)
+        return 2
+    args.remove("--authorize-download")
+    assume_yes = "--yes" in args
+    args = [a for a in args if a != "--yes"]
+    requested = [m for m in args if m]
+    if not requested:
+        print("model acquisition denied: name the model(s) explicitly", file=sys.stderr)
+        return 2
+    denial = acquisition_denial(requested)
+    if denial:
+        print(f"model acquisition denied: {denial}", file=sys.stderr)
+        return 2
+    pull, skipped = plan_pull(requested, memory_budget_gb(), free_disk_gb())
+    for note in skipped:
+        print(f"refused: {note}", file=sys.stderr)
+    if not pull:
+        return 2
+    if not assume_yes:
+        if not sys.stdin.isatty():
+            print("model acquisition requires an interactive confirmation or --yes",
+                  file=sys.stderr)
+            return 2
+        shown = ", ".join(f"{m} (~{MODEL_SIZE_GB.get(m, 'unknown')} GB)" for m in pull)
+        print(f"about to download: {shown}")
+        if input("type 'authorize' to continue: ").strip().lower() != "authorize":
+            print("not authorized; nothing downloaded", file=sys.stderr)
+            return 2
+    return _pull_all(pull, authorization=AUTHORIZATION_TOKEN)
+
+
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "--pull":
-        sys.exit(_pull_all(sys.argv[2:]))
+        sys.exit(_pull_cli(sys.argv[2:]))
     for line in ensure_ollama():
         print(line)

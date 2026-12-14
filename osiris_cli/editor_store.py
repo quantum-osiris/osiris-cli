@@ -21,12 +21,11 @@ import hashlib
 import json
 import os
 import re
-from typing import Any, Dict, List, Optional
-
 import urllib.error
 import urllib.request
+from typing import Any, Dict, List, Mapping, Optional
 
-from osiris_cli.workspace_store import PROJECT_REF, Http, StoreError, _URL, _UUID
+from osiris_cli.workspace_store import _URL, _UUID, PROJECT_REF, Http, StoreError
 
 MAX_FILE_BYTES = 64 * 1024            # the same limit as vertical_slice.MAX_SOURCE_BYTES and the table check
 MAX_PATH_CHARS = 200
@@ -62,17 +61,22 @@ def valid_path(path: Any) -> bool:
             and ".." not in path)
 
 
-def target_status() -> Dict[str, Any]:
+def _env_value(env: Optional[Mapping[str, str]], name: str) -> str:
+    source = env if env is not None else os.environ
+    return (source.get(name, "") or "").strip()
+
+
+def target_status(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
     """Which store the editor would use, without exposing URLs or keys."""
-    local_url = os.environ.get("OSIRIS_SUPABASE_LOCAL_URL", "").strip()
+    local_url = _env_value(env, "OSIRIS_SUPABASE_LOCAL_URL")
     if local_url:
         if not _LOCAL_URL.match(local_url):
             return {"configured": False, "target": "local-stand-in", "reason": "BAD_CONFIG"}
-        if not os.environ.get("OSIRIS_SUPABASE_LOCAL_ANON_KEY", "").strip():
+        if not _env_value(env, "OSIRIS_SUPABASE_LOCAL_ANON_KEY"):
             return {"configured": False, "target": "local-stand-in", "reason": "NOT_CONFIGURED"}
         return {"configured": True, "target": "local-stand-in", "reason": None}
-    url = os.environ.get("OSIRIS_SUPABASE_URL", "").strip()
-    key = os.environ.get("OSIRIS_SUPABASE_ANON_KEY", "").strip()
+    url = _env_value(env, "OSIRIS_SUPABASE_URL")
+    key = _env_value(env, "OSIRIS_SUPABASE_ANON_KEY")
     target = f"supabase:{PROJECT_REF}"
     if not url or not key:
         return {"configured": False, "target": target, "reason": "NOT_CONFIGURED"}
@@ -86,17 +90,18 @@ def target_status() -> Dict[str, Any]:
 
 class EditorStore:
     def __init__(self, url: Optional[str] = None, anon_key: Optional[str] = None, http: Http = _http,
-                 target: Optional[str] = None, verify_session: bool = True):
+                 target: Optional[str] = None, verify_session: bool = True,
+                 env: Optional[Mapping[str, str]] = None):
         # PostgREST accepts an access token until it expires, even after sign-out. With verify_session the
         # auth service is asked first whether the session is still live, so sign-out takes effect at once.
         self._verify_session = verify_session
         if url is None:
-            status = target_status()
+            status = target_status(env)
             if not status["configured"]:
                 raise StoreError(status["reason"], "the editor's sign-in and file store is not configured")
             local = status["target"] == "local-stand-in"
-            url = os.environ["OSIRIS_SUPABASE_LOCAL_URL" if local else "OSIRIS_SUPABASE_URL"].strip()
-            anon_key = os.environ["OSIRIS_SUPABASE_LOCAL_ANON_KEY" if local else "OSIRIS_SUPABASE_ANON_KEY"].strip()
+            url = _env_value(env, "OSIRIS_SUPABASE_LOCAL_URL" if local else "OSIRIS_SUPABASE_URL")
+            anon_key = _env_value(env, "OSIRIS_SUPABASE_LOCAL_ANON_KEY" if local else "OSIRIS_SUPABASE_ANON_KEY")
             target = status["target"]
         if not anon_key:
             raise StoreError("NOT_CONFIGURED", "no publishable key")

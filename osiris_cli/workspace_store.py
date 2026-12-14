@@ -17,7 +17,7 @@ import os
 import re
 import urllib.error
 import urllib.request
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 PROJECT_REF = "eirdsaeutzkzepibnfxf"
 TASK_STATUSES = ("todo", "doing", "done")
@@ -27,10 +27,15 @@ _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 Http = Callable[[str, str, Dict[str, str], Optional[bytes]], Any]
 
 
-def store_status(expected_ref: str = PROJECT_REF) -> Dict[str, Any]:
+def _env_value(env: Optional[Mapping[str, str]], name: str) -> str:
+    source = env if env is not None else os.environ
+    return (source.get(name, "") or "").strip()
+
+
+def store_status(expected_ref: str = PROJECT_REF, *, env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
     """Configuration readiness without exposing URLs or keys."""
-    url = os.environ.get("OSIRIS_SUPABASE_URL", "").strip()
-    key = os.environ.get("OSIRIS_SUPABASE_SERVICE_KEY", "").strip()
+    url = _env_value(env, "OSIRIS_SUPABASE_URL")
+    key = _env_value(env, "OSIRIS_SUPABASE_SERVICE_KEY")
     if not url or not key:
         return {"configured": False, "project_ref": expected_ref, "reason": "NOT_CONFIGURED"}
     m = _URL.match(url)
@@ -62,9 +67,9 @@ def _http(method: str, url: str, headers: Dict[str, str], body: Optional[bytes])
 
 class WorkspaceStore:
     def __init__(self, url: Optional[str] = None, key: Optional[str] = None, http: Http = _http,
-                 expected_ref: str = PROJECT_REF):
-        url = (os.environ.get("OSIRIS_SUPABASE_URL", "") if url is None else url).strip()
-        key = (os.environ.get("OSIRIS_SUPABASE_SERVICE_KEY", "") if key is None else key).strip()
+                 expected_ref: str = PROJECT_REF, env: Optional[Mapping[str, str]] = None):
+        url = (_env_value(env, "OSIRIS_SUPABASE_URL") if url is None else url).strip()
+        key = (_env_value(env, "OSIRIS_SUPABASE_SERVICE_KEY") if key is None else key).strip()
         if not url or not key:
             raise StoreError("NOT_CONFIGURED", "OSIRIS_SUPABASE_URL and OSIRIS_SUPABASE_SERVICE_KEY are not both set")
         m = _URL.match(url)
@@ -75,14 +80,15 @@ class WorkspaceStore:
         self._base, self._key, self._http = url.rstrip("/") + "/rest/v1", key, http
 
     @classmethod
-    def local(cls, url: Optional[str] = None, key: Optional[str] = None, http: Http = _http) -> "WorkspaceStore":
+    def local(cls, url: Optional[str] = None, key: Optional[str] = None, http: Http = _http,
+              env: Optional[Mapping[str, str]] = None) -> "WorkspaceStore":
         """The loopback stand-in (supabase/local_stack/server.mjs) only: never a remote host.
 
         Reads OSIRIS_SUPABASE_LOCAL_URL and OSIRIS_SUPABASE_LOCAL_SECRET_KEY. The hosted constructor's
         project lock is unchanged; this is a separate, explicit entry point for local development.
         """
-        url = (os.environ.get("OSIRIS_SUPABASE_LOCAL_URL", "") if url is None else url).strip()
-        key = (os.environ.get("OSIRIS_SUPABASE_LOCAL_SECRET_KEY", "") if key is None else key).strip()
+        url = (_env_value(env, "OSIRIS_SUPABASE_LOCAL_URL") if url is None else url).strip()
+        key = (_env_value(env, "OSIRIS_SUPABASE_LOCAL_SECRET_KEY") if key is None else key).strip()
         if not url or not key:
             raise StoreError("NOT_CONFIGURED", "OSIRIS_SUPABASE_LOCAL_URL and OSIRIS_SUPABASE_LOCAL_SECRET_KEY are not both set")
         if not _LOCAL_URL.match(url):

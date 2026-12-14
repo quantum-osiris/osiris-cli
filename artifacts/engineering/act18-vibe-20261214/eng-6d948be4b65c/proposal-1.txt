@@ -1,0 +1,17 @@
+{
+  "schema": "osiris.engineering.proposal/v1",
+  "objective": "Make load_strict reject JSON objects with duplicate keys by raising ValueError, while still parsing normal objects. Keep the signature.",
+  "workspace": "/tmp/vibe_scratch/engws2",
+  "edits": [
+    {
+      "operation": "replace_exact",
+      "path": "kvparse.py",
+      "preimage_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0",
+      "anchor": "def load_strict(text):",
+      "replacement": "def load_strict(text):\\n    """Parse a JSON object; duplicate keys must be rejected, not silently kept."""\\n    try:\\n        return json.loads(text, object_pairs_hook=_object_pairs_hook)\n    except json.JSONDecodeError as e:\\n        raise ValueError(f'Duplicate keys in JSON: {e}') from e\\n\n\ndef _object_pairs_hook(pairs):\\n    d = {}\\n    for key, value in pairs:\\n        if key in d:\\n            raise ValueError(f'Duplicate key: {key}')\\n        d[key] = value\\n"
+    }
+  ],
+  "verification": {
+    "profile": "pytest-targeted"
+  }
+}

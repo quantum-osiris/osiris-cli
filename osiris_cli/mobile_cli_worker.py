@@ -301,49 +301,45 @@ def call_local_ollama(
     ollama_url: str = DEFAULT_OLLAMA_URL,
     timeout: float = 45.0,
 ) -> Tuple[bool, str, str]:
-    info = probe_local_ollama(ollama_url=ollama_url, timeout=2.0)
-    installed = info.get("models", [])
-    chosen = model
-    if installed and chosen not in installed:
-        coder = next((m for m in installed if "coder" in m.lower()), None)
-        chosen = coder or installed[0]
-    body = json.dumps(
-        {
-            "model": chosen,
-            "system": system_prompt,
-            "prompt": prompt,
-            "stream": False,
-            "options": {"temperature": 0.2, "num_predict": 512},
-        }
-    ).encode("utf-8")
-    gen_url = f"{ollama_url.rstrip('/')}/api/generate"
-    req = urllib.request.Request(
-        gen_url,
-        data=body,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+    from osiris_cli.orchestration import model_router
+    from osiris_cli.providers.ollama_compat import is_loopback_endpoint
+
+    if not is_loopback_endpoint(ollama_url):
+        return (
+            False,
+            f"EGRESS_DENIED: non-loopback Ollama endpoint {ollama_url!r} refused",
+            model,
+        )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            parsed = json.loads(resp.read().decode("utf-8"))
-            text = str(parsed.get("response", "")).strip()
-            return True, text, chosen
+        installed_map = model_router.ollama_installed(host=ollama_url, timeout=2.0)
     except Exception as exc:
-        if edge_ipc_client._can_use_wsl_curl_bridge(gen_url):
-            try:
-                code, resp_body = edge_ipc_client._wsl_curl_request(
-                    "POST",
-                    gen_url,
-                    headers={"Content-Type": "application/json"},
-                    data=body,
-                    timeout=timeout,
-                )
-                if code == 200:
-                    parsed = json.loads(resp_body)
-                    return True, str(parsed.get("response", "")).strip(), chosen
-            except Exception:
-                pass
-        return False, f"Ollama generation failed: {exc}", chosen
+        return False, f"DAEMON_UNAVAILABLE: Ollama unreachable at {ollama_url}: {exc}", model
+    if model not in installed_map:
+        avail = ", ".join(sorted(k for k in installed_map if k)) or "none"
+        return (
+            False,
+            f"MODEL_NOT_INSTALLED: {model!r} is not installed in Ollama (installed: {avail}); "
+            "no other model was substituted",
+            model,
+        )
+    try:
+        out = model_router.admitted_ollama_chat(
+            model=model,
+            digest=installed_map.get(model),
+            endpoint=ollama_url,
+            system=system_prompt,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=512,
+            temperature=0.2,
+            timeout_s=float(timeout),
+            task_family="code",
+        )
+    except Exception as exc:
+        return False, f"Ollama generation failed: {exc}", model
+    if not out.get("ok"):
+        return False, f"Ollama generation failed: {out.get('error') or 'admission denied'}", model
+    text = str((out.get("result") or {}).get("content") or "").strip()
+    return True, text, model
 
 
 def summarize_workspace_git(workspace_root: pathlib.Path) -> str:

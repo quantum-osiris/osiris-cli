@@ -2277,6 +2277,11 @@ def dispatch_held(state: OsirisReplState, line: str) -> None:
     is_pasted = bool(getattr(line, "pasted", False))
     if (is_pasted or transport == "unknown") and "\n" in str(line).strip("\n"):
         try:
+            from osiris_cli import input_states
+            unit = input_states.classify(str(line))
+            if unit.state == input_states.COMMAND_SEQUENCE:
+                offer_command_sequence(unit)
+                return
             from osiris_cli.living import Held
             held_msg = (
                 line
@@ -2784,6 +2789,9 @@ def dispatch_command(state: OsirisReplState, line: str) -> None:
     elif cmd == "/retrieval":
         from osiris_cli import retrieval
         print("\n" + retrieval.run_command(line_clean[len(parts[0]):].strip()) + "\n")
+    elif cmd == "/browse":
+        from osiris_cli import browser_control
+        print("\n" + browser_control.run_command(line_clean[len(parts[0]):].strip()) + "\n")
     elif cmd in ("/google", "google"):
         from osiris_cli import google_readonly
         print("\n" + google_readonly.run_repl_command(line_clean[len(parts[0]):].strip(), living_home=get_living().home) + "\n")
@@ -3106,6 +3114,9 @@ def main(argv: Optional[List[str]] = None) -> None:
         # Verification-aware Cartographer; runs before any REPL / Ollama startup.
         from osiris_cli.architecture.renderer import architecture_cli
         sys.exit(architecture_cli(list(argv[1:])))
+    if argv and argv[0] in ("code", "/code"):
+        from osiris_cli import code_task
+        sys.exit(code_task.main(list(argv[1:])))
     if argv and argv[0] == "train":
         from osiris_cli import train as osiris_train
         osiris_train.main(argv[1:])
@@ -3126,6 +3137,12 @@ def main(argv: Optional[List[str]] = None) -> None:
         "ide",
         "skills",
         "deploy",
+        "nodes",
+        "tasks",
+        "leases",
+        "receipts",
+        "memory",
+        "engineering",
     ):
         from osiris_cli import models_cli
         sys.exit(models_cli.main(list(argv)))

@@ -1,0 +1,25 @@
+{
+  "ARCHITECTURE": [
+    "ollama:llama3.2:3b",
+    "ollama:qwen2.5-coder:7b"
+  ],
+  "CODE_GENERATION": [
+    "ollama:llama3.2:3b",
+    "ollama:qwen2.5-coder:7b"
+  ],
+  "CODE_REVIEW": [
+    "ollama:llama3.2:3b",
+    "ollama:qwen2.5-coder:7b"
+  ],
+  "DOCS": [
+    "ollama:llama3.2:3b",
+    "ollama:qwen2.5-coder:7b"
+  ],
+  "INTENT": [
+    "ollama:llama3.2:3b"
+  ],
+  "REPO_ANALYSIS": [
+    "ollama:llama3.2:3b",
+    "ollama:qwen2.5-coder:7b"
+  ]
+}

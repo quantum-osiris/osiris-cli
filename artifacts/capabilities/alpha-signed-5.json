@@ -1,0 +1,56 @@
+{
+  "architecture": "aarch64",
+  "cpu_count": 8,
+  "disk_free_mb": 157936,
+  "executables": {
+    "adb": "/data/data/com.termux/files/usr/bin/adb",
+    "gh": "/data/data/com.termux/files/usr/bin/gh",
+    "git": "/data/data/com.termux/files/usr/bin/git",
+    "node": "",
+    "ollama": "/data/data/com.termux/files/usr/bin/ollama",
+    "pytest": "/data/data/com.termux/files/usr/bin/pytest",
+    "python3": "/data/data/com.termux/files/usr/bin/python3"
+  },
+  "expires_epoch_s": 1797264185,
+  "identity": {
+    "logical_node_id": "node-alpha",
+    "physical_device": "SM-F971U1",
+    "physical_identity_sha256": "c7bab8b41b37186e7ca0370e9299227b75963b39b37a4ab63df85429fc879fc8",
+    "runtime_identity": "Termux 0.119.0-beta.3; Python 3.14.10; Android 17/SDK 37; aarch64",
+    "signing_key_sha256": "6769c654910c990b4aa3dd42435aaa40b02db6481db89726108fa3b24d9715ba"
+  },
+  "lease_available": true,
+  "manifest_sha256": "ea42af83bc75348acc5b9f051c5d9ff80476568c4b2b9e2e15455eaf93bd8b31",
+  "memory_available_mb": 3776,
+  "models": [
+    {
+      "capabilities": [
+        "intent",
+        "architecture",
+        "code_generation",
+        "code_review",
+        "docs"
+      ],
+      "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+      "model": "llama3.2:3b",
+      "qualification_evidence_sha256": "bfea6936802aed21c5c5a05580ce79f0b767ba7147c97845b0123343f9af0cf5",
+      "qualified": false
+    }
+  ],
+  "node": "node-alpha",
+  "nonce": "3a3105c077cc15cdf2071823",
+  "observed_epoch_s": 1797263885,
+  "operating_system": "Android-17-aarch64-64bit-ELF",
+  "protocols": [
+    "osiris.edge-ipc/v1"
+  ],
+  "python_version": "3.14.10",
+  "schema": "osiris.capability-advertisement/v2",
+  "sequence": 5,
+  "signature_b64": "JLMKgbcizIjiF95g3oOju1/DAECYN6+ya7O3LlfLajAbwQYoMflejTg0kSPVTvlTQFKLsCk4fxDNIq1kz8JuBg==",
+  "signature_kind": "software-ed25519",
+  "source_digest": "ac7168be88608d153017430700dec8d85ebf47dd52739ea7120d8e5f39bdd53a",
+  "source_revision": "5a5a077fcb3127b986e21ec62ab6009dcaa28e4d",
+  "substrate": "termux",
+  "workload": ""
+}

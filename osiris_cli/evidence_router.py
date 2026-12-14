@@ -27,7 +27,7 @@ import re
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 PathArg = Optional[Union[os.PathLike, str]]
 
@@ -408,6 +408,34 @@ def rank_models(
         reverse=True,
     )
     return scored
+
+
+def filter_ranked_by_eligibility(
+    scores: Sequence[ModelCandidateScore],
+    *,
+    task_family: str,
+    observations: Sequence[Any],
+    digests: Mapping[str, str],
+    now_epoch_s: int,
+    required_state: str = "INFERENCE_READY",
+) -> List[ModelCandidateScore]:
+    """Keep only the ranked models whose offline eligibility is ELIGIBLE.
+
+    This does not re-rank: ``rank_models`` keeps its order. A model without a known digest is
+    dropped, never assumed eligible. The evaluator is pure; this function performs no I/O.
+    """
+    from .orchestration.model_eligibility import evaluate
+
+    kept: List[ModelCandidateScore] = []
+    for score in scores:
+        digest = (digests or {}).get(score.model)
+        if not digest:
+            continue
+        verdict = evaluate(score.model, digest, task_family, observations,
+                           now_epoch_s=now_epoch_s, required_state=required_state)
+        if verdict.eligible:
+            kept.append(score)
+    return kept
 
 
 def select_for_role(

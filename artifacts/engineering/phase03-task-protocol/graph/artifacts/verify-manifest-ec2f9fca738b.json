@@ -1,0 +1,13 @@
+{
+  "acceptance_criteria": [
+    "exit_code_zero"
+  ],
+  "artifacts": [
+    {
+      "expected_sha256": "33a08c924f5835b6c429ef03653f715a9feedffcd2705059cee1a3c39f68efc2",
+      "path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/engineering/phase03-task-protocol/graph/artifacts/run-97af7f165ee8471fb50532050db65a13/output.jsonl"
+    }
+  ],
+  "exit_code": 0,
+  "workdir": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph"
+}

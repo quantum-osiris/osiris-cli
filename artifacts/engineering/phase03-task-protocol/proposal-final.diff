@@ -1,0 +1,10 @@
+--- a/osiris_cli/orchestration/task_protocol.py
++++ b/osiris_cli/orchestration/task_protocol.py
+@@ -232,5 +232,7 @@ def process_task(parsed, now_epoch_s):
+     try:
+         body = json.loads(parsed.body().decode("utf-8"))
+     except (ValueError, UnicodeDecodeError):
+         raise TaskProtocolError("BAD_BODY", "envelope body is not JSON") from None
++    if body.get("node_id") != parsed.node_id:
++        raise TaskProtocolError("NODE_ID_MISMATCH", "envelope and body node identities differ")
+     return validate_body(body, now_epoch_s=now_epoch_s)

@@ -84,7 +84,7 @@ def test_task_card_shows_blockers_authorization_and_operations(reg, home, tmp_pa
     reg.update("T-1", append={"blockers": ["Node Alpha unavailable"],
                               "authorization_required": ["Zenodo publication"]})
     reg.run_and_record("T-1", "unit", [sys.executable, "-c", "print('== 2 passed in 0.1s ==')"],
-                       cwd=tmp_path, acceptance="exit 0")
+                       cwd=tmp_path, acceptance="exit 0", origin="human", confirm=lambda *_a, **_k: True)
     card = caps.tasks("T-1", osiris_home=str(home))
     assert "blocker: Node Alpha unavailable" in card
     assert "needs authorization: Zenodo publication" in card

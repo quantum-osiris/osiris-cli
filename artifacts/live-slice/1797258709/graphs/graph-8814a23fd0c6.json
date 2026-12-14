@@ -1,0 +1,95 @@
+{
+  "budgets": {
+    "max_nodes": 20,
+    "review_loops_max": 2,
+    "token_budget": 16384,
+    "walltime_ms": 300000
+  },
+  "client_request_ids": [],
+  "created_ms": 1797258720109,
+  "graph_id": "graph-8814a23fd0c6",
+  "nodes": [
+    {
+      "acceptance_criteria": [
+        "file_exists:hello.py",
+        "non_empty_output"
+      ],
+      "action_digest": "995f39cc0b65523d68feb30a65696a3144f2c211484654cee434379f41ece8da",
+      "approved_action_digest": "995f39cc0b65523d68feb30a65696a3144f2c211484654cee434379f41ece8da",
+      "artifact_path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/workspace/hello.py",
+      "artifact_sha256": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07",
+      "content": "print('hello from the governed slice')\n",
+      "created_ms": 1797258720109,
+      "depends_on": [],
+      "exec_journal_hash": null,
+      "exit_code": 0,
+      "grant": {
+        "expires_ms": 1797258780119,
+        "grant_id": "grant-9a7fcc8fc1ce",
+        "kind": "session",
+        "session_id": "live-slice-operator"
+      },
+      "kind": "write_file",
+      "last_reason": "separate verifier passed both integrity and acceptance",
+      "node_id": "node-1",
+      "origin": "model",
+      "output_preview": "print('hello from the governed slice')\n",
+      "policy_decision": "ASK",
+      "policy_reasons": [
+        "file mutation requires explicit human approval"
+      ],
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+      "post_image_sha256": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07",
+      "pre_image_sha256": "ABSENT",
+      "receipt_hashes": [
+        "867c3123f63b25e4444f8baada2ff036c21e76fe81ef4e6233983ba1cf7038c9",
+        "8c91b92df488cb055bdd7e94c72a6d653036122bf1a760f3f9c38b82c5f70571",
+        "7163bf4fb0484d40f610386688fbdaa6dbd833776be2406a8178a2014d0ca818",
+        "3575ac5d14fb0a5ae3ec5a8c0236526ce743f335b25f9c31719ed6d763582ec6",
+        "4249f43dfbf0b5dd595227656ad594781bd1a49cfb79cfb6a0bd04ea2208f324",
+        "1e6213a952179bd679f416df6e9e420658f528dfdde25fde285d58b347a0d06e"
+      ],
+      "state": "VERIFIED",
+      "target_path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/workspace/hello.py",
+      "tier": "MUTATE",
+      "title": "Step 1",
+      "updated_ms": 1797258720253,
+      "verification": {
+        "acceptance": "PASS",
+        "acceptance_checks": [
+          {
+            "criterion": "file_exists:hello.py",
+            "passed": true,
+            "reason": "file exists: hello.py"
+          },
+          {
+            "criterion": "non_empty_output",
+            "passed": true,
+            "reason": "output non-empty on disk"
+          }
+        ],
+        "code": "VERIFIED",
+        "integrity": "PASS",
+        "integrity_checks": [
+          {
+            "actual_sha256": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07",
+            "check": "disk_digest",
+            "passed": true,
+            "path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/workspace/hello.py",
+            "reason": "disk SHA-256 verified"
+          }
+        ],
+        "overall": "PASS",
+        "recomputed_digests": {
+          "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/workspace/hello.py": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07"
+        },
+        "verifier_pid": 6467,
+        "verifier_version": "task-verifier/1.0"
+      }
+    }
+  ],
+  "objective": "write a sandbox hello script",
+  "processed_requests": {},
+  "updated_ms": 1797258720253,
+  "workdir": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/workspace"
+}

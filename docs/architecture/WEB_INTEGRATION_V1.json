@@ -1,0 +1,48 @@
+{
+  "schema": "osiris.web-integration/v1",
+  "status": "PREPARED_NOT_RUN",
+  "created_utc": "2026-12-12",
+  "base_revision": "31e8c1cf6eedd3a8c658fedb4bd0711210e2a020",
+  "gate_card": "GC-06",
+  "authoritative_files": [
+    "quantum-ide/app/api/mission/route.ts",
+    "quantum-ide/app/mission-control/page.tsx",
+    "quantum-ide/lib/osiris/mission-store.ts",
+    "quantum-ide/lib/osiris/workbench.ts",
+    "quantum-ide/lib/osiris/local-origin.ts"
+  ],
+  "contracts": {
+    "local_request": "verifyLocalRequest(req) on every mission API call",
+    "server_only_transport": "workbench.ts is marked server-only and calls checkLocalOrigin",
+    "receipt_binding": "research.verify and disposition.record need a receipt hash known to the OSIRIS service",
+    "stage_only": "no action dispatches a worker; dispatch.execute is operator-only",
+    "tenant_isolation": "every action carries a tenant; a missing tenant is refused",
+    "offline": "an unreachable service is shown as OFFLINE_UNAVAILABLE, never as success"
+  },
+  "actions": [
+    {"type": "project.create", "requires_receipt": false, "offline": true},
+    {"type": "research.verify", "requires_receipt": true, "offline": false},
+    {"type": "disposition.record", "requires_receipt": true, "offline": false},
+    {"type": "dispatch.execute", "requires_receipt": true, "offline": false, "operator_only": true}
+  ],
+  "tests_to_prepare": [
+    "browser -> API -> receipt: a known receipt is accepted and shown",
+    "unknown receipt: stage-only, no state mutation",
+    "missing tenant: refused before the store write",
+    "offline service: explicit OFFLINE_UNAVAILABLE, no false success",
+    "browser payload/response contains no worker URL or credential",
+    "stage-only action never calls a worker"
+  ],
+  "prohibited": [
+    "a public worker listener",
+    "browser-visible credentials or backend URLs",
+    "a hosted origin reaching Node Beta loopback",
+    "treating the Python mission fixture as proof of TypeScript or browser execution"
+  ],
+  "evidence_required": [
+    "TypeScript unit/integration results",
+    "a browser-to-API-to-receipt trace with the tenant and receipt hash",
+    "an offline-state screenshot or response",
+    "a network log showing no external worker endpoint"
+  ]
+}

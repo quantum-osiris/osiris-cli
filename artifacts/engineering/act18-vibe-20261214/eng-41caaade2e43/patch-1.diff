@@ -1,0 +1,8 @@
+--- a/kvparse.py
++++ b/kvparse.py
+@@ -3,4 +3,4 @@
+ 
+ def load_strict(text):
+     """Parse a JSON object; duplicate keys must be rejected, not silently kept."""
+-    return json.loads(text)
++    return json.loads(text, object_pairs_hook=_raise_on_duplicate_keys)

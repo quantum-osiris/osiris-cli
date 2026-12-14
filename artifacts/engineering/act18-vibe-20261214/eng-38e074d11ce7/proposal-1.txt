@@ -1,0 +1,17 @@
+{
+  "schema": "osiris.engineering.proposal/v1",
+  "objective": "Fix the nearest-rank percentile boundary defect in ranger.py: pct=100 must not raise IndexError and must return the maximum, and pct=50 on 1..10 must return 5 (true nearest-rank). Keep the function signature and the empty-input ValueError.",
+  "workspace": "/tmp/vibe_scratch/engws1",
+  "edits": [
+    {
+      "operation": "replace_exact",
+      "path": "ranger.py",
+      "preimage_sha256": "45d6435bf4ff16035cd06c87b0679b4c457f157c2fd7666266dd73adf84381e2",
+      "anchor": "return ordered[rank]",
+      "replacement": "return ordered[rank - 1] if rank > 0 else ordered[0]"
+    }
+  ],
+  "verification": {
+    "profile": "pytest-targeted"
+  }
+}

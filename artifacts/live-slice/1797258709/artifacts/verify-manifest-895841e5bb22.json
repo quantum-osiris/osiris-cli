@@ -1,0 +1,14 @@
+{
+  "acceptance_criteria": [
+    "file_exists:hello.py",
+    "non_empty_output"
+  ],
+  "artifacts": [
+    {
+      "expected_sha256": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07",
+      "path": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/workspace/hello.py"
+    }
+  ],
+  "exit_code": 0,
+  "workdir": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/workspace"
+}

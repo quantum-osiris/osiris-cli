@@ -1,0 +1,18 @@
+{
+  "schema": "osiris.edge-ipc-vectors/v1",
+  "contract": "osiris.edge-ipc/v1",
+  "max_drift_s": 300,
+  "valid": {
+    "node_id": "node-beta-test",
+    "timestamp": "1700000000",
+    "body_b64": "eyJwcm9tcHQiOiJzdGF0dXMiLCJtb2RlIjoicHJldmlldyJ9",
+    "signature_b64": "mEGb9UUVnasAUFsgRxtov2Yh8VrY3NFu8s6roNTuaWaXIHV5pPkM1F1KxweVeW4ccm+BEh5saVG7sktWovV8Dg==",
+    "public_key_b64": "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=",
+    "body_sha256": "ca3e514c40ee951ddafce752f141d957df5102e0ae684db9384738ea17100101"
+  },
+  "secure_fields": [
+    {"name": "password", "input_type": "TYPE_TEXT_VARIATION_PASSWORD", "secure": true},
+    {"name": "pin", "input_type": "numberPassword", "secure": true},
+    {"name": "search", "input_type": "TYPE_TEXT", "secure": false}
+  ]
+}

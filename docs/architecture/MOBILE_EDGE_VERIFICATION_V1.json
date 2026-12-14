@@ -1,0 +1,55 @@
+{
+  "schema": "osiris.mobile-edge-verification/v1",
+  "status": "PREPARED_NOT_RUN",
+  "created_utc": "2026-12-12",
+  "base_revision": "31e8c1cf6eedd3a8c658fedb4bd0711210e2a020",
+  "gate_card": "GC-05",
+  "device": {
+    "node": "Node Alpha",
+    "model": "Galaxy Z Fold 8 (SM-F971U1)",
+    "serial_resolution": "resolved at run time through osiris-adb; never written into a file",
+    "arbitrary_device_forbidden": true
+  },
+  "installed_boundary": {
+    "keyboard_manifest": "osiris-android/keyboard/src/main/AndroidManifest.xml",
+    "internet_permission": false,
+    "ime_permission": "android.permission.BIND_INPUT_METHOD",
+    "ordinary_typing_independent_of_worker": true
+  },
+  "canonical_request": {
+    "message": "timestamp + '.' + body",
+    "signature": "Ed25519, 64 raw bytes, base64 on the wire",
+    "headers": ["X-Signature-Ed25519", "X-Timestamp"],
+    "max_drift_s": 300,
+    "replay": "one accepted use per (timestamp, sha256(body)); persisted on device",
+    "enrollment": "trusted_keys.json; a rotation needs the existing key signature"
+  },
+  "checks": [
+    "keyboard module has no INTERNET permission",
+    "external typing works with the Edge Bridge stopped",
+    "secure field yields captured=false and no text digest",
+    "ordinary field yields only text_sha256",
+    "a valid signed request is accepted once and replayed request is rejected",
+    "timestamp drift is rejected",
+    "an unenrolled signer is rejected",
+    "the bridge binds 127.0.0.1:8080 only"
+  ],
+  "evidence_required": [
+    "APK SHA-256 and signing certificate fingerprint matching the recorded pin",
+    "manifest permission dump",
+    "bridge auth tag / verification reason",
+    "replay rejection reason",
+    "secure-field denial result with no captured text"
+  ],
+  "prohibited": [
+    "adb uninstall or pm clear",
+    "adb tcpip or port 5555",
+    "a public listener",
+    "logging keystrokes or submitting a terminal buffer",
+    "installing an APK whose signer does not match the pin"
+  ],
+  "fixtures": [
+    "tests/fixtures/edge_ipc/v1_vectors.json",
+    "tests/test_edge_ipc_contract.py"
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "architecture": "x86_64",
+  "cpu_count": 24,
+  "disk_free_mb": 1427967,
+  "executables": {
+    "adb": "/usr/bin/adb",
+    "gh": "/snap/bin/gh",
+    "git": "/usr/bin/git",
+    "node": "/usr/bin/node",
+    "ollama": "/home/osiris/.local/bin/ollama",
+    "pytest": "/usr/bin/pytest",
+    "python3": "/usr/bin/python3"
+  },
+  "expires_epoch_s": 1797264177,
+  "identity": {
+    "logical_node_id": "node-beta",
+    "physical_device": "WSL2 x86_64 workstation",
+    "physical_identity_sha256": "f02398f5a0fb41704cc6b6ae687cf80cceb54e475f511b11b391527037ec57df",
+    "runtime_identity": "WSL2; Python 3.14.4; x86_64; 24 CPUs",
+    "signing_key_sha256": "214ed119bb1f9d13c79b4cee28a729fd0df8d8d2fff08e8dccf1ea0b441f2b10"
+  },
+  "lease_available": true,
+  "manifest_sha256": "84fd330f4ce3a056dddff32504532a62f22ac22678bcc64c8ba36608b2e22af5",
+  "memory_available_mb": 8950,
+  "models": [
+    {
+      "capabilities": [
+        "completion",
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "digest": "f3c4f42086593225d8be9bb4270658d0e05f5232fb2b5e8faa49ef74d2cc843a",
+      "model": "bonsai-2:27b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "insert"
+      ],
+      "digest": "0898a8b286d56d8105587049fec69634fce83c957230fc13f0acfe03b7b11909",
+      "model": "codestral:22b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion"
+      ],
+      "digest": "97558784bdc9175075a72655bf360b15da17df6b3b9e5182af9f8c0c8e58ba7c",
+      "model": "gemma3:1b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "vision"
+      ],
+      "digest": "68ceab7e468a31c988b44d5a4984a0e21f58c4f7158c6ce29c1804babac38df7",
+      "model": "gemma3:4b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "intent",
+        "architecture",
+        "code_generation",
+        "code_review",
+        "docs"
+      ],
+      "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+      "model": "llama3.2:3b",
+      "qualification_evidence_sha256": "04e07117fad5c8f31f7c27833c9cf9e2b3975bc4569864662e7efc3aaade4782",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "tools"
+      ],
+      "digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+      "model": "mistral:7b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "tools"
+      ],
+      "digest": "ed76ab18784f5a01c9ec5b3c250e964d4f9c7a983e59ba041bb995f0fe2e8fb3",
+      "model": "nemotron-mini:4b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "completion",
+        "tools",
+        "insert"
+      ],
+      "digest": "a9d7a32dbcb71d953f2d434e94492d6e7d0e6de3e9989600fd17d0fe97477fb5",
+      "model": "qiskit-coder:14b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    },
+    {
+      "capabilities": [
+        "intent",
+        "repo_analysis",
+        "architecture",
+        "code_generation",
+        "code_review",
+        "docs"
+      ],
+      "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "model": "qwen2.5-coder:7b",
+      "qualification_evidence_sha256": "816321f4efeb761008c880a938d1e48ad40fde45b0b681904e3047fe129d688e",
+      "qualified": true
+    },
+    {
+      "capabilities": [
+        "completion",
+        "tools",
+        "thinking"
+      ],
+      "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "model": "qwen3:8b",
+      "qualification_evidence_sha256": "",
+      "qualified": false
+    }
+  ],
+  "node": "node-beta",
+  "nonce": "885ad506cfd957e7d67864fd",
+  "observed_epoch_s": 1797263877,
+  "operating_system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "protocols": [
+    "osiris.edge-ipc.v1",
+    "osiris.task-receipt.1.1"
+  ],
+  "python_version": "3.14.4",
+  "schema": "osiris.capability-advertisement/v2",
+  "sequence": 14,
+  "signature_b64": "YuCQ6Y0iB6FPZjgFLSbqnJC4woCXLsJmADCHHGUyVuSySm+rOvxc4sIC7FyuBJp1Ik9q0VeDRmebYNXC50+pCA==",
+  "signature_kind": "software-ed25519",
+  "source_digest": "ac7168be88608d153017430700dec8d85ebf47dd52739ea7120d8e5f39bdd53a",
+  "source_revision": "f93333cee91d299d10aac5c5021bfd29a8540713",
+  "substrate": "wsl2",
+  "workload": ""
+}

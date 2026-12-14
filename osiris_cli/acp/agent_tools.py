@@ -21,10 +21,11 @@ _MAX_READ_BYTES = 256_000
 def _resolve(root: Path, relative: str) -> Path:
     if not isinstance(relative, str) or "\x00" in relative:
         raise ValueError("path must be a string without NUL bytes")
-    target = (root / relative).resolve() if not Path(relative).is_absolute() else Path(relative).resolve()
+    raw_target = (root / relative) if not Path(relative).is_absolute() else Path(relative)
+    target = raw_target.resolve()
     if target != root and root not in target.parents:
         raise ValueError(f"path escapes the workspace: {relative!r}")
-    if is_secret_path(target):
+    if is_secret_path(raw_target, root=root) or is_secret_path(target, root=root):
         raise PermissionError(f"SYS-025 blocked secret/credential path: {target.name!r}")
     return target
 
@@ -45,7 +46,7 @@ def build_readonly_file_tools(workspace_root: str) -> List[FunctionTool]:
         target = _resolve(root, path)
         if not target.is_dir():
             raise NotADirectoryError(f"not a directory: {target.name}")
-        return sorted(entry.name for entry in target.iterdir())
+        return sorted(entry.name for entry in target.iterdir() if not is_secret_path(entry, root=root))
 
     return [
         tool(effects=("read",), path_params=("path",), name="read_file")(read_file),
