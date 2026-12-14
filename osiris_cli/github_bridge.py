@@ -15,7 +15,7 @@ import os
 import re
 import shutil
 import subprocess
-from typing import Any, Dict, List, Optional, Sequence, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
 # Anything that looks like a GitHub credential is removed from every string this module returns.
 _SECRET_PATTERNS = (
@@ -66,12 +66,21 @@ class GitHubBridge:
     instead, as gh's `-R` does."""
 
     def __init__(self, gh_binary: Optional[str] = None, *, cwd: Optional[str] = None,
-                 repo: Optional[str] = None):
+                 repo: Optional[str] = None, env: Optional[Mapping[str, str]] = None):
         if repo is not None and not REPO_SLUG_RE.match(repo):
             raise ValueError(f"repository must look like owner/name, got {repo!r}")
         self.gh_binary = gh_binary or shutil.which("gh")
         self.cwd = cwd
         self.repo = repo
+        self._env = dict(env) if env is not None else None
+
+    def _child_env(self) -> Dict[str, str]:
+        """A scoped environment: no global credential fallback when `env` was supplied."""
+        base = dict(self._env) if self._env is not None else dict(os.environ)
+        base.setdefault("PATH", os.environ.get("PATH", ""))
+        base.setdefault("HOME", os.environ.get("HOME", ""))
+        base.update({"GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1", "NO_COLOR": "1"})
+        return base
 
     def _repo_args(self) -> List[str]:
         return ["-R", self.repo] if self.repo else []
@@ -90,7 +99,7 @@ class GitHubBridge:
             return {"ok": False, "stdout": "", "stderr": "gh CLI not installed", "kind": "NOT_INSTALLED"}
         if not all(isinstance(a, str) for a in args):
             raise TypeError("gh arguments must be strings")
-        env = dict(os.environ, GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
+        env = self._child_env()
         try:
             res = subprocess.run([self.gh_binary, *args], input=stdin, capture_output=True, text=True,
                                  check=False, timeout=timeout, env=env, cwd=self.cwd)
@@ -145,7 +154,7 @@ class GitHubBridge:
             }
 
         try:
-            env = dict(os.environ, GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
+            env = self._child_env()
             res = subprocess.run(
                 [self.gh_binary, "auth", "status"],
                 capture_output=True,

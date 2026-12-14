@@ -690,6 +690,7 @@ class Backend:
                     artifacts_dir=self.task_artifacts_dir,
                     default_workdir=self.task_workdir,
                     slice_runner=self._slice_runner,
+                    require_leases=True,
                 )
             return self._task_engine
 
