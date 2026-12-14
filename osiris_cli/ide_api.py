@@ -88,7 +88,7 @@ class Backend:
                  code_runs_dir: Optional[str] = None, code_receipts: Optional[str] = None,
                  task_graphs_dir: Optional[str] = None, task_receipts: Optional[str] = None,
                  exec_journal: Optional[str] = None, task_artifacts_dir: Optional[str] = None,
-                 task_workdir: Optional[str] = None):
+                 task_workdir: Optional[str] = None, lease_state_root: Optional[str] = None):
         from osiris_cli import code_runs as _code_runs, code_task as _code_task
         self.code_runs_dir = code_runs_dir or _code_runs.DEFAULT_DIR
         self.code_receipts = code_receipts or _code_task.DEFAULT_RECEIPTS
@@ -108,7 +108,9 @@ class Backend:
         self.exec_journal = exec_journal or os.path.join(base_dir, "exec_journal.jsonl")
         self.task_artifacts_dir = task_artifacts_dir or os.path.join(base_dir, "task_runs")
         self.task_workdir = task_workdir or (workspace_dirs[0] if workspace_dirs and os.path.isdir(workspace_dirs[0]) else REPO_ROOT)
+        self.lease_state_root = lease_state_root or os.path.join(base_dir, "lease_state")
         self._task_engine = None
+        self._lease_store = None
         self._agent_model_fn = agent_model_fn
         self._agent_lock = threading.Lock()
         self._cache: Dict[str, Tuple[float, Any]] = {}
@@ -672,6 +674,14 @@ class Backend:
                 )
             return self._task_engine
 
+    @property
+    def lease_store(self):
+        with self._lock:
+            if self._lease_store is None:
+                from osiris_cli.orchestration.lease_runtime import LeaseStore
+                self._lease_store = LeaseStore(self.lease_state_root)
+            return self._lease_store
+
     def _task_call(self, fn: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
         from osiris_cli.task_graph import TaskGraphError
         try:
@@ -712,13 +722,73 @@ class Backend:
         )
 
     def tasks_node_execute(self, body: Dict[str, Any]) -> Dict[str, Any]:
-        return self._task_call(
-            lambda: self.task_engine.execute_node(
-                body.get("graph_id", ""),
-                body.get("node_id", ""),
-                client_request_id=body.get("client_request_id"),
+        import hashlib
+
+        def _run_fenced() -> Dict[str, Any]:
+            graph_id = body.get("graph_id", "")
+            node_id = body.get("node_id", "")
+            client_request_id = body.get("client_request_id")
+            graph = self.task_engine.load_graph(graph_id)
+            node = self.task_engine._find_node(graph, node_id)
+            if (
+                client_request_id and client_request_id in (graph.get("processed_requests") or {})
+            ) or node.get("state") != "AUTHORIZED":
+                return self.task_engine.execute_node(
+                    graph_id, node_id, client_request_id=client_request_id
+                )
+
+            rev = _git(graph["workdir"], "rev-parse", "HEAD")
+            source_rev = rev if re.fullmatch(r"[0-9a-f]{40}", rev or "") else "UNKNOWN"
+            pol_sha = str(node.get("policy_sha256") or "")
+            if not re.fullmatch(r"[0-9a-f]{64}", pol_sha):
+                pol_sha = "0" * 64
+            grant_id = str((node.get("grant") or {}).get("grant_id") or "ALLOW")
+            grant_digest = hashlib.sha256(grant_id.encode("utf-8")).hexdigest()
+            intent_digest = str(node.get("action_digest") or "")
+            if not re.fullmatch(r"[0-9a-f]{64}", intent_digest):
+                intent_digest = hashlib.sha256(intent_digest.encode("utf-8")).hexdigest()
+            ttl_s = max(60, int((graph.get("budgets") or {}).get("walltime_ms", 300_000)) // 1000)
+            substrate = "termux" if os.environ.get("TERMUX_VERSION") else "wsl2"
+            acquired = self.lease_store.acquire(
+                task_id=f"{graph_id}:{node_id}",
+                worker_id=f"ide-api-{os.getpid()}-{secrets.token_hex(4)}",
+                agent_id="osiris-ide-api",
+                node="beta",
+                substrate=substrate,
+                source_revision=source_rev,
+                policy_sha256=pol_sha,
+                grant_digest=grant_digest,
+                intent_digest=intent_digest,
+                worktree=os.path.realpath(graph["workdir"]),
+                ttl_s=ttl_s,
+            )["record"]
+            res = self.task_engine.execute_node(
+                graph_id,
+                node_id,
+                client_request_id=client_request_id,
+                lease_store=self.lease_store,
+                lease_id=acquired["lease_id"],
+                fencing_token=acquired["fencing_token"],
             )
-        )
+            final_state = (res.get("node") or {}).get("state")
+            if final_state in ("VERIFIED", "FAILED"):
+                outcome = "VERIFIED" if final_state == "VERIFIED" else "FAILED"
+                ev_sha = str(
+                    (res.get("node") or {}).get("artifact_sha256")
+                    or ((res.get("node") or {}).get("receipt_hashes") or ["0" * 64])[-1]
+                )
+                if not re.fullmatch(r"[0-9a-f]{64}", ev_sha):
+                    ev_sha = hashlib.sha256(ev_sha.encode("utf-8")).hexdigest()
+                with contextlib.suppress(Exception):
+                    self.lease_store.complete(
+                        acquired["lease_id"],
+                        fencing_token=acquired["fencing_token"],
+                        outcome=outcome,
+                        evidence_sha256=ev_sha,
+                    )
+            return res
+
+        return self._task_call(_run_fenced)
 
     def tasks_node_cancel(self, body: Dict[str, Any]) -> Dict[str, Any]:
         return self._task_call(
