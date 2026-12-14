@@ -63,7 +63,18 @@ class _Verdict:
     unknown: bool = False  # no rule matched; the default MUTATE
 
 
-_SYSTEM_DIRS = ("/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/", "/usr/lib/", "/usr/libexec/")
+_SYSTEM_DIRS = (
+    "/usr/bin/",
+    "/bin/",
+    "/usr/sbin/",
+    "/sbin/",
+    "/usr/lib/",
+    "/usr/libexec/",
+    "/system/bin/",
+    "/data/data/com.termux/files/usr/bin/",
+    "/data/data/com.termux/files/usr/lib/",
+    "/data/data/com.termux/files/usr/libexec/",
+)
 
 
 _POLICY_CACHE: Optional[Tuple[dict, str]] = None
