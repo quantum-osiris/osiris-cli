@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from ..research_ops import ResearchOpsError, ResourceLeaseManager, _exclusive_lockfile
 from .lease_contract import (
+    FencingViolation,
     LeaseError,
     LeaseRecord,
     on_lease_loss,
@@ -439,7 +440,11 @@ class LeaseBoundTaskGraph:
     def execute_node(self, graph_id: str, node_id: str, *, lease_id: str, fencing_token: int,
                      now_epoch_s: Optional[int] = None, **kwargs: Any) -> Dict[str, Any]:
         self.store.check_writer(lease_id, fencing_token=fencing_token, now_epoch_s=now_epoch_s)
-        result = self.engine.execute_node(graph_id, node_id, **kwargs)
+        try:
+            result = self.engine.execute_node(graph_id, node_id, **kwargs)
+        except FencingViolation as exc:
+            return {"lease_state": "UNKNOWN", "result": exc.result,
+                    "reason": f"lease changed during execute_node: {exc.code}", "retry": False}
         try:
             self.store.check_writer(lease_id, fencing_token=fencing_token, now_epoch_s=now_epoch_s)
         except LeaseError as exc:

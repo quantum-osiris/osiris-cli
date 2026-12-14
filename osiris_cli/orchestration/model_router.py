@@ -24,12 +24,24 @@ It selects a model. It grants nothing: no route gives a model authority to execu
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import pathlib
+import time
 import urllib.request
-from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from .model_eligibility import EligibilityError, evaluate, parse_context
+from .inference_gateway import (
+    DEFAULT_MAX_TOKENS,
+    DEFAULT_MAX_WALL_S,
+    AdmissionError,
+    AdmittedStream,
+    InferenceGateway,
+    LocalOllamaTransport,
+    local_broker,
+)
+from .model_eligibility import EligibilityError, Observation, evaluate, parse_context
 
 POLICY_VERSION = "osiris-model-routes/v1"
 
@@ -156,8 +168,11 @@ def routes_from_registry(registry_root: Optional[str] = None, *, node: str = "no
 
 def ollama_installed(host: Optional[str] = None, timeout: float = 3.0) -> Dict[str, str]:
     """Installed Ollama models, name -> digest. Raises when the service does not answer."""
-    from ..providers.ollama_compat import ollama_base_url
-    with urllib.request.urlopen(f"{ollama_base_url(host)}/api/tags", timeout=timeout) as resp:
+    from ..providers.ollama_compat import OllamaCompatibilityProvider, ollama_base_url
+    base = ollama_base_url(host)
+    prov = OllamaCompatibilityProvider(host=base, timeout=timeout)
+    req = urllib.request.Request(f"{base}/api/tags", method="GET")
+    with prov._urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode())
     return {m.get("name", ""): m.get("digest", "") for m in data.get("models", [])}
 
@@ -165,9 +180,11 @@ def ollama_installed(host: Optional[str] = None, timeout: float = 3.0) -> Dict[s
 def ollama_capabilities(host: Optional[str] = None, timeout: float = 3.0) -> Dict[str, List[str]]:
     """Installed Ollama model capabilities, name -> list of capability strings (e.g. 'completion', 'tools', 'vision').
     Reads 'capabilities' from /api/tags and queries POST /api/show when an entry omits capabilities."""
-    from ..providers.ollama_compat import ollama_base_url
+    from ..providers.ollama_compat import OllamaCompatibilityProvider, ollama_base_url
     base = ollama_base_url(host)
-    with urllib.request.urlopen(f"{base}/api/tags", timeout=timeout) as resp:
+    prov = OllamaCompatibilityProvider(host=base, timeout=timeout)
+    tags_req = urllib.request.Request(f"{base}/api/tags", method="GET")
+    with prov._urlopen(tags_req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode())
     out: Dict[str, List[str]] = {}
     for m in data.get("models", []):
@@ -185,7 +202,7 @@ def ollama_capabilities(host: Optional[str] = None, timeout: float = 3.0) -> Dic
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
-                with urllib.request.urlopen(req, timeout=timeout) as sresp:
+                with prov._urlopen(req, timeout=timeout) as sresp:
                     sdata = json.loads(sresp.read().decode())
                 scaps = sdata.get("capabilities")
                 out[name] = [str(c) for c in scaps] if isinstance(scaps, list) else ["completion"]
@@ -201,11 +218,21 @@ def ensure_single_model_residency(
 ) -> List[str]:
     """8 GB VRAM guard: query /api/ps and unload any currently resident model != target_model
     via keep_alive=0 so two 4B/8B models never thrash GPU VRAM simultaneously."""
-    from ..providers.ollama_compat import ollama_base_url
+    from ..providers.ollama_compat import (
+        _STDLIB_URLOPEN,
+        OllamaCompatibilityProvider,
+        ollama_base_url,
+    )
     base = ollama_base_url(host)
+    prov = OllamaCompatibilityProvider(host=base, timeout=timeout)
     evicted: List[str] = []
     try:
-        with urllib.request.urlopen(f"{base}/api/ps", timeout=timeout) as resp:
+        ps_url = f"{base}/api/ps"
+        if urllib.request.urlopen is not _STDLIB_URLOPEN:
+            resp_ctx = urllib.request.urlopen(ps_url, timeout=timeout)
+        else:
+            resp_ctx = prov._urlopen(urllib.request.Request(ps_url, method="GET"), timeout=timeout)
+        with resp_ctx as resp:
             ps_data = json.loads(resp.read().decode())
     except Exception:
         return evicted
@@ -213,35 +240,482 @@ def ensure_single_model_residency(
         loaded_name = m.get("name") or m.get("model") or ""
         if loaded_name and loaded_name != target_model:
             try:
-                req = urllib.request.Request(
-                    f"{base}/api/generate",
-                    data=json.dumps({"model": loaded_name, "keep_alive": 0}).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
+                OllamaCompatibilityProvider(host=base, model=loaded_name, timeout=timeout).unload_model(
+                    loaded_name, timeout=timeout
                 )
-                with urllib.request.urlopen(req, timeout=timeout):
-                    pass
                 evicted.append(loaded_name)
             except Exception:
                 pass
     return evicted
 
 
-def _call_ollama(model: str, system: str, prompt: str, max_tokens: int, temperature: float) -> Dict[str, Any]:
-    from ..providers.base import Message, ProviderRequest
-    from ..providers.ollama_compat import OllamaCompatibilityProvider
-    evicted = ensure_single_model_residency(model)
-    provider = OllamaCompatibilityProvider(model=model, timeout=OLLAMA_TIMEOUT)
-    resp = provider.chat(ProviderRequest(messages=[Message("user", prompt)], model=model, system=system,
-                                         temperature=temperature, max_tokens=max_tokens,
-                                         timeout=OLLAMA_TIMEOUT, think=False, num_ctx=OLLAMA_CONTEXT))
-    if resp.error:
-        raise RuntimeError(resp.error)
+def _sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _resolve_osiris_home(osiris_home: Optional[str] = None) -> Tuple[pathlib.Path, bool]:
+    """Return ``(resolved_home, is_explicit_override)``."""
+    if osiris_home:
+        return pathlib.Path(osiris_home).expanduser().resolve(), True
+    env = (os.environ.get("OSIRIS_HOME") or "").strip()
+    if env:
+        resolved = pathlib.Path(env).expanduser().resolve()
+        default_home = (pathlib.Path.home() / ".osiris").resolve()
+        return resolved, resolved != default_home
+    return (pathlib.Path.home() / ".osiris").resolve(), False
+
+
+def _load_stored_observations(
+    *,
+    observations_path: Optional[str] = None,
+    osiris_home: Optional[str] = None,
+) -> Tuple[List[Observation], Optional[str]]:
+    """Load validated ``Observation`` records from ``$OSIRIS_MODEL_OBSERVATIONS`` or
+    ``$OSIRIS_HOME/model_observations.json``. Malformed files fail closed."""
+    explicit_path = observations_path or (os.environ.get("OSIRIS_MODEL_OBSERVATIONS") or "").strip()
+    home, _ = _resolve_osiris_home(osiris_home)
+    cand = pathlib.Path(explicit_path).expanduser().resolve() if explicit_path else (home / "model_observations.json")
+    if not cand.is_file():
+        if explicit_path:
+            raise EligibilityContextError(
+                "ELIGIBILITY_MALFORMED",
+                f"configured model observations file does not exist: {cand}",
+            )
+        return [], None
+    try:
+        raw = json.loads(cand.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise EligibilityContextError(
+            "ELIGIBILITY_MALFORMED",
+            f"cannot parse model observations at {cand}: {exc}",
+        ) from None
+    req_state: Optional[str] = None
+    if isinstance(raw, dict):
+        items = raw.get("observations")
+        if raw.get("required_state") is not None:
+            req_state = str(raw["required_state"])
+    elif isinstance(raw, list):
+        items = raw
+    else:
+        raise EligibilityContextError("ELIGIBILITY_MALFORMED", f"{cand}: expected JSON object or array")
+    if not isinstance(items, list):
+        raise EligibilityContextError("ELIGIBILITY_MALFORMED", f"{cand}: observations must be a list")
+    parsed: List[Observation] = []
+    for item in items:
+        try:
+            parsed.append(item if isinstance(item, Observation) else Observation.from_dict(item))
+        except EligibilityError as exc:
+            raise EligibilityContextError(exc.code, f"{cand}: {exc.message}") from None
+    return parsed, req_state
+
+
+def _load_live_slice_observations(
+    installed_map: Mapping[str, str],
+    *,
+    osiris_home: Optional[str] = None,
+) -> List[Observation]:
+    """Derive digest-pinned ``inference`` and ``benchmark`` observations from verified
+    ``osiris.live-slice/v1`` artifacts matching currently installed digests."""
+    home, is_hermetic = _resolve_osiris_home(osiris_home)
+    search_roots = [home / "live-slice", home / "artifacts" / "live-slice"]
+    if not is_hermetic:
+        repo_root = pathlib.Path(__file__).resolve().parents[2]
+        search_roots.append(repo_root / "artifacts" / "live-slice")
+
+    runner_sha = hashlib.sha256(b"live-slice-runner/1").hexdigest()
+    found: List[Observation] = []
+    for root in search_roots:
+        if not root.is_dir():
+            continue
+        for sub in sorted(root.iterdir()):
+            summary_path = sub / "summary.json"
+            if not summary_path.is_file():
+                continue
+            try:
+                raw_bytes = summary_path.read_bytes()
+                data = json.loads(raw_bytes.decode("utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict) or data.get("schema") != "osiris.live-slice/v1":
+                continue
+            model = str(data.get("model") or "")
+            digest = str(data.get("digest") or "")
+            if not model or not digest or installed_map.get(model) != digest:
+                continue
+            qual = data.get("qualification") if isinstance(data.get("qualification"), dict) else {}
+            adm = qual.get("admission") if isinstance(qual.get("admission"), dict) else {}
+            obs_ts = adm.get("issued_epoch_s")
+            if not isinstance(obs_ts, int) or isinstance(obs_ts, bool) or obs_ts <= 0:
+                if sub.name.isdigit() and int(sub.name) > 0:
+                    obs_ts = int(sub.name)
+                else:
+                    continue
+            file_sha = hashlib.sha256(raw_bytes).hexdigest()
+            if qual.get("ok") is True:
+                try:
+                    found.append(
+                        Observation(
+                            kind="inference",
+                            model=model,
+                            digest=digest,
+                            observed_epoch_s=obs_ts,
+                            evidence_sha256=file_sha,
+                            source="probe",
+                            valid=True,
+                            detail="live-slice qualification",
+                        )
+                    )
+                except EligibilityError:
+                    pass
+            bench = data.get("benchmark") if isinstance(data.get("benchmark"), dict) else {}
+            verdict = str(bench.get("verdict") or "")
+            manifest_sha = str(bench.get("manifest_sha256") or "")
+            total = bench.get("total")
+            passed = bench.get("passed")
+            if (
+                verdict in ("PASS", "FAIL", "INCONCLUSIVE")
+                and len(manifest_sha) == 64
+                and isinstance(total, int)
+                and not isinstance(total, bool)
+                and total >= 1
+                and isinstance(passed, int)
+                and not isinstance(passed, bool)
+                and 0 <= passed <= total
+            ):
+                try:
+                    found.append(
+                        Observation(
+                            kind="benchmark",
+                            model=model,
+                            digest=digest,
+                            observed_epoch_s=obs_ts,
+                            evidence_sha256=file_sha,
+                            source="bench",
+                            task_family="code",
+                            verdict=verdict,
+                            evaluator_revision="live-slice/1",
+                            task_manifest_sha256=manifest_sha,
+                            runner_sha256=runner_sha,
+                            sample_count=total,
+                            passed_count=passed,
+                        )
+                    )
+                except EligibilityError:
+                    pass
+    return found
+
+
+def discover_eligibility_context(
+    *,
+    cloud_allowed: bool = False,
+    task_family: str = "code",
+    required_state: str = "INFERENCE_READY",
+    endpoint: Optional[str] = None,
+    installed: Optional[Callable[[], Dict[str, str]]] = None,
+    observations_path: Optional[str] = None,
+    osiris_home: Optional[str] = None,
+    now_epoch_s: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Build a governed ``EligibilityContext`` dictionary from stored observations, live
+    ``/api/tags`` digest discovery, and verified local qualification/benchmark artifacts.
+
+    Never fabricates readiness when Ollama is offline or a model has no verified digest/inference
+    evidence: missing rungs remain absent so ``model_router.route`` fails closed honestly.
+    """
+    now = int(time.time()) if now_epoch_s is None else int(now_epoch_s)
+    stored, stored_req_state = _load_stored_observations(
+        observations_path=observations_path,
+        osiris_home=osiris_home,
+    )
+    observations: List[Observation] = list(stored)
+    effective_required = stored_req_state or required_state
+
+    probe_fn = installed or (lambda: ollama_installed(host=endpoint))
+    live_installed: Dict[str, str] = {}
+    try:
+        raw_installed = probe_fn()
+        if isinstance(raw_installed, Mapping):
+            live_installed = {
+                str(k): str(v)
+                for k, v in raw_installed.items()
+                if isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip()
+            }
+    except Exception:
+        live_installed = {}
+
+    for name, digest in sorted(live_installed.items()):
+        observations.append(
+            Observation(
+                kind="installation",
+                model=name,
+                digest=digest,
+                observed_epoch_s=now,
+                evidence_sha256=_sha256_text(f"ollama:tags:installation:{name}:{digest}"),
+                source="probe",
+            )
+        )
+        observations.append(
+            Observation(
+                kind="service",
+                model=name,
+                digest=digest,
+                observed_epoch_s=now,
+                evidence_sha256=_sha256_text(f"ollama:tags:service:{name}:{digest}:{now}"),
+                source="probe",
+            )
+        )
+
+    if live_installed and not observations_path and not (os.environ.get("OSIRIS_MODEL_OBSERVATIONS") or "").strip():
+        observations.extend(_load_live_slice_observations(live_installed, osiris_home=osiris_home))
+
     return {
-        "text": resp.content,
-        "model": resp.model,
-        "is_mock": bool(getattr(resp, "is_mock", False)),
+        "observations": [obs.to_dict() for obs in observations],
+        "now_epoch_s": now,
+        "required_state": effective_required,
+        "cloud_allowed": bool(cloud_allowed),
+        "task_family": task_family,
+    }
+
+
+def _resolve_admitted_observations(
+    *,
+    model: str,
+    endpoint: str,
+    digest: Optional[str],
+    task_family: str,
+    capability: Optional[str],
+    observations: Optional[Sequence[Observation]],
+    now: int,
+    timeout_s: float,
+) -> Tuple[str, List[Observation], str]:
+    """Resolve ``(digest, observations, capability)`` for governed local Ollama admission."""
+    obs_list: List[Observation] = []
+    if observations is not None:
+        for item in observations:
+            obs_list.append(item if isinstance(item, Observation) else Observation.from_dict(item))
+    else:
+        stored, _ = _load_stored_observations()
+        obs_list.extend(stored)
+
+    resolved_digest = (digest or "").strip()
+    if not resolved_digest:
+        for item in reversed(obs_list):
+            if item.model == model and item.digest:
+                resolved_digest = item.digest
+                break
+    if not resolved_digest:
+        try:
+            installed_map = ollama_installed(host=endpoint, timeout=min(3.0, max(0.5, float(timeout_s))))
+        except Exception as exc:
+            raise AdmissionError("DAEMON_UNAVAILABLE", f"Ollama unreachable at {endpoint}: {exc}") from None
+        if model not in installed_map:
+            raise AdmissionError(
+                "MODEL_NOT_INSTALLED",
+                f"{model!r} is not installed in Ollama at {endpoint}; no other model was substituted",
+            )
+        resolved_digest = str(installed_map.get(model) or "").strip() or _sha256_text(f"installed:{model}")
+
+    if observations is None:
+        obs_list.append(
+            Observation(
+                kind="installation",
+                model=model,
+                digest=resolved_digest,
+                observed_epoch_s=now,
+                evidence_sha256=_sha256_text(f"ollama:install:{model}:{resolved_digest}"),
+                source="probe",
+            )
+        )
+        obs_list.append(
+            Observation(
+                kind="service",
+                model=model,
+                digest=resolved_digest,
+                observed_epoch_s=now,
+                evidence_sha256=_sha256_text(f"ollama:service:{model}:{resolved_digest}:{now}"),
+                source="probe",
+            )
+        )
+        obs_list.extend(_load_live_slice_observations({model: resolved_digest}))
+
+    resolved_cap = capability
+    if not resolved_cap:
+        bench_eval = evaluate(
+            model,
+            resolved_digest,
+            task_family or "code",
+            obs_list,
+            now_epoch_s=now,
+            required_state="BENCHMARKED",
+        )
+        resolved_cap = "OPERATIONAL" if bench_eval.eligible else "QUALIFICATION"
+    return resolved_digest, obs_list, resolved_cap
+
+
+def admitted_ollama_chat(
+    *,
+    model: str,
+    messages: Sequence[Mapping[str, Any]],
+    endpoint: Optional[str] = None,
+    digest: Optional[str] = None,
+    system: str = "",
+    tools: Optional[Sequence[Mapping[str, Any]]] = None,
+    max_tokens: int = 1024,
+    temperature: float = 0.0,
+    timeout_s: float = 120.0,
+    num_ctx: int = 8192,
+    think: Optional[bool] = None,
+    response_schema: Optional[Mapping[str, Any]] = None,
+    task_family: str = "code",
+    capability: Optional[str] = None,
+    observations: Optional[Sequence[Observation]] = None,
+    now_epoch_s: Optional[int] = None,
+    admission_broker: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Dispatch one local Ollama chat through ``AdmissionBroker`` + ``InferenceGateway`` + ``LocalOllamaTransport``."""
+    from ..providers.ollama_compat import ollama_base_url
+
+    now = int(time.time()) if now_epoch_s is None else int(now_epoch_s)
+    resolved_endpoint = ollama_base_url(endpoint)
+    wall_s = max(1, int(timeout_s))
+    tok_budget = max(1, int(max_tokens))
+    broker = admission_broker or local_broker(
+        max_tokens=max(DEFAULT_MAX_TOKENS, tok_budget),
+        max_wall_s=max(DEFAULT_MAX_WALL_S, wall_s),
+    )
+    gateway = InferenceGateway(broker)
+    transport = LocalOllamaTransport(broker, gateway, endpoint=resolved_endpoint)
+    resolved_digest, obs_list, resolved_cap = _resolve_admitted_observations(
+        model=model,
+        endpoint=resolved_endpoint,
+        digest=digest,
+        task_family=task_family,
+        capability=capability,
+        observations=observations,
+        now=now,
+        timeout_s=float(timeout_s),
+    )
+    return transport.chat(
+        model=model,
+        digest=resolved_digest,
+        messages=messages,
+        observations=obs_list,
+        capability=resolved_cap,
+        task_family=task_family or "code",
+        max_tokens=tok_budget,
+        timeout_s=wall_s,
+        now_epoch_s=now,
+        tools=tools,
+        system=system,
+        temperature=float(temperature),
+        num_ctx=num_ctx,
+        think=think,
+        response_schema=response_schema,
+    )
+
+
+def admitted_ollama_stream(
+    *,
+    model: str,
+    messages: Sequence[Mapping[str, Any]],
+    endpoint: Optional[str] = None,
+    digest: Optional[str] = None,
+    system: str = "",
+    tools: Optional[Sequence[Mapping[str, Any]]] = None,
+    max_tokens: int = 1024,
+    temperature: float = 0.0,
+    timeout_s: float = 120.0,
+    num_ctx: int = 4096,
+    think: Optional[bool] = None,
+    retry_5xx_backoff_s: Optional[float] = None,
+    task_family: str = "code",
+    capability: Optional[str] = None,
+    observations: Optional[Sequence[Observation]] = None,
+    now_epoch_s: Optional[int] = None,
+    admission_broker: Optional[Any] = None,
+) -> AdmittedStream:
+    """Dispatch one local Ollama streaming chat consuming 1 ``AdmissionToken`` via ``LocalOllamaTransport``."""
+    from ..providers.ollama_compat import ollama_base_url
+
+    now = int(time.time()) if now_epoch_s is None else int(now_epoch_s)
+    resolved_endpoint = ollama_base_url(endpoint)
+    wall_s = max(1, int(timeout_s))
+    tok_budget = max(1, int(max_tokens))
+    broker = admission_broker or local_broker(
+        max_tokens=max(DEFAULT_MAX_TOKENS, tok_budget),
+        max_wall_s=max(DEFAULT_MAX_WALL_S, wall_s),
+    )
+    gateway = InferenceGateway(broker)
+    transport = LocalOllamaTransport(broker, gateway, endpoint=resolved_endpoint)
+    resolved_digest, obs_list, resolved_cap = _resolve_admitted_observations(
+        model=model,
+        endpoint=resolved_endpoint,
+        digest=digest,
+        task_family=task_family,
+        capability=capability,
+        observations=observations,
+        now=now,
+        timeout_s=float(timeout_s),
+    )
+    return transport.stream_chat(
+        model=model,
+        digest=resolved_digest,
+        messages=messages,
+        observations=obs_list,
+        capability=resolved_cap,
+        task_family=task_family or "code",
+        max_tokens=tok_budget,
+        timeout_s=wall_s,
+        now_epoch_s=now,
+        tools=tools,
+        system=system,
+        temperature=float(temperature),
+        num_ctx=num_ctx,
+        think=think,
+        retry_5xx_backoff_s=retry_5xx_backoff_s,
+    )
+
+
+def _call_ollama(
+    model: str,
+    system: str,
+    prompt: str,
+    max_tokens: int,
+    temperature: float,
+    *,
+    digest: Optional[str] = None,
+    observations: Optional[Sequence[Observation]] = None,
+    capability: Optional[str] = None,
+    task_family: str = "code",
+    now_epoch_s: Optional[int] = None,
+    admission_broker: Optional[Any] = None,
+) -> Dict[str, Any]:
+    evicted = ensure_single_model_residency(model)
+    dispatch_out = admitted_ollama_chat(
+        model=model,
+        digest=digest,
+        messages=[{"role": "user", "content": prompt}],
+        system=system,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        timeout_s=OLLAMA_TIMEOUT,
+        num_ctx=OLLAMA_CONTEXT,
+        think=False,
+        task_family=task_family or "code",
+        capability=capability,
+        observations=observations,
+        now_epoch_s=now_epoch_s,
+        admission_broker=admission_broker,
+    )
+    if not dispatch_out.get("ok"):
+        raise RuntimeError(str(dispatch_out.get("error") or "admission dispatch failed"))
+    res = dispatch_out.get("result") or {}
+    return {
+        "text": res.get("content", ""),
+        "model": res.get("model"),
+        "is_mock": bool(res.get("is_mock", False)),
         "evicted_models": evicted,
+        "admission": dispatch_out.get("admission"),
     }
 
 
@@ -261,7 +735,8 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
           call_ollama: Optional[Callable[..., Dict[str, Any]]] = None,
           call_gemini: Optional[Callable[..., Dict[str, Any]]] = None,
           eligibility: Mapping[str, Any],
-          task_family: str = "") -> Tuple[str, Dict[str, Any]]:
+          task_family: str = "",
+          admission_broker: Optional[Any] = None) -> Tuple[str, Dict[str, Any]]:
     """Run the first eligible candidate for ``role`` that answers. Returns (text, route record);
     raises RouteUnavailable (carrying the record) when none does.
 
@@ -280,7 +755,7 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
                                {"policy": POLICY_VERSION, "role": role, "status": "NO_ROUTE",
                                 "cloud_allowed": bool(cloud_allowed), "attempts": []})
     installed = installed or ollama_installed
-    call_ollama = call_ollama or _call_ollama
+    injected_call_ollama = call_ollama
     call_gemini = call_gemini or _call_gemini
     attempts: List[Dict[str, Any]] = []
     local: Optional[Dict[str, str]] = None
@@ -345,11 +820,62 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
                         reason=f"{model} lacks required capability {missing_caps!r} (reported: {sorted(model_caps)})",
                     )
                     continue
+            adm_cap = (
+                "OPERATIONAL"
+                if (
+                    context.required_state in ("BENCHMARKED", "PROMOTED")
+                    or verdict.state in ("BENCHMARKED", "PROMOTED")
+                )
+                else "QUALIFICATION"
+            )
             try:
-                out = call_ollama(model, system, prompt, max_tokens, temperature)
+                if injected_call_ollama is None:
+                    out = _call_ollama(
+                        model,
+                        system,
+                        prompt,
+                        max_tokens,
+                        temperature,
+                        digest=local.get(model, ""),
+                        observations=context.observations,
+                        capability=adm_cap,
+                        task_family=context.task_family or "code",
+                        now_epoch_s=context.now_epoch_s,
+                        admission_broker=admission_broker,
+                    )
+                elif admission_broker is not None:
+                    from ..providers.ollama_compat import ollama_base_url
+                    from .inference_gateway import AdmissionRequest
+
+                    adm_req = AdmissionRequest(
+                        capability=adm_cap,
+                        provider="ollama",
+                        endpoint=ollama_base_url(),
+                        model=model,
+                        digest=local.get(model, "") or _sha256_text(f"installed:{model}"),
+                        task_family=context.task_family or "code",
+                        max_tokens=max(1, int(max_tokens)),
+                        max_wall_s=max(1, int(OLLAMA_TIMEOUT)),
+                    )
+                    adm_tok = admission_broker.issue(
+                        adm_req, context.observations, now_epoch_s=context.now_epoch_s
+                    )
+                    gw_out = InferenceGateway(admission_broker).dispatch(
+                        adm_tok,
+                        adm_req,
+                        lambda m=model: injected_call_ollama(m, system, prompt, max_tokens, temperature),
+                        now_epoch_s=context.now_epoch_s,
+                    )
+                    if not gw_out.get("ok"):
+                        raise RuntimeError(str(gw_out.get("error") or "admission dispatch failed"))
+                    out = dict(gw_out["result"], admission=gw_out.get("admission"))
+                else:
+                    out = injected_call_ollama(model, system, prompt, max_tokens, temperature)
             except Exception as e:  # noqa: BLE001
                 attempt.update(status="FAILED", reason=f"{type(e).__name__}: {str(e)[:200]}")
                 continue
+            if out.get("admission") is not None:
+                attempt["admission"] = out["admission"]
             if out.get("model") != model:
                 attempt.update(status="FAILED",
                                reason=f"the runtime answered as {out.get('model')!r}, not the requested {model!r}")
@@ -366,7 +892,7 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
             attempt.update(status="FAILED", reason="mock output cannot masquerade as live model output")
             continue
         attempt.update(status="ANSWERED")
-        return text, {
+        route_rec: Dict[str, Any] = {
             "policy": POLICY_VERSION, "role": role, "status": "ANSWERED", "cloud_allowed": bool(cloud_allowed),
             "runtime": runtime, "requested_model": model, "resolved_model": out.get("model"),
             "resolved_digest": digest, "left_device": runtime == "gemini",
@@ -380,6 +906,9 @@ def route(role: str, system: str, prompt: str, *, cloud_allowed: bool = False,
             },
             "attempts": attempts,
         }
+        if out.get("admission") is not None:
+            route_rec["admission"] = out["admission"]
+        return text, route_rec
 
     status = "NO_ELIGIBLE_MODEL" if any(a["status"] == "INELIGIBLE" for a in attempts) else "MODEL_UNAVAILABLE"
     record = {"policy": POLICY_VERSION, "role": role, "status": status,

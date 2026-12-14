@@ -259,6 +259,23 @@ def parse_text_tool_calls(content: str, known: Iterable[str] = TOOL_NAMES) -> Li
             try:
                 obj, end = decoder.raw_decode(text, i)
             except ValueError:
+                # Safe stdlib literal fallback when a local coder model uses Python triple-quoted strings ("""...""")
+                last_brace = text.rfind("}")
+                parsed_lit = None
+                if last_brace > i and ('"""' in text[i : last_brace + 1] or "'''" in text[i : last_brace + 1]):
+                    import ast as _ast
+
+                    try:
+                        cand = _ast.literal_eval(text[i : last_brace + 1])
+                        if isinstance(cand, dict):
+                            parsed_lit = cand
+                    except (ValueError, SyntaxError):
+                        parsed_lit = None
+                if parsed_lit is not None:
+                    call = _as_tool_call(parsed_lit, known)
+                    if call is not None:
+                        calls.append(call)
+                    break
                 i = text.find("{", i + 1)
                 continue
             call = _as_tool_call(obj, known)
@@ -449,21 +466,31 @@ class CodeAgent:
 
     def _ollama_chat(self, messages, tools, model):
         from osiris.substrate import execution_timeout_s
-        from osiris_cli.providers.base import Message, ProviderRequest
-        from osiris_cli.providers.ollama_compat import OllamaCompatibilityProvider
+        from osiris_cli.orchestration import model_router
 
-        provider = OllamaCompatibilityProvider(model=model)
-        request = ProviderRequest(
-            messages=[Message(m["role"], m.get("content", ""),
-                              {k: m[k] for k in ("tool_calls", "name") if k in m}) for m in messages],
-            model=model, tools=tools, max_tokens=1024, temperature=0.0,
-            think=False, num_ctx=8192, timeout=execution_timeout_s(),
-        )
-        resp = provider.chat(request)
-        if resp.error:
-            return {"error": resp.error}
-        return {"content": resp.content, "tool_calls": resp.tool_calls or [],
-                "tokens": int(resp.eval_count or 0) + int(resp.prompt_eval_count or 0)}
+        try:
+            out = model_router.admitted_ollama_chat(
+                model=model,
+                digest=self.resolved_digest,
+                messages=messages,
+                tools=tools,
+                max_tokens=1024,
+                temperature=0.0,
+                think=False,
+                num_ctx=8192,
+                timeout_s=float(execution_timeout_s()),
+                task_family="code",
+            )
+        except Exception as exc:  # noqa: BLE001
+            return {"error": str(exc)}
+        if not out.get("ok"):
+            return {"error": str(out.get("error") or "admission dispatch failed")}
+        res = out.get("result") or {}
+        return {
+            "content": res.get("content", ""),
+            "tool_calls": res.get("tool_calls") or [],
+            "tokens": int(res.get("eval_count") or 0) + int(res.get("prompt_eval_count") or 0),
+        }
 
     def _record_receipt(self, run_id: str, task: str, status: str, error: str = "",
                         unbacked: Optional[List[str]] = None) -> Optional[str]:

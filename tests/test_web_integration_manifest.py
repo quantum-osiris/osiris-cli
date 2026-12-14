@@ -7,13 +7,18 @@ that a browser-to-API-to-receipt test must exercise.
 import json
 import os
 
+import pytest
+
 BIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(BIN)
 MANIFEST = os.path.join(BIN, "docs", "architecture", "WEB_INTEGRATION_V1.json")
 
 
 def read(rel):
-    with open(os.path.join(ROOT, rel), encoding="utf-8") as handle:
+    full = os.path.join(ROOT, rel)
+    if not os.path.isfile(full) and os.environ.get("OSIRIS_REQUIRE_SIBLINGS") != "1":
+        pytest.skip(f"sibling checkout absent in single-repo environment: {full}")
+    with open(full, encoding="utf-8") as handle:
         return handle.read()
 
 

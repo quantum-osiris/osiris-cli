@@ -69,7 +69,11 @@ def _approval_grant_digest(node: Mapping[str, Any], session_id: str) -> str:
 
 
 def _tags(endpoint: str = ENDPOINT) -> Dict[str, Any]:
-    with urllib.request.urlopen(endpoint + "/api/tags", timeout=5.0) as response:
+    from ..providers.ollama_compat import OllamaCompatibilityProvider
+
+    prov = OllamaCompatibilityProvider(host=endpoint, timeout=5.0, loopback_only=True)
+    req = urllib.request.Request(endpoint + "/api/tags", method="GET")
+    with prov._urlopen(req, timeout=5.0) as response:
         return json.loads(response.read().decode("utf-8"))
 
 

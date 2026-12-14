@@ -12,6 +12,7 @@ import json
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Iterator, Optional
 
@@ -29,6 +30,40 @@ from .base import (
 
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
 DEFAULT_OLLAMA_RETRY_5XX_S = float(os.environ.get("OSIRIS_OLLAMA_RETRY_5XX_S", "0.25"))
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+_STDLIB_URLOPEN = urllib.request.urlopen
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse all 30x redirects on local Ollama calls to prevent loopback SSRF/egress escape."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(
+            req.full_url,
+            code,
+            f"HTTP redirect refused ({code} -> {newurl})",
+            headers,
+            fp,
+        )
+
+
+_LOOPBACK_OPENER = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}),
+    _NoRedirectHandler(),
+)
+
+
+def is_loopback_endpoint(url: str) -> bool:
+    """Return True iff ``url`` is an http/https URL bound strictly to loopback without userinfo."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
+        return False
+    if parts.scheme not in ("http", "https"):
+        return False
+    if parts.username or parts.password:
+        return False
+    return (parts.hostname or "").lower() in _LOOPBACK_HOSTS
 
 
 class _RequestCancelledError(RuntimeError):
@@ -111,14 +146,71 @@ class OllamaCompatibilityProvider(BaseModelProvider):
         model: str = "qwen2.5:1.5b",
         timeout: float = 60.0,
         retry_5xx_backoff_s: Optional[float] = None,
+        *,
+        loopback_only: bool = False,
     ):
         self.host = ollama_base_url(host)
+        self.loopback_only = bool(loopback_only)
+        if self.loopback_only and not is_loopback_endpoint(self.host):
+            raise ValueError(f"EGRESS_DENIED: non-loopback Ollama endpoint {self.host!r} refused")
         self.selected_model = model
         self.timeout = timeout
         self.retry_5xx_backoff_s = (
             DEFAULT_OLLAMA_RETRY_5XX_S if retry_5xx_backoff_s is None else float(retry_5xx_backoff_s)
         )
         self.cancelled_requests: set[str] = set()
+        self.last_stream_exception: Optional[BaseException] = None
+
+    def _urlopen(self, req: urllib.request.Request, *, timeout: float):
+        """Open ``req`` enforcing loopback, ProxyHandler({}), and redirect rejection."""
+        url = req.full_url if isinstance(req, urllib.request.Request) else str(req)
+        if self.loopback_only and not is_loopback_endpoint(url):
+            raise ValueError(f"EGRESS_DENIED: non-loopback Ollama request {url!r} refused")
+        if urllib.request.urlopen is not _STDLIB_URLOPEN:
+            return urllib.request.urlopen(req, timeout=timeout)
+        if self.loopback_only or is_loopback_endpoint(url):
+            return _LOOPBACK_OPENER.open(req, timeout=timeout)
+        return urllib.request.urlopen(req, timeout=timeout)
+
+    def unload_model(self, model: Optional[str] = None, *, timeout: float = 5.0) -> bool:
+        """Ask Ollama to evict ``model`` from VRAM/RAM immediately via ``keep_alive=0``."""
+        target = model or self.selected_model
+        if not target:
+            return False
+        req = urllib.request.Request(
+            f"{self.host}/api/generate",
+            data=json.dumps({"model": target, "keep_alive": 0}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self._urlopen(req, timeout=min(float(timeout), float(self.timeout))) as resp:
+            resp.read()
+        return True
+
+    def keep_loaded(
+        self,
+        model: Optional[str] = None,
+        *,
+        keep_alive: object = "20m",
+        num_ctx: Optional[int] = None,
+        timeout: float = 600.0,
+    ) -> bool:
+        """Preload ``model`` into Ollama memory with bounded ``keep_alive`` over loopback."""
+        target = model or self.selected_model
+        if not target:
+            return False
+        body: dict[str, object] = {"model": target, "keep_alive": keep_alive}
+        if num_ctx is not None:
+            body["options"] = {"num_ctx": int(num_ctx)}
+        req = urllib.request.Request(
+            f"{self.host}/api/generate",
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self._urlopen(req, timeout=float(timeout)) as resp:
+            resp.read()
+        return True
 
     def _open_with_single_prestream_5xx_retry(
         self,
@@ -129,7 +221,7 @@ class OllamaCompatibilityProvider(BaseModelProvider):
     ):
         """Open ``req`` with at most one bounded retry on transient pre-stream HTTP 5xx.
 
-        Never retries HTTP 4xx, never retries after any content has been emitted, always
+        Never retries HTTP 4xx or 3xx, never retries after any content has been emitted, always
         closes the failed ``HTTPError`` socket before sleeping, and enforces both
         ``self.cancelled_requests`` and the overall monotonic ``deadline``.
         """
@@ -139,7 +231,7 @@ class OllamaCompatibilityProvider(BaseModelProvider):
         if first_remaining <= 0:
             raise TimeoutError("Request deadline exceeded before HTTP dispatch")
         try:
-            return urllib.request.urlopen(req, timeout=first_remaining)
+            return self._urlopen(req, timeout=first_remaining)
         except urllib.error.HTTPError as exc:
             if not (500 <= exc.code < 600) or self.retry_5xx_backoff_s < 0:
                 raise
@@ -157,12 +249,12 @@ class OllamaCompatibilityProvider(BaseModelProvider):
             retry_remaining = deadline - time.monotonic()
             if retry_remaining <= 0:
                 raise
-            return urllib.request.urlopen(req, timeout=retry_remaining)
+            return self._urlopen(req, timeout=retry_remaining)
 
     def list_installed_models(self, timeout: float = 3.0) -> list[dict]:
         """Query /api/tags and return raw model manifest dicts from the running Ollama daemon."""
         req = urllib.request.Request(f"{self.host}/api/tags", method="GET")
-        with urllib.request.urlopen(req, timeout=min(timeout, self.timeout)) as resp:
+        with self._urlopen(req, timeout=min(timeout, self.timeout)) as resp:
             if resp.getcode() != 200:
                 return []
             data = json.loads(resp.read().decode("utf-8"))
@@ -232,7 +324,7 @@ class OllamaCompatibilityProvider(BaseModelProvider):
         url = f"{self.host}/api/tags"
         try:
             req = urllib.request.Request(url, method="GET")
-            with urllib.request.urlopen(req, timeout=min(3.0, self.timeout)) as resp:
+            with self._urlopen(req, timeout=min(3.0, self.timeout)) as resp:
                 if resp.getcode() == 200:
                     data = json.loads(resp.read().decode())
                     models = [m.get("name", "") for m in data.get("models", [])]
@@ -375,7 +467,7 @@ class OllamaCompatibilityProvider(BaseModelProvider):
             "model": model,
             "messages": messages,
             "stream": False,
-            "options": {"num_predict": request.max_tokens, "temperature": request.temperature},
+            "options": {"num_predict": max(1, int(request.max_tokens)), "temperature": request.temperature},
         }
         if request.tools:
             payload["tools"] = request.tools
@@ -393,7 +485,10 @@ class OllamaCompatibilityProvider(BaseModelProvider):
             with self._open_with_single_prestream_5xx_retry(
                 req, request_id=request.request_id, deadline=deadline
             ) as resp:
-                data = json.loads(resp.read().decode())
+                raw_payload = resp.read()
+                if time.monotonic() > deadline:
+                    raise TimeoutError("Request deadline exceeded while reading Ollama response")
+                data = json.loads(raw_payload.decode())
         except _RequestCancelledError:
             self.cancelled_requests.discard(request.request_id)
             return ProviderResponse(
@@ -402,9 +497,10 @@ class OllamaCompatibilityProvider(BaseModelProvider):
                 total_duration_ms=(time.monotonic() - t0) * 1000.0,
             )
         except Exception as e:  # noqa: BLE001 - errors are returned, never raised
+            finish = FinishReason.TIMEOUT if isinstance(e, TimeoutError) else FinishReason.ERROR
             return ProviderResponse(
                 content="", model=model, provider="ollama_compat", request_id=request.request_id,
-                finish_reason=FinishReason.ERROR,
+                finish_reason=finish,
                 error=_diagnose_ollama_exception("Ollama chat failed", self.host, model, e),
                 total_duration_ms=(time.monotonic() - t0) * 1000.0,
             )
@@ -417,9 +513,15 @@ class OllamaCompatibilityProvider(BaseModelProvider):
             except ValueError:
                 structured = None
         tool_calls = message.get("tool_calls") or None
+        if "model" in data:
+            reported_model = str(data["model"] or "")
+        elif urllib.request.urlopen is _STDLIB_URLOPEN:
+            reported_model = ""
+        else:
+            reported_model = model
         return ProviderResponse(
             content=content,
-            model=data.get("model") or model,
+            model=reported_model,
             provider="ollama_compat",
             request_id=request.request_id,
             finish_reason=FinishReason.STOP if data.get("done") else FinishReason.LENGTH,
@@ -432,6 +534,7 @@ class OllamaCompatibilityProvider(BaseModelProvider):
 
     def stream_chat(self, request: ProviderRequest) -> Iterator[ProviderStreamChunk]:
         """Incremental /api/chat streaming (NDJSON). Errors arrive as a final ERROR chunk; never raises."""
+        self.last_stream_exception = None
         model = request.model or self.selected_model
         messages = [{"role": "system", "content": request.system}] if request.system else []
         for m in request.messages:
@@ -441,7 +544,11 @@ class OllamaCompatibilityProvider(BaseModelProvider):
         if not request.messages:
             messages.append({"role": "user", "content": request.prompt})
         payload = {"model": model, "messages": messages, "stream": True,
-                   "options": {"num_predict": request.max_tokens, "temperature": request.temperature}}
+                   "options": {"num_predict": max(1, int(request.max_tokens)), "temperature": request.temperature}}
+        if request.tools:
+            payload["tools"] = request.tools
+        if request.response_schema:
+            payload["format"] = request.response_schema
         if request.think is not None:
             payload["think"] = request.think
         if request.num_ctx:
@@ -459,13 +566,18 @@ class OllamaCompatibilityProvider(BaseModelProvider):
             yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.CANCELLED)
             return
         except Exception as exc:  # noqa: BLE001 - surfaced as an ERROR chunk
-            yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.ERROR,
+            self.last_stream_exception = exc
+            finish = FinishReason.TIMEOUT if isinstance(exc, TimeoutError) else FinishReason.ERROR
+            yield ProviderStreamChunk("", True, idx, request.request_id, finish,
                                       {"error": _diagnose_ollama_exception("Ollama stream failed", self.host, model, exc)})
             return
 
+        last_seen_model = "" if urllib.request.urlopen is _STDLIB_URLOPEN else model
         try:
             with resp_ctx as resp:
                 for raw in resp:
+                    if time.monotonic() > deadline:
+                        raise TimeoutError("Stream wall-clock deadline exceeded")
                     if request.request_id in self.cancelled_requests:
                         self.cancelled_requests.discard(request.request_id)
                         yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.CANCELLED)
@@ -474,18 +586,31 @@ class OllamaCompatibilityProvider(BaseModelProvider):
                     if not line:
                         continue
                     data = json.loads(line)
+                    if data.get("error"):
+                        raise ConnectionError(str(data["error"]))
+                    if "model" in data:
+                        chunk_model = str(data["model"] or "")
+                    elif urllib.request.urlopen is _STDLIB_URLOPEN:
+                        chunk_model = ""
+                    else:
+                        chunk_model = model
+                    last_seen_model = chunk_model
                     text = (data.get("message") or {}).get("content") or ""
                     if text:
-                        yield ProviderStreamChunk(text, False, idx, request.request_id)
+                        yield ProviderStreamChunk(text, False, idx, request.request_id, model=chunk_model)
                         idx += 1
                     if data.get("done"):
-                        yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.STOP)
+                        done_meta = {k: v for k, v in data.items() if k != "message"}
+                        yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.STOP,
+                                                  done_meta, model=chunk_model)
                         return
         except Exception as exc:  # noqa: BLE001 - mid-stream errors NEVER retry after streaming began
-            yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.ERROR,
+            self.last_stream_exception = exc
+            finish = FinishReason.TIMEOUT if isinstance(exc, TimeoutError) else FinishReason.ERROR
+            yield ProviderStreamChunk("", True, idx, request.request_id, finish,
                                       {"error": _diagnose_ollama_exception("Ollama stream failed", self.host, model, exc)})
             return
-        yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.LENGTH)
+        yield ProviderStreamChunk("", True, idx, request.request_id, FinishReason.LENGTH, model=last_seen_model)
 
     def stream(self, request: ProviderRequest) -> Iterator[ProviderStreamChunk]:
         resp = self.generate(request)

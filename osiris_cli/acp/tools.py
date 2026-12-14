@@ -57,31 +57,57 @@ _SECRET_SUFFIXES = (
 )
 
 
-def is_secret_path(target: Path) -> bool:
+def is_secret_path(target: Path, *, root: Optional[Path] = None) -> bool:
     """Return True if target matches SYS-025 secret/credential or frozen archive denylist."""
-    parts = [p.lower() for p in target.parts]
-    name = target.name.lower()
-    if name == ".env.example":
+    try:
+        resolved = target.resolve()
+    except OSError:
+        resolved = target
+    name_candidates = {target.name.lower(), resolved.name.lower()}
+    if name_candidates == {".env.example"}:
         return False
-    if is_forbidden_secret_parts(target.parts):
-        return True
-    if any(is_archive_name(p) for p in parts):
-        return True
-    if any(p in _SECRET_DIR_NAMES for p in parts):
-        return True
-    for i in range(len(parts) - 1):
-        if (parts[i], parts[i + 1]) in _SECRET_SUBPATH_PAIRS:
+
+    # Always enforce credential directories, subpath pairs, and archives across full raw + resolved paths.
+    for candidate_parts in (target.parts, resolved.parts):
+        parts = [p.lower() for p in candidate_parts]
+        if any(is_archive_name(p) for p in parts):
             return True
-    if name in _SECRET_EXACT_NAMES:
-        return True
-    if any(name.startswith(pfx) for pfx in _SECRET_PREFIXES):
-        return True
-    if name.startswith(".") and name.endswith("_history"):
-        return True
-    if "apikey" in name and name.endswith(".json"):
-        return True
-    if any(name.endswith(sfx) for sfx in _SECRET_SUFFIXES):
-        return True
+        if any(p in _SECRET_DIR_NAMES for p in parts):
+            return True
+        for i in range(len(parts) - 1):
+            if (parts[i], parts[i + 1]) in _SECRET_SUBPATH_PAIRS:
+                return True
+
+    # Evaluate FORBIDDEN_SECRET_RE on workspace-relative segments when root is known (and full parts if escaping root).
+    if root is not None:
+        try:
+            root_resolved = root.resolve()
+        except OSError:
+            root_resolved = root
+        for candidate, base in ((target, root), (resolved, root_resolved)):
+            try:
+                rel_parts = candidate.relative_to(base).parts
+            except ValueError:
+                rel_parts = candidate.parts
+            if is_forbidden_secret_parts(rel_parts):
+                return True
+    else:
+        if is_forbidden_secret_parts(target.parts) or is_forbidden_secret_parts(resolved.parts):
+            return True
+
+    for name in name_candidates:
+        if name == ".env.example":
+            continue
+        if name in _SECRET_EXACT_NAMES:
+            return True
+        if any(name.startswith(pfx) for pfx in _SECRET_PREFIXES):
+            return True
+        if name.startswith(".") and name.endswith("_history"):
+            return True
+        if "apikey" in name and name.endswith(".json"):
+            return True
+        if any(name.endswith(sfx) for sfx in _SECRET_SUFFIXES):
+            return True
     return False
 
 
@@ -91,10 +117,11 @@ def _resolve_within(cwd: Optional[str], relative: str) -> Path:
     if not isinstance(relative, str) or "\x00" in relative:
         raise ValueError("path must be a string without NUL bytes")
     root = Path(cwd).resolve()
-    target = (root / relative).resolve()
+    raw_target = root / relative
+    target = raw_target.resolve()
     if target != root and root not in target.parents:
         raise ValueError(f"path escapes the session directory: {relative!r}")
-    if is_secret_path(target):
+    if is_secret_path(raw_target, root=root) or is_secret_path(target, root=root):
         raise PermissionError(f"SYS-025 blocked secret/archive path: {target.name!r}")
     return target
 
@@ -108,13 +135,14 @@ def _read_file(arguments: Dict[str, Any], *, cwd: Optional[str] = None) -> str:
 
 
 def _list_files(arguments: Dict[str, Any], *, cwd: Optional[str] = None) -> List[str]:
+    root = Path(cwd).resolve() if cwd else None
     target = _resolve_within(cwd, arguments.get("path", "."))
     if not target.is_dir():
         raise NotADirectoryError(f"not a directory: {target.name}")
     return sorted(
         entry.name
         for entry in target.iterdir()
-        if not is_secret_path(entry)
+        if not is_secret_path(entry, root=root)
     )
 
 

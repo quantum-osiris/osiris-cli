@@ -8,8 +8,9 @@ accepts it. The route record says which model answered and whether the request l
 
 from __future__ import annotations
 
+import inspect
 import re
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Mapping, Optional
 
 ACTIONS = ("explain_selection", "explain_diagnostic", "propose_change", "generate_example")
 MAX_SOURCE = 16_000
@@ -59,7 +60,8 @@ def extract_source(text: str) -> Optional[str]:
 
 
 def assist(body: Dict[str, Any], *, route_fn: Optional[Callable[..., Any]] = None,
-           compile_fn: Optional[Callable[[str], Dict[str, Any]]] = None) -> Dict[str, Any]:
+           compile_fn: Optional[Callable[[str], Dict[str, Any]]] = None,
+           eligibility: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     from osiris_cli.orchestration import model_router
     action = body.get("action")
     if action not in ACTIONS:
@@ -87,8 +89,29 @@ def assist(body: Dict[str, Any], *, route_fn: Optional[Callable[..., Any]] = Non
     routes = model_router.load_routes()
     table = {ROLE: routes.get(ROLE) or routes.get("AURA") or []}
     try:
-        text, record = (route_fn or model_router.route)(ROLE, GUIDE, prompt, cloud_allowed=cloud, routes=table,
-                                                        max_tokens=900, temperature=0.2)
+        ctx = (
+            eligibility
+            if eligibility is not None
+            else model_router.discover_eligibility_context(cloud_allowed=cloud, task_family="code")
+        )
+        target_route = route_fn or model_router.route
+        route_kwargs: Dict[str, Any] = {
+            "cloud_allowed": cloud,
+            "routes": table,
+            "max_tokens": 900,
+            "temperature": 0.2,
+        }
+        if route_fn is None:
+            route_kwargs["eligibility"] = ctx
+            route_kwargs["task_family"] = "code"
+        else:
+            params = inspect.signature(route_fn).parameters
+            has_varkw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+            if has_varkw or "eligibility" in params:
+                route_kwargs["eligibility"] = ctx
+            if has_varkw or "task_family" in params:
+                route_kwargs["task_family"] = "code"
+        text, record = target_route(ROLE, GUIDE, prompt, **route_kwargs)
     except model_router.RouteUnavailable as e:
         return {"status": "UNAVAILABLE", "action": action, "text": None, "proposed_source": None,
                 "proposal_compiles": None, "route": e.route, "applied": False}

@@ -36,15 +36,17 @@ import uuid
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from osiris_cli import code_critic, code_workspace, session_approval, task_context
-from osiris_cli.code_agent import CodeAgent, append_receipt, atomic_write, edit_claims, file_sha256, verify_applied
+from osiris_cli.code_agent import CodeAgent, append_receipt, edit_claims, verify_applied
 from osiris_cli.code_runs import DEFAULT_DIR, TERMINAL, RunError, RunStore, source_snapshot
+from osiris_cli.orchestration.lease_contract import FencingViolation, LeaseError
+from osiris_cli.orchestration.lease_runtime import FencedFileWriter, LeaseStore
 from osiris_cli.pqc_enclave import (
-    KeySetupRequired,
-    load_or_onboard,
     ApprovalDeniedError,
     GrantVerificationError,
+    KeySetupRequired,
     PQCEnclaveGate,
     default_enclave_dir,
+    load_or_onboard,
 )
 
 DEFAULT_RECEIPTS = os.path.join(os.path.expanduser("~"), ".osiris", "code", "receipts.jsonl")
@@ -81,6 +83,20 @@ def _enclave_dir_for_store(store: RunStore, explicit_dir: Optional[str] = None) 
     if os.path.realpath(store.dir) == os.path.realpath(DEFAULT_DIR):
         return default_enclave_dir()
     return os.path.join(store.dir, "_enclave")
+
+
+def _lease_store_for_run_store(store: RunStore) -> LeaseStore:
+    if os.path.realpath(store.dir) == os.path.realpath(DEFAULT_DIR):
+        return LeaseStore()
+    return LeaseStore(os.path.join(store.dir, "_leases"))
+
+
+def _detect_lease_substrate_and_node() -> Tuple[str, str]:
+    if sys.platform.startswith("win"):
+        return ("windows", "beta")
+    if os.environ.get("TERMUX_VERSION") or "com.termux" in os.environ.get("PREFIX", ""):
+        return ("termux", "alpha")
+    return ("wsl2", "beta")
 
 
 def _validate_rel_path(rel_path: Any) -> str:
@@ -317,9 +333,42 @@ def apply_idempotent(
                 f"{p['rel_path']} changed since the proposal "
                 f"(proposal-time {str(p['before_sha256'])[:12]}, now {str(disk)[:12]})"
             )
+    lease_store = _lease_store_for_run_store(store)
+    grant_canon = json.dumps(grant, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    grant_digest = hashlib.sha256(grant_canon.encode("utf-8")).hexdigest()
+    policy_sha256 = hashlib.sha256(b"osiris.code_task.v1").hexdigest()
+    raw_head = str((run.get("source") or {}).get("git_head") or "").strip().lower()
+    src_rev = raw_head if (len(raw_head) == 40 and all(c in "0123456789abcdef" for c in raw_head)) else "UNKNOWN"
+    substrate_name, node_name = _detect_lease_substrate_and_node()
+    opts = run.get("options") or {}
+    ttl_s = max(120, int(opts.get("accept_timeout") or 600) + 60)
+    lease_rec = lease_store.acquire(
+        task_id=run["run_id"],
+        worker_id=f"code-task:{run['run_id']}",
+        agent_id="code-agent",
+        node=node_name,
+        substrate=substrate_name,
+        source_revision=src_rev,
+        policy_sha256=policy_sha256,
+        grant_digest=grant_digest,
+        intent_digest=expected_sha,
+        worktree=os.path.realpath(root),
+        ttl_s=ttl_s,
+    )["record"]
+    lease_id = lease_rec["lease_id"]
+    fencing_token = int(lease_rec["fencing_token"])
+    run["lease"] = {
+        "lease_id": lease_id,
+        "fencing_token": fencing_token,
+        "grant_digest": grant_digest,
+        "intent_digest": expected_sha,
+        "disposition": "EXECUTING",
+    }
+    fenced_writer = FencedFileWriter(lease_store, root)
+
     for p, target, raw_bytes, write in plan:
         if write:
-            # Re-verify confinement and pre-write digest immediately before replacement.
+            # Re-verify confinement and pre-write digest immediately before fenced replacement.
             target = _resolve_confined_target(root, p["rel_path"])
             disk_now = _regular_file_sha256(target)
             if disk_now != p["before_sha256"] or (disk_now is None and p["existed_at_proposal"]):
@@ -327,7 +376,12 @@ def apply_idempotent(
                     f"{p['rel_path']} changed between validation and write "
                     f"(expected {str(p['before_sha256'])[:12]}, now {str(disk_now)[:12]})"
                 )
-            atomic_write(target, raw_bytes)
+            fenced_writer.write(
+                lease_id=lease_id,
+                fencing_token=fencing_token,
+                path=target,
+                data=raw_bytes,
+            )
         after_on_disk = _regular_file_sha256(target)
         rec = {
             "tool": "apply_write",
@@ -342,6 +396,8 @@ def apply_idempotent(
             "approval_mode": grant.get("approval_mode"),
             "session_grant_id": (run.get("session_grant") or {}).get("grant_id")
             if grant.get("approval_mode") == "session" else None,
+            "lease_id": lease_id,
+            "fencing_token": fencing_token,
             "already_applied": not write,
         }
         prior = next((a for a in run.get("applied", []) if a["path"] == p["rel_path"]), None)
@@ -450,9 +506,9 @@ def _advance(
             except StaleTarget as exc:
                 store.transition(run, "BLOCKED", f"stale target: {exc}; nothing written")
                 break
-            except GrantVerificationError as exc:
-                run["verification"] = {"decision": "BLOCKED", "reasons": [f"grant verification failed: {exc}"]}
-                store.transition(run, "BLOCKED", f"grant verification failed: {exc}; nothing written")
+            except (GrantVerificationError, FencingViolation, LeaseError) as exc:
+                run["verification"] = {"decision": "BLOCKED", "reasons": [f"grant/lease verification failed: {exc}"]}
+                store.transition(run, "BLOCKED", f"grant/lease verification failed: {exc}; nothing written")
                 break
             store.transition(
                 run,
@@ -502,6 +558,20 @@ def _advance(
                     run["verification"] = {"decision": "BLOCKED", "reasons": [reason]}
                     store.transition(run, "BLOCKED", reason)
                     break
+            lease_info = run.get("lease") if isinstance(run.get("lease"), dict) else None
+            lease_store = _lease_store_for_run_store(store) if lease_info else None
+            if lease_info and lease_store:
+                try:
+                    lease_store.check_writer(
+                        lease_info["lease_id"],
+                        fencing_token=int(lease_info["fencing_token"]),
+                    )
+                except (FencingViolation, LeaseError) as exc:
+                    reason = f"lease invalid before verification: {exc}"
+                    run["verification"] = {"decision": "BLOCKED", "reasons": [reason]}
+                    store.transition(run, "BLOCKED", reason)
+                    break
+
             applied = [a for a in run.get("applied", []) if a.get("decision") == "GRANTED"]
             v = verify_applied(
                 run["root"],
@@ -512,6 +582,26 @@ def _advance(
                 run_id=run["run_id"],
                 unbacked=[] if applied else edit_claims(run.get("answer", "")),
             )
+            lease_lost_exc: Optional[Exception] = None
+            if lease_info and lease_store:
+                try:
+                    lease_store.check_writer(
+                        lease_info["lease_id"],
+                        fencing_token=int(lease_info["fencing_token"]),
+                    )
+                except (FencingViolation, LeaseError) as exc:
+                    lease_lost_exc = exc
+                    try:
+                        lease_store.recover()
+                    except LeaseError:
+                        pass
+                    v["decision"] = "UNKNOWN"
+                    v.setdefault("reasons", []).append(f"lease lost during verification: {exc}")
+                    lease_info["disposition"] = "UNKNOWN"
+                else:
+                    v["lease_id"] = lease_info["lease_id"]
+                    v["fencing_token"] = int(lease_info["fencing_token"])
+
             if run.get("receipts_path"):
                 v["receipt_hash"] = append_receipt(
                     run["receipts_path"],
@@ -519,15 +609,54 @@ def _advance(
                     {k: x for k, x in v.items() if k != "output_tail"},
                 )
             run["verification"] = v
-            if store.cancel_requested(run["run_id"]):
+            if lease_lost_exc is not None:
+                store.transition(
+                    run,
+                    "BLOCKED",
+                    f"lease lost during verification (UNKNOWN/RECONCILING): {lease_lost_exc}",
+                )
+            elif store.cancel_requested(run["run_id"]):
+                if lease_info and lease_store:
+                    try:
+                        lease_store.cancel(lease_info["lease_id"], reason="operator cancel requested")
+                        lease_info["disposition"] = "CANCELLED"
+                    except LeaseError:
+                        pass
                 store.transition(
                     run,
                     "CANCELLED",
                     f"cancel arrived during verification ({v['decision']}); result not promoted",
                 )
             elif v["decision"] == "VERIFIED":
+                if lease_info and lease_store:
+                    lease_store.complete(
+                        lease_info["lease_id"],
+                        fencing_token=int(lease_info["fencing_token"]),
+                        outcome="VERIFIED",
+                        evidence_sha256=str(v.get("receipt_hash") or v.get("output_sha256") or ("0" * 64)),
+                    )
+                    lease_info["disposition"] = "VERIFIED"
                 store.transition(run, "SUCCEEDED", f"acceptance exited 0 in {v.get('elapsed_s')}s")
             else:
+                if lease_info and lease_store:
+                    lease_outcome = (
+                        str(v["decision"])
+                        if str(v["decision"]) in ("VERIFIED", "FAILED", "CANCELLED", "UNKNOWN")
+                        else "FAILED"
+                    )
+                    ev_sha = str(v.get("receipt_hash") or v.get("output_sha256") or "")
+                    if len(ev_sha) != 64 or not all(c in "0123456789abcdef" for c in ev_sha):
+                        ev_sha = "0" * 64
+                    try:
+                        lease_store.complete(
+                            lease_info["lease_id"],
+                            fencing_token=int(lease_info["fencing_token"]),
+                            outcome=lease_outcome,
+                            evidence_sha256=ev_sha,
+                        )
+                        lease_info["disposition"] = lease_outcome
+                    except (FencingViolation, LeaseError):
+                        pass
                 store.transition(run, v["decision"], "; ".join(v["reasons"]))
     return run
 
@@ -538,6 +667,8 @@ def summarize(run: Dict[str, Any]) -> Dict[str, Any]:
     disposition = {"SUCCEEDED": "VERIFIED"}.get(state, state)
     if state == "BLOCKED" and v and v.get("decision") == "UNVERIFIED":
         disposition = "UNVERIFIED"
+    elif state == "BLOCKED" and v and v.get("decision") == "UNKNOWN":
+        disposition = "UNKNOWN"
     model = run.get("model") or {}
     grant = run.get("approval_grant") if isinstance(run.get("approval_grant"), dict) else {}
     return {
@@ -556,6 +687,7 @@ def summarize(run: Dict[str, Any]) -> Dict[str, Any]:
         "critic": run.get("critic"),
         "firewall": run.get("firewall"),
         "applied": run.get("applied", []),
+        "lease": run.get("lease"),
         "write_approval": run.get("write_approval"),
         "grant_id": grant.get("grant_id"),
         "key_fingerprint": grant.get("key_fingerprint"),

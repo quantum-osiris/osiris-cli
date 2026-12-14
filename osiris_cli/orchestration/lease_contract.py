@@ -46,6 +46,15 @@ class LeaseError(ValueError):
         self.message = message
 
 
+class FencingViolation(LeaseError):
+    """Raised when a worker loses its lease or presents a stale fencing token at a mutation/commit boundary."""
+
+    def __init__(self, code: str, message: str, *, disposition: str = "UNKNOWN", result: Any = None):
+        super().__init__(code, message)
+        self.disposition = disposition
+        self.result = result
+
+
 def _sha256(value: str, name: str) -> None:
     if not isinstance(value, str) or len(value) != 64 or not all(c in _HEX64 for c in value):
         raise LeaseError("BAD_DIGEST", f"{name} must be 64 lowercase hex characters")

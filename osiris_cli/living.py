@@ -717,12 +717,13 @@ now (your core's step and gate, who is speaking) and what is on record (the resu
 # ---------------------------------------------------------------------------
 
 class OllamaMentor:
-    """Streams chat replies from a local Ollama model."""
+    """Streams chat replies from a local Ollama model through governed admission."""
 
     def __init__(self, base: str = OLLAMA_BASE, model: Optional[str] = None, timeout: float = MENTOR_TIMEOUT):
         self.base = base
         self.timeout = timeout
         self._model = model
+        self._digests: Dict[str, str] = {}
         # Ollama's final chunk of the last stream: done_reason ("stop" or "length") and its
         # timings (load_duration, prompt_eval_count/_duration, eval_count/_duration, in ns).
         self.last_done: Optional[Dict[str, Any]] = None
@@ -733,14 +734,25 @@ class OllamaMentor:
         return urlsplit(self.base).hostname in {"localhost", "127.0.0.1", "::1"}
 
     def installed(self) -> List[str]:
+        from .providers.ollama_compat import OllamaCompatibilityProvider
+
         try:
-            with urllib.request.urlopen(self.base + "/api/tags", timeout=2.0) as r:
+            req = urllib.request.Request(self.base + "/api/tags", method="GET")
+            with OllamaCompatibilityProvider(host=self.base, timeout=2.0)._urlopen(req, timeout=2.0) as r:
                 models = json.load(r).get("models", [])
             names = [m["name"] for m in models]
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return []                              # unreachable, timed out, or not an Ollama tags payload
         # A malformed listing (non-string or empty names) is not evidence of a usable model.
-        return names if all(isinstance(n, str) and n for n in names) else []
+        if not all(isinstance(n, str) and n for n in names):
+            return []
+        for entry in models:
+            if isinstance(entry, dict):
+                n = entry.get("name")
+                d = entry.get("digest")
+                if isinstance(n, str) and n and isinstance(d, str) and d.strip():
+                    self._digests[n] = d.strip()
+        return names
 
     def model(self) -> Optional[str]:
         installed = self.installed()
@@ -765,28 +777,61 @@ class OllamaMentor:
 
     def unload(self, model: Optional[str] = None) -> None:
         """Ask Ollama to free the model's memory now (used before batch training)."""
+        from .providers.ollama_compat import OllamaCompatibilityProvider
+
         model = model or self.model()
         if model is None:
             return
-        req = urllib.request.Request(self.base + "/api/generate",
-                                     data=json.dumps({"model": model, "keep_alive": 0}).encode(),
-                                     headers={"Content-Type": "application/json"})
         try:
-            urllib.request.urlopen(req, timeout=30).read()
-        except OSError:
+            OllamaCompatibilityProvider(host=self.base, model=model, timeout=30.0).unload_model(
+                model, timeout=30.0
+            )
+        except (OSError, ValueError):
             pass
+
+    def _resolve_mentor_digest(self, model: str) -> str:
+        cached = self._digests.get(model)
+        if cached:
+            return cached
+        from .providers.ollama_compat import _STDLIB_URLOPEN
+
+        if urllib.request.urlopen is not _STDLIB_URLOPEN:
+            return hashlib.sha256(f"mentor:{model}".encode("utf-8")).hexdigest()
+        from .orchestration import model_router
+
+        try:
+            installed_map = model_router.ollama_installed(host=self.base, timeout=2.0)
+        except Exception as exc:
+            raise ConnectionError(f"no Ollama model reachable at {self.base}: {exc}") from None
+        if model not in installed_map:
+            raise ConnectionError(f"Ollama model {model!r} is not installed at {self.base}")
+        dig = str(installed_map.get(model) or "").strip() or hashlib.sha256(
+            f"mentor:{model}".encode("utf-8")
+        ).hexdigest()
+        self._digests[model] = dig
+        return dig
 
     def warm(self, messages: List[Dict[str, str]], model: Optional[str] = None) -> None:
         """Loads the model and reads `messages` into its cache, generating one token.
         Same num_ctx as stream(): a different one makes Ollama reload the model."""
+        from .orchestration import model_router
+
         model = model or self.model()
         if model is None:
             return
-        payload = json.dumps({"model": model, "messages": messages, "stream": False,
-                              "options": {"num_predict": 1, "num_ctx": MENTOR_NUM_CTX}}).encode()
-        req = urllib.request.Request(self.base + "/api/chat", data=payload,
-                                     headers={"Content-Type": "application/json"})
-        urllib.request.urlopen(req, timeout=max(self.timeout, 300)).read()
+        digest = self._resolve_mentor_digest(model)
+        out = model_router.admitted_ollama_chat(
+            model=model,
+            digest=digest,
+            endpoint=self.base,
+            messages=messages,
+            max_tokens=1,
+            num_ctx=MENTOR_NUM_CTX,
+            timeout_s=float(max(self.timeout, 300)),
+            task_family="general",
+        )
+        if not out.get("ok"):
+            raise ConnectionError(str(out.get("error") or f"Ollama warm failed at {self.base}"))
 
     @staticmethod
     def _close_http_error(exc: BaseException) -> None:
@@ -798,47 +843,28 @@ class OllamaMentor:
                 pass
 
     def stream(self, messages: List[Dict[str, str]], model: Optional[str] = None) -> Iterator[str]:
+        from .orchestration import model_router
+
         model = model or self.model()
         if model is None:
             raise ConnectionError(f"no Ollama model reachable at {self.base}")
-        payload = json.dumps({"model": model, "messages": messages, "stream": True,
-                              "options": {"num_predict": MENTOR_MAX_TOKENS, "num_ctx": MENTOR_NUM_CTX}}).encode()
-        req = urllib.request.Request(self.base + "/api/chat", data=payload,
-                                     headers={"Content-Type": "application/json"})
         self.last_done = None
-        deadline = time.monotonic() + float(self.timeout)
-        try:
-            resp = urllib.request.urlopen(req, timeout=self.timeout)
-        except urllib.error.HTTPError as exc:
-            # A 5xx before any text is Ollama failing to load the model, usually for memory while a
-            # pull or another model holds it (Fold8, 2026-12-05: llama3.2:3b and gemma3:4b answered
-            # HTTP 500 during the boot-time pull). Nothing was shown yet, so one retry is safe.
-            self._close_http_error(exc)
-            if not (500 <= exc.code < 600) or MENTOR_RETRY_5XX_S < 0:
-                raise
-            rem_before_sleep = deadline - time.monotonic()
-            if rem_before_sleep <= 0:
-                raise
-            sleep_s = min(float(MENTOR_RETRY_5XX_S), max(0.0, rem_before_sleep - 0.05))
-            if sleep_s > 0:
-                time.sleep(sleep_s)
-            retry_timeout = deadline - time.monotonic()
-            if retry_timeout <= 0:
-                raise
-            resp = urllib.request.urlopen(req, timeout=retry_timeout)
-        with resp:
-            for line in resp:
-                if not line.strip():
-                    continue
-                chunk = json.loads(line)
-                if chunk.get("error"):
-                    raise ConnectionError(chunk["error"])
-                piece = chunk.get("message", {}).get("content", "")
-                if piece:
-                    yield piece
-                if chunk.get("done"):
-                    self.last_done = {k: v for k, v in chunk.items() if k != "message"}
-                    return
+        digest = self._resolve_mentor_digest(model)
+        admitted_stream = model_router.admitted_ollama_stream(
+            model=model,
+            digest=digest,
+            endpoint=self.base,
+            messages=messages,
+            max_tokens=MENTOR_MAX_TOKENS,
+            num_ctx=MENTOR_NUM_CTX,
+            timeout_s=float(self.timeout),
+            retry_5xx_backoff_s=float(MENTOR_RETRY_5XX_S),
+            task_family="general",
+        )
+        for chunk in admitted_stream:
+            if chunk.text:
+                yield chunk.text
+        self.last_done = admitted_stream.last_done
 
 
 # ---------------------------------------------------------------------------

@@ -46,7 +46,12 @@ def _sha(value: Any) -> str:
 
 
 def _get(host: str, path: str, timeout: float = 10.0) -> Dict[str, Any]:
-    with urllib.request.urlopen(host.rstrip("/") + path, timeout=timeout) as response:
+    from ..providers.ollama_compat import OllamaCompatibilityProvider
+
+    base = host.rstrip("/")
+    prov = OllamaCompatibilityProvider(host=base, timeout=timeout, loopback_only=True)
+    req = urllib.request.Request(base + path, method="GET")
+    with prov._urlopen(req, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
@@ -124,6 +129,17 @@ def _docs_check(words: Sequence[str]) -> Check:
     return check
 
 
+_BINOP_EVAL: Dict[type, Callable[[Any, Any], Any]] = {
+    ast.Add: lambda x, y: x + y,
+    ast.Sub: lambda x, y: x - y,
+    ast.Mult: lambda x, y: x * y,
+    ast.Div: lambda x, y: x / y,
+    ast.FloorDiv: lambda x, y: x // y,
+    ast.Mod: lambda x, y: x % y,
+    ast.Pow: lambda x, y: x**y,
+}
+
+
 def _code_check(function: str, arity: int, operator: type, sample: Tuple[int, int, int]) -> Check:
     def check(answer: str) -> Tuple[bool, str]:
         text = re.sub(r"^```(?:python)?\s*|\s*```$", "", answer.strip(), flags=re.IGNORECASE)
@@ -144,14 +160,19 @@ def _code_check(function: str, arity: int, operator: type, sample: Tuple[int, in
         value = fn.body[0].value
         if not (isinstance(value, ast.BinOp) and isinstance(value.op, operator)):
             return False, "return must use the required arithmetic operator"
-        names = {arg.arg for arg in fn.args.args}
+        arg_names = [arg.arg for arg in fn.args.args]
+        if len(set(arg_names)) != arity:
+            return False, "duplicate argument names are not allowed"
+        names = set(arg_names)
         if not (isinstance(value.left, ast.Name) and isinstance(value.right, ast.Name)
                 and {value.left.id, value.right.id} == names):
             return False, "return must use both arguments"
-        namespace: Dict[str, Any] = {"__builtins__": {}}
-        exec(compile(tree, "<model-code>", "exec"), namespace)  # AST restricted above
+        eval_op = _BINOP_EVAL.get(type(value.op))
+        if eval_op is None:
+            return False, f"unsupported operator {type(value.op).__name__}"
         a, b, expected = sample
-        result = namespace[function](a, b)
+        env = {arg_names[0]: a, arg_names[1]: b}
+        result = eval_op(env[value.left.id], env[value.right.id])
         return (result == expected), f"{function}({a},{b})={result}"
     return check
 

@@ -22,11 +22,11 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import re
 import hmac
 import ipaddress
 import json
 import os
+import re
 import secrets
 import stat
 import subprocess
@@ -35,7 +35,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 from urllib.parse import urlparse
 
 API_VERSION = "1.8.0"
@@ -88,12 +88,16 @@ class Backend:
                  code_runs_dir: Optional[str] = None, code_receipts: Optional[str] = None,
                  task_graphs_dir: Optional[str] = None, task_receipts: Optional[str] = None,
                  exec_journal: Optional[str] = None, task_artifacts_dir: Optional[str] = None,
-                 task_workdir: Optional[str] = None, lease_state_root: Optional[str] = None):
-        from osiris_cli import code_runs as _code_runs, code_task as _code_task
+                 task_workdir: Optional[str] = None,
+                 eligibility_fn: Optional[Callable[[bool], Mapping[str, Any]]] = None,
+                 lease_state_root: Optional[str] = None):
+        from osiris_cli import code_runs as _code_runs
+        from osiris_cli import code_task as _code_task
         self.code_runs_dir = code_runs_dir or _code_runs.DEFAULT_DIR
         self.code_receipts = code_receipts or _code_task.DEFAULT_RECEIPTS
         self._editor_store_factory = editor_store_factory
         self._assist_route_fn = assist_route_fn
+        self._eligibility_fn = eligibility_fn
         self._gateway_factory = gateway_factory
         self._gateway = None
         self._store_factory = store_factory
@@ -284,11 +288,25 @@ class Backend:
             except StoreError as e:
                 raise self._store_api_error(e)
             store = self._get_store()
+        allow_cloud = body.get("allow_cloud", False)
+        elig: Optional[Mapping[str, Any]] = None
+        if isinstance(allow_cloud, bool) and (self._agent_model_fn is None or self._eligibility_fn is not None):
+            from osiris_cli.orchestration import model_router
+            try:
+                elig = (
+                    self._eligibility_fn(allow_cloud)
+                    if self._eligibility_fn is not None
+                    else model_router.discover_eligibility_context(
+                        cloud_allowed=allow_cloud, task_family="code"
+                    )
+                )
+            except model_router.EligibilityContextError:
+                elig = None
         with self._agent_lock:  # one task at a time: the receipt chain is appended in order
             try:
                 result = council.run_task(body.get("objective"), body.get("context"),
                                           receipts_path=self.agent_receipts, model_fn=self._agent_model_fn,
-                                          allow_cloud=body.get("allow_cloud", False))
+                                          allow_cloud=allow_cloud, eligibility=elig)
             except council.CouncilError as e:
                 raise ApiError(400, "INVALID_INPUT", str(e))
             except council.ReceiptError as e:
@@ -643,8 +661,10 @@ class Backend:
         from osiris_cli import editor_assist
         try:
             from osiris_cli.vertical_slice import compile_source
+            elig = self._eligibility_fn(body.get("allow_cloud") is True) if self._eligibility_fn is not None else None
             return editor_assist.assist(body, route_fn=self._assist_route_fn,
-                                        compile_fn=lambda src: on_qiskit_thread(lambda: compile_source(src)))
+                                        compile_fn=lambda src: on_qiskit_thread(lambda: compile_source(src)),
+                                        eligibility=elig)
         except editor_assist.AssistError as e:
             raise ApiError(400, "INVALID_INPUT", str(e))
 
@@ -683,11 +703,14 @@ class Backend:
             return self._lease_store
 
     def _task_call(self, fn: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
+        from osiris_cli.orchestration.lease_contract import LeaseError
         from osiris_cli.task_graph import TaskGraphError
         try:
             return fn()
         except TaskGraphError as e:
             raise ApiError(e.status, e.code, e.message)
+        except LeaseError as e:
+            raise ApiError(409, f"FENCING_{e.code}", e.message)
 
     def tasks_graphs(self) -> Dict[str, Any]:
         return self._task_call(lambda: self.task_engine.list_graphs())

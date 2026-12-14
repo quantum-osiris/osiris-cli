@@ -4,6 +4,8 @@ import json
 import os
 import re
 
+import pytest
+
 BIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REGISTRY = os.path.join(BIN, "docs", "architecture", "ENDPOINT_REGISTRY_V1.json")
 REQUIRED = ("id", "service", "repo", "substrate", "namespace", "host", "port", "protocol",
@@ -86,6 +88,8 @@ def test_observed_state_is_distinguished_from_declared_state():
 
 def test_the_keyboard_module_keeps_its_zero_internet_boundary():
     manifest = os.path.join(BIN, "..", "osiris-android", "keyboard", "src", "main", "AndroidManifest.xml")
+    if not os.path.isfile(manifest) and os.environ.get("OSIRIS_REQUIRE_SIBLINGS") != "1":
+        pytest.skip(f"sibling checkout absent in single-repo environment: {manifest}")
     with open(manifest, encoding="utf-8") as handle:
         text = handle.read()
     assert "android.permission.INTERNET" not in text

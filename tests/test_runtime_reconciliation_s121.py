@@ -23,12 +23,15 @@ def test_import_resolution_and_non_pep420_explicit_packages() -> None:
     assert legacy_rt.__file__ is not None and legacy_rt.__file__.endswith("__init__.py")
 
 
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
 @pytest.mark.parametrize(
     "probe_cwd",
     [
         "/tmp",
-        "/home/osiris/src/quantum-osiris/osiris-cli",
-        "/home/osiris/src/quantum-osiris/quantum-ide",
+        str(_REPO_ROOT),
+        str(_REPO_ROOT.parent / "quantum-ide"),
     ],
 )
 def test_fresh_interpreter_imports_from_multiple_cwds(probe_cwd: str) -> None:

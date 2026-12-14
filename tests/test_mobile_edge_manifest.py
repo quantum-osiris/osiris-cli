@@ -3,6 +3,8 @@
 import json
 import os
 
+import pytest
+
 from osiris_cli.orchestration import edge_ipc_contract as ipc
 
 BIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,6 +15,13 @@ VERIFIER = os.path.join(ROOT, "osiris-edge-bridge", "app", "src", "main", "java"
 BRIDGE = os.path.join(ROOT, "osiris-edge-bridge", "app", "src", "main", "java",
                       "com", "osiris", "edge", "bridge", "BridgeCoreService.kt")
 KEYBOARD = os.path.join(ROOT, "osiris-android", "keyboard", "src", "main", "AndroidManifest.xml")
+
+
+def _read_sibling(path):
+    if not os.path.isfile(path) and os.environ.get("OSIRIS_REQUIRE_SIBLINGS") != "1":
+        pytest.skip(f"sibling checkout absent in single-repo environment: {path}")
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
 
 
 def load():
@@ -30,21 +39,18 @@ def test_the_manifest_is_prepared_and_gated():
 
 
 def test_the_keyboard_module_keeps_zero_internet_and_bind_input_method():
-    with open(KEYBOARD, encoding="utf-8") as handle:
-        text = handle.read()
+    text = _read_sibling(KEYBOARD)
     assert "android.permission.INTERNET" not in text
     assert "BIND_INPUT_METHOD" in text
 
 
 def test_the_kotlin_and_python_canonical_messages_and_drift_match():
-    with open(VERIFIER, encoding="utf-8") as handle:
-        kotlin = handle.read()
+    kotlin = _read_sibling(VERIFIER)
     assert "MAX_DRIFT_SECONDS = 300L" in kotlin
     assert 'timestampStr.toByteArray(Charsets.UTF_8) +' in kotlin
     assert 'payloadBytes' in kotlin
     assert ipc.MAX_DRIFT_S == 300
-    with open(BRIDGE, encoding="utf-8") as handle:
-        bridge = handle.read()
+    bridge = _read_sibling(BRIDGE)
     assert "127.0.0.1" in bridge and "ServerSocket(PORT, 50, InetAddress.getByName" in bridge
 
 

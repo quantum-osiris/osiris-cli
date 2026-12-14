@@ -69,6 +69,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from .exec_kernel import (
     ExecJournal,
+    canon,
     default_artifacts_dir,
     default_journal_path,
     time_limit,
@@ -76,7 +77,9 @@ from .exec_kernel import (
 from .exec_kernel import (
     run as kernel_run,
 )
-from .exec_policy import Classification, CommandRequest
+from .exec_policy import Classification, CommandRequest, load_policy
+from .orchestration.lease_contract import LeaseError, LeaseRecord, on_lease_loss
+from .orchestration.lease_runtime import LeaseStore
 from .research_ops import (
     MAX_REFINEMENT_ROUNDS,
     ResearchOpsError,
@@ -139,13 +142,15 @@ def pytest_counts(text: str) -> Optional[Dict[str, int]]:
 class WorkPackageRegistry:
     def __init__(self, coordinator: Optional[TaskCoordinator] = None, *,
                  exec_journal: Optional[ExecJournal] = None,
-                 artifacts_dir: Optional[Any] = None) -> None:
+                 artifacts_dir: Optional[Any] = None,
+                 lease_store: Optional[LeaseStore] = None) -> None:
         self.coord = coordinator or TaskCoordinator()
         self.logs_root = self.coord.tasks_dir / "logs"
         # One canonical journal for every effectful operation. Tests redirect it with
         # OSIRIS_EXEC_JOURNAL; production uses ~/.osiris/exec_journal.jsonl.
         self.exec_journal = exec_journal if exec_journal is not None else ExecJournal(default_journal_path())
         self.artifacts_dir = Path(artifacts_dir) if artifacts_dir is not None else Path(default_artifacts_dir())
+        self.lease_store = lease_store if lease_store is not None else LeaseStore(self.coord.state_root)
 
     # ------------------------------------------------------------------ envelope access
 
@@ -215,7 +220,11 @@ class WorkPackageRegistry:
                        acceptance: str, env: Optional[Mapping[str, str]] = None, timeout: float = 3600.0,
                        lease_workload: Optional[str] = None, agent: Optional[str] = None,
                        origin: str = "model",
-                       confirm: Optional[Callable[[str, Classification], bool]] = None) -> Dict[str, Any]:
+                       confirm: Optional[Callable[[str, Classification], bool]] = None,
+                       lease_store: Optional[LeaseStore] = None,
+                       lease_id: Optional[str] = None,
+                       fencing_token: Optional[int] = None,
+                       now_epoch_s: Optional[int] = None) -> Dict[str, Any]:
         """Persist intent, run `argv` through the execution kernel, persist the result.
 
         The kernel is the only path that spawns a process: it classifies the argv, scrubs the
@@ -225,17 +234,107 @@ class WorkPackageRegistry:
         DENY stays a DENIED operation with no exit code.
 
         With `agent`, the run is refused while another agent holds a live claim on the package.
+        Every operation also acquires or validates a `LeaseStore` fencing token before spawning
+        and re-verifies it immediately after execution so stale/expired leases turn into `UNKNOWN`
+        rather than a false pass.
         """
+        if (lease_id is not None) != (fencing_token is not None):
+            raise WorkPackageError("lease_id and integer fencing_token are required together")
+        if fencing_token is not None and (not isinstance(fencing_token, int) or isinstance(fencing_token, bool)):
+            raise WorkPackageError("fencing_token must be an integer")
+
+        active_store = lease_store if lease_store is not None else self.lease_store
+        explicit_lease_record: Optional[LeaseRecord] = None
+        if lease_id is not None and fencing_token is not None:
+            explicit_lease_record = active_store.check_writer(
+                lease_id, fencing_token=fencing_token, now_epoch_s=now_epoch_s
+            )
+
         log_dir = self.logs_root / task_id
         log_dir.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
         safe = re.sub(r"[^A-Za-z0-9_.-]", "_", name)[:60]
         log_path = log_dir / f"{stamp}-{safe}.log"
         effective_timeout = time_limit(timeout)
-        receipt = {"name": name, "argv": list(argv), "cwd": str(cwd), "acceptance": acceptance,
-                   "status": "STARTED", "started_utc": _utc_now(), "pid": os.getpid(), "log": str(log_path),
-                   "timeout_s": timeout, "effective_timeout_s": effective_timeout,
-                   "lease_workload": lease_workload, "agent": agent, "origin": origin}
+        receipt: Dict[str, Any] = {
+            "name": name, "argv": list(argv), "cwd": str(cwd), "acceptance": acceptance,
+            "status": "STARTED", "started_utc": _utc_now(), "pid": os.getpid(), "log": str(log_path),
+            "timeout_s": timeout, "effective_timeout_s": effective_timeout,
+            "lease_workload": lease_workload, "agent": agent, "origin": origin,
+        }
+
+        auto_lease_denied: Optional[str] = None
+        active_lease_id: Optional[str] = None
+        active_fencing_token: Optional[int] = None
+        auto_acquired = False
+
+        if explicit_lease_record is not None:
+            active_lease_id = explicit_lease_record.lease_id
+            active_fencing_token = explicit_lease_record.fencing_token
+            receipt["lease"] = {
+                "lease_id": explicit_lease_record.lease_id,
+                "fencing_token": explicit_lease_record.fencing_token,
+                "issued_epoch_s": explicit_lease_record.issued_epoch_s,
+                "expires_epoch_s": explicit_lease_record.expires_epoch_s,
+                "state": "ACTIVE",
+                "auto_acquired": False,
+            }
+        elif not env:
+            try:
+                _, pol_sha = load_policy()
+            except Exception:
+                pol_sha = "0" * 64
+            intent_sha = hashlib.sha256(
+                canon(
+                    {
+                        "task_id": task_id,
+                        "name": name,
+                        "argv": [str(tok) for tok in argv],
+                        "cwd": str(cwd),
+                    }
+                ).encode("utf-8")
+            ).hexdigest()
+            grant_sha = hashlib.sha256(f"{origin}:{task_id}:{name}".encode("utf-8")).hexdigest()
+            worktree_str = str(Path(cwd).expanduser().resolve())
+            if not worktree_str.startswith("/") or worktree_str == "/":
+                worktree_str = str(self.coord.state_root)
+            ttl_s = max(60, int(effective_timeout) + 60)
+            substrate = "termux" if os.environ.get("TERMUX_VERSION") else "wsl2"
+            try:
+                acq = active_store.acquire(
+                    task_id=f"wp:{task_id}:{name}",
+                    worker_id=f"wp-{agent or 'worker'}-{os.getpid()}-{int(time.time() * 1000)}",
+                    agent_id=str(agent or "work-package-worker"),
+                    node="beta",
+                    substrate=substrate,
+                    source_revision="UNKNOWN",
+                    policy_sha256=pol_sha if re.fullmatch(r"[0-9a-f]{64}", pol_sha) else ("0" * 64),
+                    grant_digest=grant_sha,
+                    intent_digest=intent_sha,
+                    worktree=worktree_str,
+                    ttl_s=ttl_s,
+                    now_epoch_s=now_epoch_s,
+                )["record"]
+                active_lease_id = str(acq["lease_id"])
+                active_fencing_token = int(acq["fencing_token"])
+                auto_acquired = True
+                receipt["lease"] = {
+                    "lease_id": active_lease_id,
+                    "fencing_token": active_fencing_token,
+                    "issued_epoch_s": int(acq["issued_epoch_s"]),
+                    "expires_epoch_s": int(acq["expires_epoch_s"]),
+                    "state": "ACTIVE",
+                    "auto_acquired": True,
+                }
+            except LeaseError as exc:
+                auto_lease_denied = f"LEASE_DENIED: {exc}"
+                receipt["lease"] = {
+                    "lease_id": None,
+                    "fencing_token": None,
+                    "state": "LEASE_DENIED",
+                    "reason": str(exc),
+                    "auto_acquired": True,
+                }
 
         def start(t: Dict[str, Any], wp: Dict[str, Any]) -> None:
             held = wp.get("claim")
@@ -247,7 +346,17 @@ class WorkPackageRegistry:
                 if op.get("name") == name and op.get("status") == "STARTED" and _pid_alive(int(op.get("pid", 0))):
                     raise WorkPackageError(f"operation {name!r} is already running (pid {op['pid']})")
             wp["operations"] = list(wp.get("operations") or []) + [receipt]
-        self._mutate(task_id, start)
+        try:
+            self._mutate(task_id, start)
+        except BaseException:
+            if auto_acquired and active_lease_id is not None:
+                try:
+                    active_store.cancel(
+                        active_lease_id, reason="operation refused before start", now_epoch_s=now_epoch_s
+                    )
+                except Exception:
+                    pass
+            raise
 
         def finish(result: Dict[str, Any]) -> None:
             def mut(t: Dict[str, Any], wp: Dict[str, Any]) -> None:
@@ -274,26 +383,33 @@ class WorkPackageRegistry:
         t0 = time.monotonic()
         lease_ctx = None
         kernel_result = None
-        failure: Optional[str] = None
-        try:
-            if lease_workload:
-                lease_ctx = ResourceLeaseManager(osiris_home=self.coord.state_root).lease(
-                    lease_workload, holder=f"{task_id}:{name}", ttl_seconds=effective_timeout + 300)
-                lease_ctx.__enter__()
-            kernel_result = kernel_run(
-                CommandRequest(argv=tuple(str(token) for token in argv), cwd=str(cwd),
-                               origin=origin, timeout_s=effective_timeout, root=str(cwd)),
-                confirm=confirm,
-                journal=self.exec_journal,
-                artifacts_dir=self.artifacts_dir,
-            )
-        except ResearchOpsError as exc:
-            failure = f"LEASE_DENIED: {exc}"
-        except Exception as exc:  # noqa: BLE001 - a terminal receipt is mandatory
-            failure = f"ERROR: {type(exc).__name__}: {str(exc)[:200]}"
-        finally:
-            if lease_ctx is not None:
-                lease_ctx.__exit__(None, None, None)
+        failure: Optional[str] = auto_lease_denied
+        if failure is None:
+            try:
+                if active_lease_id is not None and active_fencing_token is not None:
+                    active_store.check_writer(
+                        active_lease_id, fencing_token=active_fencing_token, now_epoch_s=now_epoch_s
+                    )
+                if lease_workload:
+                    lease_ctx = ResourceLeaseManager(osiris_home=self.coord.state_root).lease(
+                        lease_workload, holder=f"{task_id}:{name}", ttl_seconds=effective_timeout + 300)
+                    lease_ctx.__enter__()
+                kernel_result = kernel_run(
+                    CommandRequest(argv=tuple(str(token) for token in argv), cwd=str(cwd),
+                                   origin=origin, timeout_s=effective_timeout, root=str(cwd)),
+                    confirm=confirm,
+                    journal=self.exec_journal,
+                    artifacts_dir=self.artifacts_dir,
+                )
+            except ResearchOpsError as exc:
+                failure = f"LEASE_DENIED: {exc}"
+            except LeaseError as exc:
+                failure = f"LEASE_DENIED: {exc}"
+            except Exception as exc:  # noqa: BLE001 - a terminal receipt is mandatory
+                failure = f"ERROR: {type(exc).__name__}: {str(exc)[:200]}"
+            finally:
+                if lease_ctx is not None:
+                    lease_ctx.__exit__(None, None, None)
 
         if failure is not None:
             outcome, exit_code = ("LEASE_DENIED" if failure.startswith("LEASE_DENIED") else "ERROR"), None
@@ -338,23 +454,85 @@ class WorkPackageRegistry:
 
         log_path.write_text(log_text, encoding="utf-8")
         data = log_path.read_bytes()
-        result = {
+        log_sha = hashlib.sha256(data).hexdigest()
+
+        lease_meta = dict(receipt.get("lease") or {})
+        if active_lease_id is not None and active_fencing_token is not None:
+            try:
+                active_store.check_writer(
+                    active_lease_id, fencing_token=active_fencing_token, now_epoch_s=now_epoch_s
+                )
+            except LeaseError as lease_exc:
+                if lease_exc.code == "LEASE_EXPIRED":
+                    try:
+                        active_store.recover(now_epoch_s=now_epoch_s)
+                    except Exception:
+                        pass
+                outcome = "UNKNOWN"
+                lease_meta.update(
+                    {
+                        "state": "UNKNOWN",
+                        "violation_code": lease_exc.code,
+                        "reason": lease_exc.message,
+                    }
+                )
+            else:
+                if auto_acquired:
+                    lease_outcome = (
+                        "VERIFIED"
+                        if outcome == "PASSED"
+                        else ("CANCELLED" if outcome == "DENIED" else "FAILED")
+                    )
+                    ev_sha = str(kernel_meta.get("artifact_sha256") or log_sha)
+                    if not re.fullmatch(r"[0-9a-f]{64}", ev_sha):
+                        ev_sha = log_sha
+                    try:
+                        active_store.complete(
+                            active_lease_id,
+                            fencing_token=active_fencing_token,
+                            outcome=lease_outcome,
+                            evidence_sha256=ev_sha,
+                            now_epoch_s=now_epoch_s,
+                        )
+                        lease_meta.update({"state": "RELEASED", "outcome": lease_outcome})
+                    except LeaseError as lease_exc:
+                        outcome = "UNKNOWN"
+                        lease_meta.update(
+                            {
+                                "state": "UNKNOWN",
+                                "violation_code": lease_exc.code,
+                                "reason": lease_exc.message,
+                            }
+                        )
+                else:
+                    lease_meta.update({"state": "ACTIVE", "verified": outcome == "PASSED"})
+
+        result: Dict[str, Any] = {
             "status": outcome, "exit_code": exit_code, "finished_utc": _utc_now(),
             "duration_s": round(time.monotonic() - t0, 1),
-            "log_sha256": hashlib.sha256(data).hexdigest(),
+            "log_sha256": log_sha,
             "pytest": pytest_counts(log_text[-20000:]),
             "kernel": kernel_meta,
         }
+        if lease_meta:
+            result["lease"] = lease_meta
         if failure is not None:
             result["denied_reason" if outcome == "LEASE_DENIED" else "error"] = failure
         finish(result)
         return {**receipt, **result}
 
     def reconcile(self, task_id: str, worktree: Optional[Path] = None) -> Dict[str, Any]:
-        """Mark dead STARTED operations INTERRUPTED and record a fresh git observation."""
+        """Mark dead STARTED operations INTERRUPTED, transition their orphan LeaseStore entries
+        into RECONCILING, and record a fresh git observation."""
+        orphan_lease_ids: List[str] = []
+
         def mut(t: Dict[str, Any], wp: Dict[str, Any]) -> None:
             for op in wp.get("operations") or []:
                 if op.get("status") == "STARTED" and not _pid_alive(int(op.get("pid", 0))):
+                    lid = (op.get("lease") or {}).get("lease_id")
+                    if isinstance(lid, str) and lid:
+                        orphan_lease_ids.append(lid)
+                        op["lease"] = {**dict(op.get("lease") or {}), "state": "RECONCILING"}
                     op.update({"status": "INTERRUPTED", "exit_code": None, "finished_utc": None,
                                "noted_utc": _utc_now()})
             wt = worktree or (Path(wp["worktree"]) if wp.get("worktree") else None)
@@ -363,7 +541,25 @@ class WorkPackageRegistry:
                 wp["observations"] = (list(wp.get("observations") or []) + [obs])[-20:]
                 if obs.get("head_sha"):
                     wp["head_sha"] = obs["head_sha"]
-        return self._mutate(task_id, mut)
+        updated = self._mutate(task_id, mut)
+        if orphan_lease_ids:
+            now = int(time.time())
+            def _recover_orphans(records: List[Dict[str, Any]]) -> None:
+                for idx, item in enumerate(records):
+                    if item.get("lease_id") in orphan_lease_ids and item.get("state") == "ACTIVE":
+                        rec = LeaseRecord.from_dict(item)
+                        lost = on_lease_loss(
+                            rec,
+                            now_epoch_s=max(now, rec.issued_epoch_s + 1),
+                            effects_uncertain=True,
+                            reconciliation_available=True,
+                        )
+                        records[idx] = lost.to_dict()
+            try:
+                self.lease_store._mutate(_recover_orphans)
+            except Exception:
+                pass
+        return updated
 
 
     # ------------------------------------------------------------------ durable execution (S118 P1)
