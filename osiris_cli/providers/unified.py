@@ -30,7 +30,13 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence
 
 from .base import BaseModelProvider, FinishReason, Message, ProviderRequest, ProviderResponse
-from .openai_compat import KNOWN_ENDPOINTS, LOCAL_ENDPOINTS, OpenAICompatProvider, is_on_device_url, local_base_url
+from .openai_compat import (
+    KNOWN_ENDPOINTS,
+    LOCAL_ENDPOINTS,
+    OpenAICompatProvider,
+    is_on_device_url,
+    local_base_url,
+)
 from .schema_guard import check_schema, parse_json_text, validate
 from .tool_shim import ToolCall, ToolCallError, ToolSpec, normalize, validate_calls, wire_tools
 
@@ -136,6 +142,31 @@ class _Rejected(Exception):
 class UnifiedClient:
     def __init__(self, factory: Optional[Callable[[str, str], BaseModelProvider]] = None) -> None:
         self._factory = factory or default_provider
+
+    @classmethod
+    def from_broker(cls, broker: Any, *,
+                    scopes: Optional[Mapping[str, str]] = None) -> "UnifiedClient":
+        """Build providers with only the credentials allowed for each adapter scope.
+
+        ``broker`` is a ``CredentialBroker``-shaped object exposing ``child_env(scope)``.
+        No global environment is inherited by the cloud providers.
+        """
+        mapping = dict(scopes or {"openai": "openai", "mistral": "mistral", "qwen": "qwen",
+                                  "nvidia": "nvidia", "gemini": "gemini"})
+
+        def factory(name: str, model: str) -> BaseModelProvider:
+            flavor_of(name)
+            if name == "ollama":
+                from .ollama_compat import OllamaCompatibilityProvider
+                return OllamaCompatibilityProvider(model=model)
+            if name == "gemini":
+                from .gemini_gateway_provider import GeminiGatewayProvider
+                return GeminiGatewayProvider(model=model, env=broker.child_env(mapping["gemini"]))
+            if name in mapping:
+                return OpenAICompatProvider(name, model=model, env=broker.child_env(mapping[name]))
+            return default_provider(name, model)
+
+        return cls(factory=factory)
 
     def _prepare(self, request: ProviderRequest, target: Target, tools: Sequence[ToolSpec],
                  schema: Optional[Mapping[str, Any]]) -> ProviderRequest:

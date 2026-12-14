@@ -80,17 +80,23 @@ def is_on_device_url(url: str) -> bool:
 
 class OpenAICompatProvider(BaseModelProvider):
     def __init__(self, name: str = "openai", base_url: Optional[str] = None, key_env: Optional[str] = None,
-                 model: Optional[str] = None, key_required: Optional[bool] = None, **_ignored: Any) -> None:
+                 model: Optional[str] = None, key_required: Optional[bool] = None,
+                 env: Optional[Mapping[str, str]] = None, **_ignored: Any) -> None:
         known = KNOWN_ENDPOINTS.get(name, {})
         local = LOCAL_ENDPOINTS.get(name)
         self.name = name
-        default_url = local_base_url(name) if local else known.get("base_url", "")
-        self.base_url = (base_url or os.environ.get(f"OSIRIS_{name.upper()}_BASE_URL") or default_url).rstrip("/")
+        self._env: Optional[Dict[str, str]] = dict(env) if env is not None else None
+        default_url = local_base_url(name, self._env) if local else known.get("base_url", "")
+        self.base_url = (base_url or self._get(f"OSIRIS_{name.upper()}_BASE_URL") or default_url).rstrip("/")
         self.key_env = key_env or (local or known).get("key_env", f"{name.upper()}_API_KEY")
         self.key_required = (local is None) if key_required is None else key_required
         self.json_mode = known.get("json_mode", "json_schema")
-        self.model = model or os.environ.get(f"OSIRIS_{name.upper()}_MODEL") or ""
+        self.model = model or self._get(f"OSIRIS_{name.upper()}_MODEL") or ""
         self._cancelled: set = set()
+
+    def _get(self, name: str, default: str = "") -> str:
+        source = self._env if self._env is not None else os.environ
+        return (source.get(name, default) or default)
 
     @property
     def placement(self) -> str:
@@ -98,11 +104,11 @@ class OpenAICompatProvider(BaseModelProvider):
 
     @property
     def configured(self) -> bool:
-        return bool(self.base_url and (os.environ.get(self.key_env, "").strip() or not self.key_required))
+        return bool(self.base_url and (self._get(self.key_env).strip() or not self.key_required))
 
     def _request(self, path: str, body: Optional[dict] = None, timeout: float = 30.0):
         headers = {"Content-Type": "application/json", "User-Agent": "osiris-cli"}
-        key = os.environ.get(self.key_env, "").strip()
+        key = self._get(self.key_env).strip()
         if key:
             headers["Authorization"] = f"Bearer {key}"
         data = json.dumps(body).encode() if body is not None else None
@@ -119,7 +125,7 @@ class OpenAICompatProvider(BaseModelProvider):
     def health(self) -> ProviderHealth:
         if not self.base_url:
             return ProviderHealth(HealthStatus.NOT_CONFIGURED, False, self.name, message="no base_url")
-        if self.key_required and not os.environ.get(self.key_env, "").strip():
+        if self.key_required and not self._get(self.key_env).strip():
             return ProviderHealth(HealthStatus.NOT_CONFIGURED, False, self.name,
                                   message=f"{self.key_env} is not set")
         t0 = time.monotonic()
