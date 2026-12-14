@@ -118,6 +118,22 @@ def test_symlink_straight_to_gnu_prefixed_rm_is_treated_as_rm(tmp_path, monkeypa
     assert cls.tier == "MUTATE"
 
 
+def test_termux_and_android_system_dirs_preserve_read_tier_for_multicall_coreutils(tmp_path, monkeypatch):
+    assert "/data/data/com.termux/files/usr/bin/" in exec_policy._SYSTEM_DIRS
+    assert "/system/bin/" in exec_policy._SYSTEM_DIRS
+    termux_bin = tmp_path / "termux_usr_bin"
+    termux_bin.mkdir()
+    coreutils = termux_bin / "coreutils"
+    coreutils.write_text("#!/bin/sh\n")
+    coreutils.chmod(0o755)
+    (termux_bin / "ls").symlink_to("coreutils")
+    monkeypatch.setattr(exec_policy, "_SYSTEM_DIRS", (str(termux_bin) + os.sep,))
+    monkeypatch.setenv("PATH", str(termux_bin))
+    cls = classify(_req(["ls", "-la"], "model", tmp_path))
+    assert cls.tier == "READ"
+    assert cls.decision == "ALLOW"
+
+
 def test_cwd_outside_root_is_denied(tmp_path):
     root = tmp_path / "root"
     outside = tmp_path / "outside"
