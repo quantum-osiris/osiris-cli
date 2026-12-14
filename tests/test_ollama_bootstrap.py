@@ -32,8 +32,12 @@ def test_remote_endpoint_is_not_started(monkeypatch):
     assert "remote endpoint" in ob.ensure_ollama("http://10.0.0.5:11434")[0]
 
 
-def test_autostart_and_pull_flow(monkeypatch, tmp_path):
+def test_autostart_never_pulls_without_operator(monkeypatch, tmp_path):
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    # Hermetic against an operator shell that exports restrictive acquisition config:
+    # ambient OSIRIS_OLLAMA_AUTOSTART=0 must not change what this test exercises.
+    monkeypatch.delenv("OSIRIS_OLLAMA_AUTOSTART", raising=False)
+    monkeypatch.delenv("OSIRIS_OLLAMA_AUTOPULL", raising=False)
     monkeypatch.setenv("OSIRIS_HOME", str(tmp_path))
     monkeypatch.setenv("OSIRIS_OLLAMA_MODELS", "gemma3:1b,qwen3:8b")
     state = {"up": False}
@@ -44,13 +48,13 @@ def test_autostart_and_pull_flow(monkeypatch, tmp_path):
         return "started"
     monkeypatch.setattr(ob, "start_server", fake_start)
     monkeypatch.setattr(ob, "installed_models", lambda base, timeout=3.0: ["gemma3:1b"])
-    pulled = []
-    monkeypatch.setattr(ob, "spawn_puller", lambda models: pulled.extend(models) or "pulling")
+    monkeypatch.setattr(ob, "spawn_puller",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("auto-pulled")))
     notes = ob.ensure_ollama("http://127.0.0.1:11434")
     assert notes[0] == "started"
     assert "1/2 models installed" in notes[1]
-    assert notes[2] == "pulling"
-    assert pulled == ["qwen3:8b"]
+    assert "model acquisition disabled" in notes[2]
+    assert "qwen3:8b" in notes[2] and "--authorize-download" in notes[2]
 
 
 def test_reexec_with_live_puller_still_reports(monkeypatch, tmp_path):
@@ -64,7 +68,7 @@ def test_reexec_with_live_puller_still_reports(monkeypatch, tmp_path):
     monkeypatch.setattr(ob, "spawn_puller", lambda m: (_ for _ in ()).throw(AssertionError("respawned")))
     notes = ob.ensure_ollama("http://127.0.0.1:11434")
     assert "0/2 models installed" in notes[0]
-    assert "still pulling" in notes[1] and "4242" in notes[1]
+    assert "operator-authorized pull in progress" in notes[1] and "4242" in notes[1]
 
 
 def test_all_installed_reports_count(monkeypatch, tmp_path):
@@ -84,7 +88,7 @@ def test_status_only_never_spawns(monkeypatch, tmp_path):
     monkeypatch.setattr(ob, "_puller_pid", lambda: None)
     monkeypatch.setattr(ob, "spawn_puller", lambda m: (_ for _ in ()).throw(AssertionError("spawned")))
     notes = ob.ensure_ollama("http://127.0.0.1:11434", spawn=False)
-    assert "not installed yet: gemma3:1b" in notes[-1]
+    assert "model acquisition disabled: gemma3:1b" in notes[-1]
 
 
 def test_plan_pull_fits_a_phone():
