@@ -39,11 +39,15 @@ def graph(eng, tmp_path):
     )
 
 
-def lease(store, *, task="graph-task", now=1000):
+def lease(store, created, *, task=None, policy=None, intent=None, worktree=None, worker="worker-1", now=1000):
+    node = created["graph"]["nodes"][0]
     return store.acquire(
-        task_id=task, worker_id="worker-1", agent_id="agent-1", node="beta", substrate="wsl2",
-        source_revision=REV, policy_sha256=H, grant_digest="b" * 64, intent_digest="c" * 64,
-        worktree=str(store.root / "work"), ttl_s=300, spawn_budget=1, now_epoch_s=now,
+        task_id=task or created["graph"]["graph_id"], worker_id=worker, agent_id="agent-1",
+        node="beta", substrate="wsl2", source_revision=REV,
+        policy_sha256=policy or node["policy_sha256"], grant_digest="b" * 64,
+        intent_digest=intent or node["action_digest"],
+        worktree=worktree or created["graph"]["workdir"], ttl_s=300, spawn_budget=1,
+        now_epoch_s=now,
     )["record"]
 
 
@@ -51,7 +55,7 @@ def test_a_leased_execution_writes_1_1_receipts_and_verifies(tmp_path):
     eng = engine(tmp_path)
     created = graph(eng, tmp_path)
     store = LeaseStore(tmp_path / "home")
-    acquired = lease(store)
+    acquired = lease(store, created)
     result = eng.execute_node(
         created["graph"]["graph_id"], "node-1",
         lease_store=store, lease_id=acquired["lease_id"], fencing_token=1, now_epoch_s=1000,
@@ -74,7 +78,7 @@ def test_a_stale_lease_is_refused_before_the_node_runs(tmp_path):
     eng = engine(tmp_path)
     created = graph(eng, tmp_path)
     store = LeaseStore(tmp_path / "home")
-    acquired = lease(store)
+    acquired = lease(store, created)
     store.transfer(acquired["lease_id"], new_token=2, worker_id="worker-2", agent_id="agent-2",
                    now_epoch_s=1000)
     with pytest.raises(LeaseError) as exc:
@@ -85,6 +89,65 @@ def test_a_stale_lease_is_refused_before_the_node_runs(tmp_path):
     assert exc.value.code == "STALE_FENCING_TOKEN"
     current = eng.get_graph(created["graph"]["graph_id"])["graph"]["nodes"][0]
     assert current["state"] == "AUTHORIZED"
+
+
+def test_a_lease_from_another_task_is_refused(tmp_path):
+    eng = engine(tmp_path)
+    created = graph(eng, tmp_path)
+    store = LeaseStore(tmp_path / "home")
+    foreign = lease(store, created, task="graph-000000000000")
+    with pytest.raises(TaskGraphError) as exc:
+        eng.execute_node(
+            created["graph"]["graph_id"], "node-1",
+            lease_store=store, lease_id=foreign["lease_id"], fencing_token=1, now_epoch_s=1000,
+        )
+    assert exc.value.code == "LEASE_TASK_MISMATCH"
+    assert eng.get_graph(created["graph"]["graph_id"])["graph"]["nodes"][0]["state"] == "AUTHORIZED"
+
+
+def test_a_lease_for_a_different_action_or_policy_is_refused(tmp_path):
+    eng = engine(tmp_path)
+    created = graph(eng, tmp_path)
+    store = LeaseStore(tmp_path / "home")
+    wrong_intent = lease(store, created, intent="d" * 64)
+    with pytest.raises(TaskGraphError) as exc:
+        eng.execute_node(created["graph"]["graph_id"], "node-1",
+                         lease_store=store, lease_id=wrong_intent["lease_id"],
+                         fencing_token=wrong_intent["fencing_token"], now_epoch_s=1000)
+    assert exc.value.code == "LEASE_INTENT_MISMATCH"
+    store.cancel(wrong_intent["lease_id"], reason="test: replace with wrong-policy lease", now_epoch_s=1000)
+    wrong_policy = lease(store, created, policy="e" * 64, now=1001)
+    with pytest.raises(TaskGraphError) as exc:
+        eng.execute_node(created["graph"]["graph_id"], "node-1",
+                         lease_store=store, lease_id=wrong_policy["lease_id"],
+                         fencing_token=wrong_policy["fencing_token"], now_epoch_s=1001)
+    assert exc.value.code == "LEASE_POLICY_MISMATCH"
+    assert eng.get_graph(created["graph"]["graph_id"])["graph"]["nodes"][0]["state"] == "AUTHORIZED"
+
+
+def test_a_lease_for_another_workspace_is_refused(tmp_path):
+    eng = engine(tmp_path)
+    created = graph(eng, tmp_path)
+    store = LeaseStore(tmp_path / "home")
+    foreign = lease(store, created, worktree=str(tmp_path / "elsewhere"))
+    with pytest.raises(TaskGraphError) as exc:
+        eng.execute_node(created["graph"]["graph_id"], "node-1",
+                         lease_store=store, lease_id=foreign["lease_id"],
+                         fencing_token=foreign["fencing_token"], now_epoch_s=1000)
+    assert exc.value.code == "LEASE_WORKTREE_MISMATCH"
+
+
+def test_an_engine_that_requires_leases_refuses_an_unleased_node(tmp_path):
+    eng = TaskGraphEngine(
+        graphs_dir=tmp_path / "graphs", receipts_path=tmp_path / "receipts.jsonl",
+        exec_journal_path=tmp_path / "exec.jsonl", artifacts_dir=tmp_path / "artifacts",
+        default_workdir=str(tmp_path), require_leases=True,
+    )
+    created = graph(eng, tmp_path)
+    with pytest.raises(TaskGraphError) as exc:
+        eng.execute_node(created["graph"]["graph_id"], "node-1", now_epoch_s=1000)
+    assert exc.value.code == "LEASE_REQUIRED"
+    assert eng.get_graph(created["graph"]["graph_id"])["graph"]["nodes"][0]["state"] == "AUTHORIZED"
 
 
 def test_historical_1_0_body_is_unchanged_and_has_no_lease_key():

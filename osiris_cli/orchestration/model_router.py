@@ -103,6 +103,69 @@ def parse_candidate(candidate: str) -> Tuple[str, Optional[str]]:
     raise ValueError(f"unknown route candidate {candidate!r}")
 
 
+class RoleNotAdmitted(ValueError):
+    """The advertisement does not admit this model to this engineering role."""
+
+
+def admit_role(advertisement: Any, role: str, *, runtime: str = "ollama",
+               now_epoch_s: Optional[int] = None) -> List[str]:
+    """Return the models admitted to one role, or raise before any inference call."""
+    from .role_qualification import ROLES
+
+    if role not in ROLES:
+        raise RoleNotAdmitted(f"unknown engineering role {role!r}")
+    now = int(time.time()) if now_epoch_s is None else int(now_epoch_s)
+    if getattr(advertisement, "expires_epoch_s", 0) <= now:
+        raise RoleNotAdmitted("capability advertisement has expired")
+    candidates: List[str] = []
+    for model in getattr(advertisement, "models", ()):
+        if role in getattr(model, "capabilities", ()):
+            candidate = f"{runtime}:{model.model}"
+            if candidate not in candidates:
+                candidates.append(candidate)
+    if not candidates:
+        raise RoleNotAdmitted(f"no model is qualified for {role!r}")
+    return candidates
+
+
+def routes_from_advertisement(advertisement: Any, *, runtime: str = "ollama",
+                              now_epoch_s: Optional[int] = None) -> Dict[str, List[str]]:
+    """Turn signed role evidence into the existing per-role candidate table.
+
+    Expired advertisements and unqualified models contribute nothing. Roles keep the
+    qualification spelling, uppercased, so ``code_generation`` becomes ``CODE_GENERATION``.
+    """
+    now = int(time.time()) if now_epoch_s is None else int(now_epoch_s)
+    if getattr(advertisement, "expires_epoch_s", 0) <= now:
+        raise ValueError("capability advertisement has expired")
+    routes: Dict[str, List[str]] = {}
+    from .role_qualification import ROLES
+
+    for model in getattr(advertisement, "models", ()):
+        # ``qualified`` is the overall threshold; the role list is the per-role evidence.
+        for role in getattr(model, "capabilities", ()):
+            if role not in ROLES:
+                continue
+            key = str(role).upper()
+            candidate = f"{runtime}:{model.model}"
+            routes.setdefault(key, [])
+            if candidate not in routes[key]:
+                routes[key].append(candidate)
+    return routes
+
+
+def routes_from_registry(registry_root: Optional[str] = None, *, node: str = "node-beta",
+                         runtime: str = "ollama",
+                         now_epoch_s: Optional[int] = None) -> Dict[str, List[str]]:
+    from ..capability_registry import CapabilityRegistry
+
+    registry = CapabilityRegistry(registry_root)
+    advertisement = registry.latest(node)
+    if advertisement is None:
+        raise ValueError(f"no capability advertisement for {node}")
+    return routes_from_advertisement(advertisement, runtime=runtime, now_epoch_s=now_epoch_s)
+
+
 def ollama_installed(host: Optional[str] = None, timeout: float = 3.0) -> Dict[str, str]:
     """Installed Ollama models, name -> digest. Raises when the service does not answer."""
     from ..providers.ollama_compat import OllamaCompatibilityProvider, ollama_base_url
