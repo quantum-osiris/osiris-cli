@@ -118,7 +118,7 @@ class Domain:
 
 DOMAIN_CATALOG: Tuple[Domain, ...] = (
     Domain("cli", "osiris-cli",
-           r"\b(osiris-cli|osiris_cli|cli|repl|console|command|runtime|pipeline|layer|intent|task|exec kernel|kernel)\b",
+           r"\b(osiris-cli|osiris_cli|cli|repl|console|command|runtime|pipeline|layer|intent|task|task_protocol|exec kernel|kernel|python|pytest|module|function|\.py)\b",
            "python3 -m pytest -q -p no:cacheprovider tests/"),
     Domain("governance", "osiris-governance",
            r"\b(osiris-governance|governance|policy|grant|receipt|rfc ?8785|canonical|hash chain|approval|sys-02|inv-13)\b",
@@ -1133,3 +1133,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         sys.stderr.write(f"REFUSED {exc.code}: {exc.message}\n")
         return 2
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

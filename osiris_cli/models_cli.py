@@ -596,6 +596,18 @@ def _parser() -> argparse.ArgumentParser:
     b.add_argument("model")
     b.add_argument("--prompt", default="Reply with the single word: ready")
     common(b)
+    q = m.add_parser("qualify", help="deterministic engineering-role qualification for one local model")
+    q.add_argument("--model", required=True)
+    q.add_argument("--role", action="append", default=[])
+    q.add_argument("--timeout", type=float, default=180.0)
+    q.add_argument("--node", default="")
+    q.add_argument("--digest", default="")
+    q.add_argument("--out", default="")
+    common(q)
+    mr = m.add_parser("routes", help="per-role route table derived from a signed advertisement")
+    mr.add_argument("--node", default="node-beta")
+    mr.add_argument("--out", default="")
+    common(mr)
 
     # 3. providers
     pv = sub.add_parser("providers", help="provider status").add_subparsers(dest="action", required=True)
@@ -640,6 +652,55 @@ def _parser() -> argparse.ArgumentParser:
     sbs = sb.add_parser("status", help="report dual-substrate status and workload placement")
     sbs.add_argument("--task", default="Run local workstation verification suite")
     common(sbs)
+
+    # 7b. nodes / tasks / leases / receipts / memory / engineering
+    nd = sub.add_parser("nodes", help="verified dual-substrate capability advertisements").add_subparsers(dest="action", required=True)
+    common(nd.add_parser("list", help="latest signed advertisement per node"))
+    tk = sub.add_parser("tasks", help="task graphs, node states and receipt-chain validity").add_subparsers(dest="action", required=True)
+    common(tk.add_parser("list", help="list task graphs and verify the receipt chain"))
+    for name in ("show", "verify"):
+        t = tk.add_parser(name, help="inspect one graph and verify its chain")
+        t.add_argument("graph_id")
+        common(t)
+    lz = sub.add_parser("leases", help="execution leases and fencing tokens").add_subparsers(dest="action", required=True)
+    common(lz.add_parser("list", help="list leases"))
+    rp = sub.add_parser("receipts", help="task receipt ledger").add_subparsers(dest="action", required=True)
+    common(rp.add_parser("list", help="recent receipts and chain validity"))
+    common(rp.add_parser("verify", help="verify the full receipt chain"))
+    mm = sub.add_parser("memory", help="content-addressed memory manifests and transfer plans").add_subparsers(dest="action", required=True)
+    common(mm.add_parser("status", help="snapshot the canonical ledgers"))
+    md = mm.add_parser("diff", help="one-way transfer plan; divergent chains are conflicts, never merged")
+    md.add_argument("--left", required=True)
+    md.add_argument("--right", required=True)
+    md.add_argument("--out", required=True)
+    common(md)
+    en = sub.add_parser("engineering", help="natural-language engineering intake and execution").add_subparsers(dest="action", required=True)
+    ep = en.add_parser("plan", help="compile an objective into a bounded proposal; executes nothing")
+    ep.add_argument("objective")
+    ep.add_argument("--workdir", default=None)
+    common(ep)
+    er = en.add_parser("run", help="model proposal -> authorized apply -> tests -> evidence")
+    er.add_argument("objective")
+    er.add_argument("--workspace", default=None)
+    er.add_argument("--target", required=True, help="relative path of the one Python file to change")
+    er.add_argument("--test", required=True, help="failing test command, e.g. 'python -m pytest -q test_x.py'")
+    er.add_argument("--authorize", required=True, help="explicit authorization id recorded in the evidence")
+    er.add_argument("--focus", default=None, help="optional function name to bound the model context")
+    er.add_argument("--model", default=None, help="require a specific role-qualified model")
+    er.add_argument("--timeout", type=float, default=300.0)
+    er.add_argument("--registry-root", default=None)
+    common(er)
+    es = en.add_parser("status", help="show a run's state and evidence")
+    es.add_argument("run_id")
+    common(es)
+    ev = en.add_parser("verify", help="re-run the recorded test and compare the post-image digest")
+    ev.add_argument("run_id")
+    ev.add_argument("--timeout", type=float, default=300.0)
+    common(ev)
+    ec = en.add_parser("cancel", help="mark a run cancelled")
+    ec.add_argument("run_id")
+    ec.add_argument("--reason", default="operator cancelled")
+    common(ec)
 
     # 8. research
     rs = sub.add_parser("research", help="scientific literature search and evidence verification").add_subparsers(dest="action", required=True)
@@ -792,6 +853,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     except SystemExit as exc:
         return int(exc.code or 0)
     j = getattr(args, "json", False)
+
+    if args.group in ("nodes", "tasks", "leases", "receipts", "memory", "engineering") or \
+            (args.group == "models" and getattr(args, "action", "") in ("qualify", "routes")):
+        from osiris_cli import engineering_cli
+        try:
+            code, payload, text = engineering_cli.dispatch(args)
+        except (ValueError, OSError, json.JSONDecodeError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_USAGE
+        _emit(payload, j, text)
+        return code
 
     if args.group == "providers" and args.action == "env":
         from osiris_cli.providers.unified import env_discovery
