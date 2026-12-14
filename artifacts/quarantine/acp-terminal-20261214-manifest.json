@@ -1,0 +1,85 @@
+{
+  "created_epoch_s": 1797261337,
+  "deletion": "none; originals were moved, not removed",
+  "files": [
+    {
+      "bytes": 1060,
+      "original_path": "osiris_cli/acp/terminal/__init__.py",
+      "sha256": "59a50ee9d3be0b9a59d91c215ea071c904ec19559335da57e2b61c8007d006ce"
+    },
+    {
+      "bytes": 2934,
+      "original_path": "osiris_cli/acp/terminal/__main__.py",
+      "sha256": "e8201b52939965f6a991c24ce8204d7dbbb7ddbedbadac97883abedbb33a0c4d"
+    },
+    {
+      "bytes": 21752,
+      "original_path": "osiris_cli/acp/terminal/bench.py",
+      "sha256": "41c8d06581ae376ec922263717b9e0dbfecf849475ea8d91cf2b875689b8b3fb"
+    },
+    {
+      "bytes": 8814,
+      "original_path": "osiris_cli/acp/terminal/context.py",
+      "sha256": "a2e091bdade7a9b66683a977f047c24736a4fe283c0612bf4ec6cf9e81b65a7d"
+    },
+    {
+      "bytes": 40344,
+      "original_path": "osiris_cli/acp/terminal/engine.py",
+      "sha256": "37685a09850acf98e69ff7e4b369a7002ddf37d1e9094e5e7f4cda8d51609219"
+    },
+    {
+      "bytes": 3911,
+      "original_path": "osiris_cli/acp/terminal/grounding.py",
+      "sha256": "de8552f9827912ecce4a60fafbeb3ca668b37e9fc49ec41397c9c5ef18f3bee2"
+    },
+    {
+      "bytes": 23510,
+      "original_path": "osiris_cli/acp/terminal/intent.py",
+      "sha256": "8f5c0be9831cdba5cc5facebc536d65d013706d7f3b0ae24ad30bb7e3bb1eb14"
+    },
+    {
+      "bytes": 14358,
+      "original_path": "osiris_cli/acp/terminal/mcp_client.py",
+      "sha256": "c2c113f481a6e066dede1dce4b0d3ea9bfd3b87029bbaf6339bcd34e43e80034"
+    },
+    {
+      "bytes": 32683,
+      "original_path": "osiris_cli/acp/terminal/organism.py",
+      "sha256": "e7b6ea37c173fc8edb910e669e3efa2094d8c6328a8109bdc46ae65e21212ed3"
+    },
+    {
+      "bytes": 10312,
+      "original_path": "osiris_cli/acp/terminal/policy.py",
+      "sha256": "779b2b6c2a684e539e83d55f5206d887a323a8506e4c9f6886c8a244e316a2b8"
+    },
+    {
+      "bytes": 6700,
+      "original_path": "osiris_cli/acp/terminal/quantum_reference.md",
+      "sha256": "936bbd710d6c87df24263c18a7a2c55ac488da2cbcd00fc3f69d1a9b6b30b4ed"
+    },
+    {
+      "bytes": 7349,
+      "original_path": "osiris_cli/acp/terminal/routing.py",
+      "sha256": "da64ba3069cb0f78f26a80e7532bea65e0352a5df98203388fd4eb1034cd3385"
+    },
+    {
+      "bytes": 8519,
+      "original_path": "osiris_cli/acp/terminal/server.py",
+      "sha256": "b65bba658ce6731913eaa4fc5ce6e3ec9ee9db517a5b5be8c8c5bcf1ab78a289"
+    },
+    {
+      "bytes": 56060,
+      "original_path": "tests/test_acp_terminal.py",
+      "sha256": "e1012d00f8e0541854b68111c5b62a8fd795ba131ced03d80860b2d887c40d14"
+    }
+  ],
+  "reason": "stale ACP terminal feature removed on Node Beta; no active production imports",
+  "repo": "/data/data/com.termux/files/home/src/osiris-cli",
+  "restore": [
+    "verify this manifest and the archive SHA-256",
+    "copy each file back to its original_path under the repository root",
+    "restore only onto a source tree that still declares the ACP terminal entrypoint",
+    "run tests/test_acp_terminal.py after restoration"
+  ],
+  "schema": "osiris.stale-source-quarantine/v1"
+}

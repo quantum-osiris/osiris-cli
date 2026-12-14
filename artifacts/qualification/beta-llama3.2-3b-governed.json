@@ -1,0 +1,126 @@
+{
+  "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+  "evidence_sha256": "f5bf4a2d5701d781cb93d44a05f6f795c7eefb0f21448a78f859f1489a5782a7",
+  "failed_roles": [
+    "math",
+    "science"
+  ],
+  "host": "http://127.0.0.1:11434",
+  "memory": {
+    "size_bytes": 2324021902,
+    "size_vram_bytes": 2324021902
+  },
+  "model": "llama3.2:3b",
+  "node": "node-beta",
+  "observed_epoch_s": 1797259606,
+  "passed_roles": [
+    "intent",
+    "repo_analysis",
+    "architecture",
+    "code_generation",
+    "code_review",
+    "docs"
+  ],
+  "qualified": true,
+  "roles": [
+    {
+      "answer": "{\"label\": \"INSPECT\"}",
+      "detail": "label=INSPECT",
+      "eval_count": 8,
+      "eval_duration_ns": 0,
+      "latency_ms": 9526,
+      "load_duration_ns": 0,
+      "passed": true,
+      "prompt_eval_count": 75,
+      "role": "intent",
+      "tokens_per_s": 1
+    },
+    {
+      "answer": "A ZeroDivisionError exception occurs when the items is empty, because the function attempts to divide by zero, which is mathematically undefined.",
+      "detail": "A ZeroDivisionError exception occurs when the items is empty, because the function attempts to divide by zero, which is mathematically undefined.",
+      "eval_count": 29,
+      "eval_duration_ns": 0,
+      "latency_ms": 222,
+      "load_duration_ns": 0,
+      "passed": true,
+      "prompt_eval_count": 59,
+      "role": "repo_analysis",
+      "tokens_per_s": 131
+    },
+    {
+      "answer": "B",
+      "detail": "B",
+      "eval_count": 2,
+      "eval_duration_ns": 0,
+      "latency_ms": 44,
+      "load_duration_ns": 0,
+      "passed": true,
+      "prompt_eval_count": 74,
+      "role": "architecture",
+      "tokens_per_s": 45
+    },
+    {
+      "answer": "def add(a, b):\n    return a + b",
+      "detail": "add(2,3)=5",
+      "eval_count": 12,
+      "eval_duration_ns": 0,
+      "latency_ms": 99,
+      "load_duration_ns": 0,
+      "passed": true,
+      "prompt_eval_count": 48,
+      "role": "code_generation",
+      "tokens_per_s": 121
+    },
+    {
+      "answer": "The defect in the code is that it only checks the elements up to the second last index, instead of checking all elements in the list, because the range function in Python is exclusive of the end value.",
+      "detail": "The defect in the code is that it only checks the elements up to the second last index, instead of checking all elements in the list, because the range function",
+      "eval_count": 42,
+      "eval_duration_ns": 0,
+      "latency_ms": 295,
+      "load_duration_ns": 0,
+      "passed": true,
+      "prompt_eval_count": 69,
+      "role": "code_review",
+      "tokens_per_s": 142
+    },
+    {
+      "answer": "402",
+      "detail": "402",
+      "eval_count": 2,
+      "eval_duration_ns": 0,
+      "latency_ms": 64,
+      "load_duration_ns": 0,
+      "passed": false,
+      "prompt_eval_count": 42,
+      "role": "math",
+      "tokens_per_s": 31
+    },
+    {
+      "answer": "To find the horizontal range, we need to calculate the time it takes for the ball to reach the ground and then use that time to find the horizontal distance traveled.\n\nFirst, we need to find the vertical component of the initial velocity:\n\nv0y = v0 * sin(\u03b8) = 20 m/s * sin(30\u00b0) = 10 m/s\n\nNext, we can use the equation for the vertical motion:\n\ny = v0y * t - 0.5 * g * t^2\n\nSince the ball is thrown upwards, the final height (y) is 0, so we can set y = 0 and solve for t:\n\n0 = 10t - 0.5 * 9.81 * t^2\n\nRearranging",
+      "detail": "To find the horizontal range, we need to calculate the time it takes for the bal",
+      "eval_count": 160,
+      "eval_duration_ns": 0,
+      "latency_ms": 1094,
+      "load_duration_ns": 0,
+      "passed": false,
+      "prompt_eval_count": 63,
+      "role": "science",
+      "tokens_per_s": 146
+    },
+    {
+      "answer": "\"\"\"\nArgs:\n    width (float): The width of the rectangle.\n    height (float): The height of the rectangle.\n\nReturns:\n    float: The area of the rectangle.",
+      "detail": "\"\"\"\nArgs:\n    width (float): The width of the rectangle.\n    height (float): The height of the rectangle.\n\nReturns:\n    float: The area of the rectangle.",
+      "eval_count": 37,
+      "eval_duration_ns": 0,
+      "latency_ms": 285,
+      "load_duration_ns": 0,
+      "passed": true,
+      "prompt_eval_count": 50,
+      "role": "docs",
+      "tokens_per_s": 130
+    }
+  ],
+  "schema": "osiris.role-qualification/v1",
+  "threshold_roles": 6,
+  "total_latency_ms": 11629
+}

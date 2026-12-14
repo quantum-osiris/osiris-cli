@@ -1,0 +1,14 @@
+{
+  "out_dir": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/memory/restored",
+  "restored": [
+    {
+      "relative_path": "living/exchanges.jsonl",
+      "sha256": "97d157cf04c552a26b4c53ea6904a9eecc2f177756e5caa23f28ae39e67ad336"
+    },
+    {
+      "relative_path": "tasks/task_runs.jsonl",
+      "sha256": "1e92ac4c4e285575e27efcb993d42e70736b1d4e8cdd036d38749b310a40ad80"
+    }
+  ],
+  "schema": "osiris.memory-restore/v1"
+}

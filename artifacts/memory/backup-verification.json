@@ -1,0 +1,26 @@
+{
+  "authenticated_restore": true,
+  "backup": "~/.osiris/backups/beta-memory-20261214.osiris",
+  "backup_sha256": "02e750830497cea0bef6df41729b53bb659bcc2efa455deefba04e4cf5448c3b",
+  "files": [
+    {
+      "equal": true,
+      "path": "living/exchanges.jsonl",
+      "re_restore_sha256": "97d157cf04c552a26b4c53ea6904a9eecc2f177756e5caa23f28ae39e67ad336",
+      "recorded_restore_sha256": "97d157cf04c552a26b4c53ea6904a9eecc2f177756e5caa23f28ae39e67ad336"
+    },
+    {
+      "equal": true,
+      "path": "tasks/task_runs.jsonl",
+      "re_restore_sha256": "1e92ac4c4e285575e27efcb993d42e70736b1d4e8cdd036d38749b310a40ad80",
+      "recorded_restore_sha256": "1e92ac4c4e285575e27efcb993d42e70736b1d4e8cdd036d38749b310a40ad80"
+    }
+  ],
+  "note": "source task_runs advanced after the backup; restore integrity is checked against the recorded restore, not the later source",
+  "re_restore_matches_recorded": true,
+  "schema": "osiris.memory-backup-verification/v1",
+  "source_now": {
+    "living/exchanges.jsonl": "97d157cf04c552a26b4c53ea6904a9eecc2f177756e5caa23f28ae39e67ad336",
+    "tasks/task_runs.jsonl": "721059187cc86158f8cfd30edfbf7c97de4a829d0097f9291a0f20662afa88de"
+  }
+}

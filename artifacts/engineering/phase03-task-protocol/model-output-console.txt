@@ -1,0 +1,17 @@
+```diff
+--- osiris_cli/orchestration/task_protocol.py
++++ osiris_cli/orchestration/task_protocol.py
+@@ -123,6 +123,10 @@ def open_message(envelope: Mapping[str, Any], *, trusted_keys: Mapping[str, bytes],
+     try:
+         parsed = Envelope.from_dict(envelope)
+         verify_request(parsed, trusted_keys=trusted_keys, now_epoch_s=now_epoch_s, seen=seen)
++    except EdgeIPCError as exc:
++        raise TaskProtocolError(exc.code, exc.message) from None
++    try:
++        body = json.loads(parsed.body().decode("utf-8"))
++    except (ValueError, UnicodeDecodeError):
++        raise TaskProtocolError("BAD_BODY", "envelope body is not JSON") from None
++    if body.get("node_id") != parsed.node_id:
++        raise TaskProtocolError("NODE_ID_MISMATCH", "envelope and body node identities differ")
+     return validate_body(body, now_epoch_s=now_epoch_s)
+```

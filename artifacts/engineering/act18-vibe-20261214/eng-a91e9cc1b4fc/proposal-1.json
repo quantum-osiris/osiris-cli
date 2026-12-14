@@ -1,0 +1,17 @@
+{
+  "edits": [
+    {
+      "anchor": "return isinstance(token, int) and token >= 0",
+      "operation": "replace_exact",
+      "path": "fencing.py",
+      "preimage_sha256": "c59ccec97ca054e631a5d3dc8c90b31735db202eaa49708a6c5f0e25cce8c241",
+      "replacement": "return isinstance(token, int) and token > 0"
+    }
+  ],
+  "objective": "fencing.py: a token is valid only when type(token) is exactly int and token >= 1. Change the return expression so True, 0 and -3 are all rejected while 7 passes. Do not touch the docstring.",
+  "schema": "osiris.engineering.proposal/v1",
+  "verification": {
+    "profile": "pytest-targeted"
+  },
+  "workspace": "/tmp/vibe_scratch/engws3"
+}

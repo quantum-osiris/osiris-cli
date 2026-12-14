@@ -1,0 +1,116 @@
+{
+  "attempts": [
+    {
+      "apply": {
+        "files": {
+          "kvparse.py": {
+            "post_image_sha256": "7dc95f52a22a13996652e6bfbdcb6379d7c7171203e9b78dd6d97f45d4dbfee0",
+            "preimage_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0"
+          }
+        }
+      },
+      "artifact_sha256": "50cca12d72d18120a23fc086ff98c5a441e34f4452534b0445a36c69daf1ccfd",
+      "attempt": 1,
+      "content_sha256": "66c7b9aa40b7eb7487178862dbddef7bef2d4696f3768feb090a554ed2a79073",
+      "fencing_token": 1,
+      "grant_sha256": "36fafb74aea0ccf605bdf02de951063a236d5aaba71aebc3bf6cff3685e7ed58",
+      "ir_sha256": "496c662552887f626515e2e72a6f916d9bb93619adf01bed63c718741eee9d00",
+      "lease_id": "lease-1eb364b96e861379",
+      "parent_lease_id": null,
+      "patch_sha256": "9f019c98cecdf72617fe1ecb594084919ea362ac6c9fc3e741349adbf2f0d36d",
+      "policy_sha256": "835670ae40beaf8db6812bd17c023e2d0c0fde56032af24b437108c5a0d6e28b",
+      "post_exit_code": 1,
+      "post_image_sha256": "7dc95f52a22a13996652e6bfbdcb6379d7c7171203e9b78dd6d97f45d4dbfee0",
+      "prompt_sha256": "d73f1f2c0ac9678cc3538185aec7f05b2a864267e53d3fc3e5fa6bf766339a13",
+      "result": "FAILED"
+    },
+    {
+      "apply": {
+        "files": {
+          "kvparse.py": {
+            "post_image_sha256": "7dc95f52a22a13996652e6bfbdcb6379d7c7171203e9b78dd6d97f45d4dbfee0",
+            "preimage_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0"
+          }
+        }
+      },
+      "artifact_sha256": "50cca12d72d18120a23fc086ff98c5a441e34f4452534b0445a36c69daf1ccfd",
+      "attempt": 2,
+      "content_sha256": "66c7b9aa40b7eb7487178862dbddef7bef2d4696f3768feb090a554ed2a79073",
+      "fencing_token": 2,
+      "grant_sha256": "f3cc51ba8dfc3a7533f6f29a4588bf22067952f54b9d37c1b53c1123feeacf9f",
+      "ir_sha256": "496c662552887f626515e2e72a6f916d9bb93619adf01bed63c718741eee9d00",
+      "lease_id": "lease-4654e8aa0eb1e447",
+      "parent_lease_id": "lease-1eb364b96e861379",
+      "patch_sha256": "9f019c98cecdf72617fe1ecb594084919ea362ac6c9fc3e741349adbf2f0d36d",
+      "policy_sha256": "835670ae40beaf8db6812bd17c023e2d0c0fde56032af24b437108c5a0d6e28b",
+      "post_exit_code": 1,
+      "post_image_sha256": "7dc95f52a22a13996652e6bfbdcb6379d7c7171203e9b78dd6d97f45d4dbfee0",
+      "prompt_sha256": "d73f1f2c0ac9678cc3538185aec7f05b2a864267e53d3fc3e5fa6bf766339a13",
+      "result": "FAILED"
+    }
+  ],
+  "authorization": {
+    "basis": "vibe-takeover-20261214-act18-002c",
+    "session_id": "vibe-takeover-20261214-act18-002c"
+  },
+  "epic": {
+    "epic_id": "epic-d2bb24d9cbce",
+    "plan_digest": "sha256:d2bb24d9cbce8b0e496c01179667922622f8f5090afb3909fc48ed6d93f8fb43",
+    "stories": [
+      "story-01",
+      "story-02"
+    ]
+  },
+  "model": {
+    "candidates": [
+      "ollama:llama3.2:3b",
+      "ollama:qwen2.5-coder:7b"
+    ],
+    "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "model": "qwen2.5-coder:7b",
+    "node": "node-beta",
+    "qualification_evidence_sha256": "816321f4efeb761008c880a938d1e48ad40fde45b0b681904e3047fe129d688e"
+  },
+  "objective": "kvparse.py load_strict must raise ValueError whenever any JSON object in the text (at any nesting depth) contains the same key twice; a text with all-distinct keys must parse normally. Replace only the return statement. Keep imports and docstring unchanged.",
+  "original_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0",
+  "run_id": "eng-41caaade2e43",
+  "schema": "osiris.engineering-run/v1",
+  "state": "BLOCKED",
+  "target": "kvparse.py",
+  "test": {
+    "argv": [
+      "/home/osiris/.venvs/osiris/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "test_kvparse.py"
+    ],
+    "baseline": {
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "test_kvparse.py"
+      ],
+      "duration_s": 0.177,
+      "exit_code": 1,
+      "stderr": "",
+      "stdout": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________ test_duplicate_keys_are_rejected _______________________\n\n    def test_duplicate_keys_are_rejected():\n>       with pytest.raises(ValueError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ValueError\n\ntest_kvparse.py:9: Failed\n=========================== short test summary info ============================\nFAILED test_kvparse.py::test_duplicate_keys_are_rejected - Failed: DID NOT RA...\n1 failed, 1 passed in 0.01s\n"
+    },
+    "post": {
+      "argv": [
+        "/home/osiris/.venvs/osiris/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "test_kvparse.py"
+      ],
+      "duration_s": 0.235,
+      "exit_code": 1,
+      "stderr": "",
+      "stdout": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________ test_duplicate_keys_are_rejected _______________________\n\n    def test_duplicate_keys_are_rejected():\n        with pytest.raises(ValueError):\n>           load_strict('{\"a\": 1, \"a\": 2}')\n\ntest_kvparse.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = '{\"a\": 1, \"a\": 2}'\n\n    def load_strict(text):\n        \"\"\"Parse a JSON object; duplicate keys must be rejected, not silently kept.\"\"\"\n>       return json.loads(text, object_pairs_hook=_raise_on_duplicate_keys)\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^\nE       NameError: name '_raise_on_duplicate_keys' is not defined\n\nkvparse.py:6: NameError\n__________________________ test_normal_object_parses ___________________________\n\n    def test_normal_object_parses():\n>       assert load_strict('{\"a\": 1, \"b\": [1, 2]}') == {\"a\": 1, \"b\": [1, 2]}\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntest_kvparse.py:14: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = '{\"a\": 1, \"b\": [1, 2]}'\n\n    def load_strict(text):\n        \"\"\"Parse a JSON object; duplicate keys must be rejected, not silently kept.\"\"\"\n>       return json.loads(text, object_pairs_hook=_raise_on_duplicate_keys)\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^\nE       NameError: name '_raise_on_duplicate_keys' is not defined\n\nkvparse.py:6: NameError\n=========================== short test summary info ============================\nFAILED test_kvparse.py::test_duplicate_keys_are_rejected - NameError: name '_...\nFAILED test_kvparse.py::test_normal_object_parses - NameError: name '_raise_o...\n2 failed in 0.01s\n"
+    }
+  },
+  "workspace": "/tmp/vibe_scratch/engws2"
+}

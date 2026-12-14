@@ -1,0 +1,70 @@
+{
+  "observed_epoch_s": 1797257873,
+  "root": "/home/osiris/.osiris",
+  "schema": "osiris.memory-sync/v1",
+  "shards": [
+    {
+      "bytes": 2334531,
+      "exists": true,
+      "head_sha256": "91dd245cee9786ead805e9a2ee46caab54b6ef8dcb6d592d092d0a496a075670",
+      "lines": 261,
+      "relative_path": "living/exchanges.jsonl",
+      "sha256": "97d157cf04c552a26b4c53ea6904a9eecc2f177756e5caa23f28ae39e67ad336",
+      "tail_sha256": "577e2d198e3bfde5de26ef9a20adf2af8392d1a157886291eb472afb797ed60b"
+    },
+    {
+      "bytes": 172816,
+      "exists": true,
+      "head_sha256": "95abd81dbe82effcb3f1e3a6a9464cf67a21c44ab17f0368d45ffa7d52f27126",
+      "lines": 140,
+      "relative_path": "tasks/task_runs.jsonl",
+      "sha256": "79c4726d9cb68ebab22659678c5de559b8bbc49ed8019eb3e5ef8c0d171837c7",
+      "tail_sha256": "9e457e247125af0f951e3221b8fa375aa7902c4cad1f442e695c91497c4c42d1"
+    },
+    {
+      "bytes": 0,
+      "exists": false,
+      "head_sha256": "",
+      "lines": 0,
+      "relative_path": "task_receipts.jsonl",
+      "sha256": "",
+      "tail_sha256": ""
+    },
+    {
+      "bytes": 0,
+      "exists": false,
+      "head_sha256": "",
+      "lines": 0,
+      "relative_path": "genome_ledger.jsonl",
+      "sha256": "",
+      "tail_sha256": ""
+    },
+    {
+      "bytes": 121802,
+      "exists": true,
+      "head_sha256": "c23c972bcec742a9f7f461fd4cb574977f3f48f1026e7e650f21e445f9a99450",
+      "lines": 119,
+      "relative_path": "bench/results.ledger.jsonl",
+      "sha256": "772941d850e32cbeed5d829e13eeef74f867315d1f0dba8f2627e2f49d6f8527",
+      "tail_sha256": "069d025b8f18d39525dd0042ddbeb17375d217ab03ed866e1574f4433e96dff1"
+    },
+    {
+      "bytes": 0,
+      "exists": false,
+      "head_sha256": "",
+      "lines": 0,
+      "relative_path": "receipts/vertical_slice.jsonl",
+      "sha256": "",
+      "tail_sha256": ""
+    },
+    {
+      "bytes": 0,
+      "exists": false,
+      "head_sha256": "",
+      "lines": 0,
+      "relative_path": "authorization_ledger.jsonl",
+      "sha256": "",
+      "tail_sha256": ""
+    }
+  ]
+}

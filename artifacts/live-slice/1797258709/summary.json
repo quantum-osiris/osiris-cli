@@ -1,0 +1,212 @@
+{
+  "artifact": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/summary.json",
+  "authorization": {
+    "council_authority": "NONE",
+    "council_role": "advisory proposal disposition; it cannot authorize or execute a task graph",
+    "read_node": {
+      "action_digest": "35952e9fddbec3e4ef03d3f49594d63d0069358ea449f316278c24300064eda2",
+      "basis": "exec policy ALLOW (READ)",
+      "grant_digest": "e0dece9d7940859ab008fcc424c2e87297a1c9c3968ed34ad00dd0d075aaee85",
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2"
+    },
+    "source_revision": "f93333cee91d299d10aac5c5021bfd29a8540713",
+    "write_node": {
+      "action_digest": "995f39cc0b65523d68feb30a65696a3144f2c211484654cee434379f41ece8da",
+      "approved_action_digest": "995f39cc0b65523d68feb30a65696a3144f2c211484654cee434379f41ece8da",
+      "basis": "human session approval (live-slice-operator)",
+      "grant_digest": "3a881745cf2cb0c4478f4cfd5cc8abf51289aad02a48b64b88821d307e95aca5",
+      "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2"
+    }
+  },
+  "benchmark": {
+    "manifest_sha256": "7a87b268cb8e6c3f732bae55389dd363d5ea2487764e2549c8924414dd59834e",
+    "passed": 3,
+    "tasks": [
+      {
+        "answer": "READY",
+        "expected": "READY",
+        "id": "b1",
+        "ok": true
+      },
+      {
+        "answer": "42",
+        "expected": "42",
+        "id": "b2",
+        "ok": true
+      },
+      {
+        "answer": "Alpha Beta Gamma",
+        "expected": "alpha beta gamma",
+        "id": "b3",
+        "ok": true
+      }
+    ],
+    "total": 3,
+    "verdict": "PASS"
+  },
+  "council": {
+    "chain_valid": true,
+    "decision": "REVISION_REQUESTED",
+    "executed": false,
+    "receipt_hash": "25fb62cae3f81c1381ba9ec3a7248e25cf2885c2707085dcf34001aa7b25ceb2"
+  },
+  "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+  "endpoint": "http://127.0.0.1:11434",
+  "model": "llama3.2:3b",
+  "operational": {
+    "answer": "The first read-only check to run before changing a repository is a \"Code Review\" or \"Code Analysis\" check, which verifies that the code is syntactically correct, follows coding standards, and meets the project's requirements.",
+    "error": null,
+    "ok": true
+  },
+  "policy": {
+    "cloud_allowed": false,
+    "downloads": false,
+    "promotion": false
+  },
+  "qualification": {
+    "admission": {
+      "capability": "QUALIFICATION",
+      "cloud_allowed": false,
+      "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+      "endpoint": "http://127.0.0.1:11434",
+      "evidence_sha256": "3a4b54715a3d5e12ae4488509429889308cee09f6502d91c99804e55a02dda4d",
+      "expires_epoch_s": 1797258829,
+      "issued_epoch_s": 1797258709,
+      "manifest_sha256": "",
+      "max_tokens": 16,
+      "max_wall_s": 180,
+      "model": "llama3.2:3b",
+      "provider": "ollama",
+      "schema": "osiris.inference-admission/v1",
+      "signature": "c7616be48e09e82126e0520295b7aac5f6eba937b7bdd51cbe20f4287104cdad",
+      "task_family": "code",
+      "token_id": "adm-32826d9db43112c59c6d"
+    },
+    "answer": "READY",
+    "ok": true
+  },
+  "sandbox_write": {
+    "bytes": 39,
+    "chain_valid": true,
+    "fencing_token": 1,
+    "file": "/home/osiris/src/quantum-osiris/osiris-cli/artifacts/live-slice/1797258709/workspace/hello.py",
+    "graph_id": "graph-8814a23fd0c6",
+    "lease_id": "lease-2c27a42d05789f5a",
+    "node_state": "VERIFIED",
+    "receipts": [
+      {
+        "lease": null,
+        "state": "DRAFT",
+        "version": "1.0"
+      },
+      {
+        "lease": null,
+        "state": "AWAITING_APPROVAL",
+        "version": "1.0"
+      },
+      {
+        "lease": null,
+        "state": "AUTHORIZED",
+        "version": "1.0"
+      },
+      {
+        "lease": {
+          "artifact_sha256": null,
+          "disposition": "EXECUTING",
+          "execution_epoch": 1797258709,
+          "fencing_token": 1,
+          "grant_digest": "3a881745cf2cb0c4478f4cfd5cc8abf51289aad02a48b64b88821d307e95aca5",
+          "input_manifest_sha256": "995f39cc0b65523d68feb30a65696a3144f2c211484654cee434379f41ece8da",
+          "lease_id": "lease-2c27a42d05789f5a"
+        },
+        "state": "EXECUTING",
+        "version": "1.1"
+      },
+      {
+        "lease": {
+          "artifact_sha256": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07",
+          "disposition": "VERIFYING",
+          "execution_epoch": 1797258709,
+          "fencing_token": 1,
+          "grant_digest": "3a881745cf2cb0c4478f4cfd5cc8abf51289aad02a48b64b88821d307e95aca5",
+          "input_manifest_sha256": "995f39cc0b65523d68feb30a65696a3144f2c211484654cee434379f41ece8da",
+          "lease_id": "lease-2c27a42d05789f5a"
+        },
+        "state": "VERIFYING",
+        "version": "1.1"
+      },
+      {
+        "lease": {
+          "artifact_sha256": "0daef668186152c2beb4c19ab39d287a91a6571e7089f0cc31a4216e1003bc07",
+          "disposition": "VERIFIED",
+          "execution_epoch": 1797258709,
+          "fencing_token": 1,
+          "grant_digest": "3a881745cf2cb0c4478f4cfd5cc8abf51289aad02a48b64b88821d307e95aca5",
+          "input_manifest_sha256": "995f39cc0b65523d68feb30a65696a3144f2c211484654cee434379f41ece8da",
+          "lease_id": "lease-2c27a42d05789f5a"
+        },
+        "state": "VERIFIED",
+        "version": "1.1"
+      }
+    ]
+  },
+  "schema": "osiris.live-slice/v1",
+  "task_graph": {
+    "chain_valid": true,
+    "fencing_token": 1,
+    "graph_id": "graph-3414556fb966",
+    "lease_id": "lease-f0d8e751d3887118",
+    "node_state": "VERIFIED",
+    "receipts": [
+      {
+        "lease": null,
+        "state": "DRAFT",
+        "version": "1.0"
+      },
+      {
+        "lease": null,
+        "state": "AUTHORIZED",
+        "version": "1.0"
+      },
+      {
+        "lease": {
+          "artifact_sha256": null,
+          "disposition": "EXECUTING",
+          "execution_epoch": 1797258709,
+          "fencing_token": 1,
+          "grant_digest": "e0dece9d7940859ab008fcc424c2e87297a1c9c3968ed34ad00dd0d075aaee85",
+          "input_manifest_sha256": "35952e9fddbec3e4ef03d3f49594d63d0069358ea449f316278c24300064eda2",
+          "lease_id": "lease-f0d8e751d3887118"
+        },
+        "state": "EXECUTING",
+        "version": "1.1"
+      },
+      {
+        "lease": {
+          "artifact_sha256": "5bd0bed4865e8bb93379abcb4dfaba96b36f866f1342b7cf78cac4bb7954853a",
+          "disposition": "VERIFYING",
+          "execution_epoch": 1797258709,
+          "fencing_token": 1,
+          "grant_digest": "e0dece9d7940859ab008fcc424c2e87297a1c9c3968ed34ad00dd0d075aaee85",
+          "input_manifest_sha256": "35952e9fddbec3e4ef03d3f49594d63d0069358ea449f316278c24300064eda2",
+          "lease_id": "lease-f0d8e751d3887118"
+        },
+        "state": "VERIFYING",
+        "version": "1.1"
+      },
+      {
+        "lease": {
+          "artifact_sha256": "5bd0bed4865e8bb93379abcb4dfaba96b36f866f1342b7cf78cac4bb7954853a",
+          "disposition": "VERIFIED",
+          "execution_epoch": 1797258709,
+          "fencing_token": 1,
+          "grant_digest": "e0dece9d7940859ab008fcc424c2e87297a1c9c3968ed34ad00dd0d075aaee85",
+          "input_manifest_sha256": "35952e9fddbec3e4ef03d3f49594d63d0069358ea449f316278c24300064eda2",
+          "lease_id": "lease-f0d8e751d3887118"
+        },
+        "state": "VERIFIED",
+        "version": "1.1"
+      }
+    ]
+  }
+}

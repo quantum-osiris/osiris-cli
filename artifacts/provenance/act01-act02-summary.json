@@ -1,0 +1,60 @@
+{
+  "alpha": {
+    "branch": "main",
+    "head": "5a5a077fcb3127b986e21ec62ab6009dcaa28e4d",
+    "recovery_bundle_sha256": "cf0f5346bf9848ef6e276a1aedd633a54386057aa5eade48093fe632f3170d15",
+    "runtime_files": 249,
+    "runtime_manifest": "8acb11d699002c8b35ee7fb397e251eb1e2f05f620f2e9487f42657664a0c5a9",
+    "status_rows": 87
+  },
+  "beta": {
+    "branch": "fix/acp-security-hardening",
+    "head": "f93333cee91d299d10aac5c5021bfd29a8540713",
+    "recovery_bundle_sha256": "f8e133b2615d2889d3c812f849b9c0a4c5d2d54c2ad14b15e3c66ee14e5e24af",
+    "runtime_files": 237,
+    "runtime_manifest": "8a72d541e77e177de0afe6f8575577369801647a48f9cb41054e1ff33a01ae54",
+    "status_rows": 38
+  },
+  "comparison": {
+    "different": [],
+    "equal_count": 237,
+    "only_alpha": [
+      "osiris_cli/acp/terminal/__init__.py",
+      "osiris_cli/acp/terminal/__main__.py",
+      "osiris_cli/acp/terminal/bench.py",
+      "osiris_cli/acp/terminal/context.py",
+      "osiris_cli/acp/terminal/engine.py",
+      "osiris_cli/acp/terminal/grounding.py",
+      "osiris_cli/acp/terminal/intent.py",
+      "osiris_cli/acp/terminal/mcp_client.py",
+      "osiris_cli/acp/terminal/organism.py",
+      "osiris_cli/acp/terminal/policy.py",
+      "osiris_cli/acp/terminal/routing.py",
+      "osiris_cli/acp/terminal/server.py"
+    ],
+    "only_beta": [],
+    "verdict": "237 shared runtime files byte-identical; 0 differing; Alpha retains 12 stale acp/terminal files"
+  },
+  "governance": {
+    "alpha_refusals": [
+      "LEASE_TASK_MISMATCH",
+      "LEASE_REQUIRED",
+      "LEASE_INTENT_MISMATCH"
+    ],
+    "alpha_verified_graph": "graph-5483ebfc270a",
+    "council_authority": "NONE",
+    "council_decision": "REVISION_REQUESTED",
+    "lease_binding": "task_id + policy_sha256 + intent_digest + worktree enforced",
+    "read_graph": "graph-3414556fb966",
+    "read_state": "VERIFIED",
+    "write_graph": "graph-8814a23fd0c6",
+    "write_state": "VERIFIED"
+  },
+  "live_slice": {
+    "benchmark": "PASS",
+    "dir": "artifacts/live-slice/1797258709",
+    "passed": 3,
+    "total": 3
+  },
+  "schema": "osiris.act01-act02-evidence/v1"
+}

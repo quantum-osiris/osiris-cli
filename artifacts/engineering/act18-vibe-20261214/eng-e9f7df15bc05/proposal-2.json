@@ -1,0 +1,17 @@
+{
+  "edits": [
+    {
+      "anchor": "    return json.loads(text)",
+      "operation": "replace_exact",
+      "path": "kvparse.py",
+      "preimage_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0",
+      "replacement": "    try:\n        return json.loads(text)\n    except json.JSONDecodeError as e:\n        if 'duplicate key' in str(e):\n            raise ValueError('Duplicate key in JSON text') from e\n        raise"
+    }
+  ],
+  "objective": "In kvparse.py, change only the body of load_strict so that a JSON text containing a duplicate object key raises ValueError while ordinary JSON still parses. Do not touch the docstring or imports.",
+  "schema": "osiris.engineering.proposal/v1",
+  "verification": {
+    "profile": "pytest-targeted"
+  },
+  "workspace": "/tmp/vibe_scratch/engws2"
+}

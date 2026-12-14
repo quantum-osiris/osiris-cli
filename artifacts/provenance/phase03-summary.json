@@ -1,0 +1,274 @@
+{
+  "accelerator": {
+    "gpu": "9035, 5",
+    "gpu_final": "9393, 15",
+    "runs": [
+      {
+        "answer": "READY",
+        "eval_count": 2,
+        "gpu_after": "9038, 5",
+        "load_ms": 13699,
+        "model": "llama3.2:3b",
+        "num_gpu": 0,
+        "tokens_per_s": 4.43,
+        "wall_ms": 17081
+      },
+      {
+        "answer": "READY",
+        "eval_count": 2,
+        "gpu_after": "6641, 9",
+        "load_ms": 2631,
+        "model": "llama3.2:3b",
+        "num_gpu": 999,
+        "tokens_per_s": 93.03,
+        "wall_ms": 2805
+      },
+      {
+        "answer": "READY",
+        "eval_count": 2,
+        "gpu_after": "9262, 12",
+        "load_ms": 31784,
+        "model": "qwen2.5-coder:7b",
+        "num_gpu": 0,
+        "tokens_per_s": 0.6,
+        "wall_ms": 38982
+      },
+      {
+        "answer": "READY",
+        "eval_count": 2,
+        "gpu_after": "4650, 4",
+        "load_ms": 12288,
+        "model": "qwen2.5-coder:7b",
+        "num_gpu": 999,
+        "tokens_per_s": 34.62,
+        "wall_ms": 12741
+      }
+    ],
+    "schema": "osiris.accelerator-probe/v1"
+  },
+  "alpha_environment": {
+    "broader_suite": {
+      "passed": 74,
+      "reason": "Android exec policy classifies cat read as ASK, not ALLOW",
+      "skipped": 2,
+      "unsupported": 6
+    },
+    "install": "pure-Python pytest stack copied into user site and Termux site-packages",
+    "phase03_suite": {
+      "failed": 0,
+      "passed": 148
+    },
+    "pytest": "9.2.0",
+    "python": "3.14.10"
+  },
+  "engineering": {
+    "diff_sha256": "f0b88b185cd4f876719e4be352c1334b126021dda3deb2ca0e1a46bb25e6a85f",
+    "failed_cli_runs": {
+      "eng-2ebb856492c1": "BAD_PATCH",
+      "eng-46478be75dce": "PATCH_EMPTY",
+      "eng-690585006cb5": "PATCH_EMPTY",
+      "eng-bed21b9c2eea": "PATCH_EMPTY",
+      "eng-e0ff7bca977a": "PATCH_EMPTY",
+      "eng-fd26b6383d91": "PATCH_CONTEXT"
+    },
+    "graph": {
+      "authorization": {
+        "basis": "operator directive OSIRIS-DUAL-SUBSTRATE-PHASE-03 ACT-04",
+        "scope": "isolated engineering workspace",
+        "session_id": "phase03-directive-ACT-04"
+      },
+      "chain_error": null,
+      "chain_valid": true,
+      "expected_post_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+      "graph_id": "graph-bc5505125598",
+      "original_sha256": "ea590b09dd36c781098157986fa4ef42a3b8e6b1bb8b416aff13e9f53e24099f",
+      "post_image_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+      "receipt_versions": [
+        "1.0",
+        "1.0",
+        "1.0",
+        "1.0",
+        "1.0",
+        "1.1",
+        "1.1",
+        "1.1",
+        "1.0",
+        "1.1",
+        "1.1",
+        "1.1"
+      ],
+      "receipts_checked": 12,
+      "runs": [
+        {
+          "action_digest": "4db013e478ed9a3289a81ff62b9620e1abe6ec4fd8bbc428948828498ab5a88f",
+          "fencing_token": 1,
+          "lease_id": "lease-f11412f0e58a1b11",
+          "node_id": "write-fix",
+          "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+          "state": "VERIFIED"
+        },
+        {
+          "action_digest": "bd4aa2dbfd6e9913bdc61ca1db35d9d52cfa3e3c4e9830e01f904545430f20d3",
+          "fencing_token": 1,
+          "lease_id": "lease-ae0e17ca5f8f4260",
+          "node_id": "verify",
+          "policy_sha256": "6184081e6ccecfa2cde37c4fb48f75d50cfd1524eb250d1e3c40f8e4cdb361d2",
+          "state": "VERIFIED"
+        }
+      ],
+      "schema": "osiris.engineering-run/v1",
+      "states": [
+        "DRAFT",
+        "AWAITING_APPROVAL",
+        "DRAFT",
+        "AWAITING_APPROVAL",
+        "AUTHORIZED",
+        "EXECUTING",
+        "VERIFYING",
+        "VERIFIED",
+        "AUTHORIZED",
+        "EXECUTING",
+        "VERIFYING",
+        "VERIFIED"
+      ],
+      "workspace": "/home/osiris/src/quantum-osiris/engineering-workspaces/phase03-task-protocol-graph"
+    },
+    "knowledge_rows": {
+      "corrected": "25541686b80a8d0a2d3929fd3c57602b2bd363d20b807b281b20a600431f8698",
+      "superseded": "b7a1911b090a6f79175230807696fc9fafbc153ccae84b2484912d82be2fede8"
+    },
+    "live_post_image_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+    "model_output_sha256": "2289fe509f15c435f870f7991f2792f99d881f6713d0aa1b1ee772ba1a5fdf0c",
+    "post_image_sha256": "0580c1d56f5c2ca59e179f8c8377fab53353faa55c7ed0503e7a76d3ca6104ca",
+    "pre_image_sha256": "ea590b09dd36c781098157986fa4ef42a3b8e6b1bb8b416aff13e9f53e24099f",
+    "proposal": {
+      "diff_sha256": "f0b88b185cd4f876719e4be352c1334b126021dda3deb2ca0e1a46bb25e6a85f",
+      "path": "artifacts/engineering/phase03-task-protocol/proposal.json",
+      "proposal_digest": "9449054df87304e269ce11649de60951e17a679ba8e42147202c740479f9f467"
+    }
+  },
+  "qualification": {
+    "alpha": {
+      "llama3.2:3b": {
+        "evidence": "bfea6936802aed21c5c5a05580ce79f0b767ba7147c97845b0123343f9af0cf5",
+        "failed_roles": [
+          "repo_analysis",
+          "math",
+          "science"
+        ],
+        "passed_roles": [
+          "intent",
+          "architecture",
+          "code_generation",
+          "code_review",
+          "docs"
+        ],
+        "qualified": false
+      }
+    },
+    "beta": {
+      "beta-llama3.2-3b.json": {
+        "evidence": "04e07117fad5c8f31f7c27833c9cf9e2b3975bc4569864662e7efc3aaade4782",
+        "failed_roles": [
+          "repo_analysis",
+          "math",
+          "science"
+        ],
+        "manifest": "3a227f1eb50218d089e4cb670a9b337fdb00d978788401289c1258bfa8b652d8",
+        "passed_roles": [
+          "intent",
+          "architecture",
+          "code_generation",
+          "code_review",
+          "docs"
+        ],
+        "qualified": false
+      },
+      "beta-qwen2.5-coder-7b.json": {
+        "evidence": "816321f4efeb761008c880a938d1e48ad40fde45b0b681904e3047fe129d688e",
+        "failed_roles": [
+          "math",
+          "science"
+        ],
+        "manifest": "3a227f1eb50218d089e4cb670a9b337fdb00d978788401289c1258bfa8b652d8",
+        "passed_roles": [
+          "intent",
+          "repo_analysis",
+          "architecture",
+          "code_generation",
+          "code_review",
+          "docs"
+        ],
+        "qualified": true
+      }
+    }
+  },
+  "regression": {
+    "collected": 5211,
+    "command": "pytest -o cache_dir=/home/osiris/.cache/osiris-pytest -q",
+    "dependencies": {
+      "cryptography": "50.0.2",
+      "pytket": "2.18.5",
+      "qiskit": "2.6.2",
+      "rfc8785": "0.1.4"
+    },
+    "duration_s": 838.34,
+    "errors": 0,
+    "exit_code": 0,
+    "exit_note": "pytest summary shows no failures; the shell wrapper exit status was lost when obsolete concurrent runs were stopped",
+    "failed": 0,
+    "log": "/tmp/full-regression-phase03-release2.log",
+    "node": "node-beta",
+    "passed": 5168,
+    "pytest": "9.2.0",
+    "python": "3.14.4",
+    "schema": "osiris.full-regression-phase03/v1",
+    "skipped": 43,
+    "source_files": 240,
+    "source_manifest": "ac7168be88608d153017430700dec8d85ebf47dd52739ea7120d8e5f39bdd53a",
+    "xfail": 0
+  },
+  "schema": "osiris.phase03-evidence/v1",
+  "source": {
+    "alpha": {
+      "files": 240,
+      "head": "5a5a077fcb3127b986e21ec62ab6009dcaa28e4d",
+      "manifest": "ac7168be88608d153017430700dec8d85ebf47dd52739ea7120d8e5f39bdd53a",
+      "recovery_bundle_sha256": "f00abbd693eaf2684e5740d24973088f6260d03cdce283be69679049455bfa48"
+    },
+    "beta": {
+      "files": 240,
+      "head": "f93333cee91d299d10aac5c5021bfd29a8540713",
+      "manifest": "ac7168be88608d153017430700dec8d85ebf47dd52739ea7120d8e5f39bdd53a",
+      "recovery_bundle_sha256": "97083ccde7c990bec786cc107d77bc47bc1cbbb4d0beecafcfba52ef8083f6b6"
+    },
+    "comparison": {
+      "different": [],
+      "equal": true,
+      "equal_count": 240,
+      "generated_epoch_s": 1797263007,
+      "left": {
+        "head": "f93333cee91d299d10aac5c5021bfd29a8540713",
+        "node": "node-beta",
+        "runtime_manifest_sha256": "ac7168be88608d153017430700dec8d85ebf47dd52739ea7120d8e5f39bdd53a"
+      },
+      "only_left": [],
+      "only_right": [],
+      "right": {
+        "head": "5a5a077fcb3127b986e21ec62ab6009dcaa28e4d",
+        "node": "node-alpha",
+        "runtime_manifest_sha256": "ac7168be88608d153017430700dec8d85ebf47dd52739ea7120d8e5f39bdd53a"
+      },
+      "schema": "osiris.source-provenance-compare/v1"
+    },
+    "quarantine": {
+      "archive_sha256": "7d240dee07dd724aca23e27251334ed80bffd93052d76114b45e128af080059e",
+      "files": 14,
+      "terminal_import_after": null
+    }
+  },
+  "trust": {
+    "node-alpha": "6769c654910c990b4aa3dd42435aaa40b02db6481db89726108fa3b24d9715ba",
+    "node-beta": "214ed119bb1f9d13c79b4cee28a729fd0df8d8d2fff08e8dccf1ea0b441f2b10"
+  }
+}

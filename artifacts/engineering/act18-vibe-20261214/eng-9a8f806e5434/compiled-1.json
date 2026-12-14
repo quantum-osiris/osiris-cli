@@ -1,0 +1,17 @@
+{
+  "artifact_sha256": "6b792f106b9d88fe232d522f028aaa7c47179ea10df5fe68995c69129f503f4f",
+  "edits": [
+    {
+      "anchor_occurrences": 1,
+      "patch_sha256": "88fb1e634aaf26225d6d2f06bb133a5d6a056baba19ebcd26b45344daea6a6c2",
+      "path": "score.py",
+      "post_image_sha256": "5b38a69be469e322e74631feaba5fd9ea8e704806f481bce4172fce5ef3f681c",
+      "preimage_sha256": "a7a2a21f581bfad40f0e5e28f2b04505faf7acb6a874d1bd0192e314a980f5b5"
+    }
+  ],
+  "objective": "score.py: when total is 0 the function must return 0.0, not 1.0; normal fractions unchanged. Change only the return line. Keep the docstring.",
+  "proposal_sha256": "665979f690d88e00518fde27bf4a8259a0d1a063ca04f4fc545e99df22c1f2e4",
+  "schema": "osiris.engineering.compiled/v1",
+  "verification_profile": "pytest-targeted",
+  "workspace": "/tmp/vibe_scratch/engws5"
+}

@@ -1,0 +1,17 @@
+{
+  "edits": [
+    {
+      "anchor": "return json.loads(text)",
+      "operation": "replace_exact",
+      "path": "kvparse.py",
+      "preimage_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0",
+      "replacement": "return json.loads(text, object_pairs_hook=_raise_on_duplicate_keys)"
+    }
+  ],
+  "objective": "kvparse.py load_strict must raise ValueError whenever any JSON object in the text (at any nesting depth) contains the same key twice; a text with all-distinct keys must parse normally. Replace only the return statement. Keep imports and docstring unchanged.",
+  "schema": "osiris.engineering.proposal/v1",
+  "verification": {
+    "profile": "pytest-targeted"
+  },
+  "workspace": "/tmp/vibe_scratch/engws2"
+}

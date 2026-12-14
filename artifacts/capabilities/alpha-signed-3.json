@@ -1,0 +1,57 @@
+{
+  "architecture": "aarch64",
+  "cpu_count": 8,
+  "disk_free_mb": 158030,
+  "executables": {
+    "adb": "/data/data/com.termux/files/usr/bin/adb",
+    "gh": "/data/data/com.termux/files/usr/bin/gh",
+    "git": "/data/data/com.termux/files/usr/bin/git",
+    "node": "",
+    "ollama": "/data/data/com.termux/files/usr/bin/ollama",
+    "pytest": "",
+    "python3": "/data/data/com.termux/files/usr/bin/python3"
+  },
+  "expires_epoch_s": 1797259990,
+  "identity": {
+    "logical_node_id": "node-alpha",
+    "physical_device": "SM-F971U1",
+    "physical_identity_sha256": "c7bab8b41b37186e7ca0370e9299227b75963b39b37a4ab63df85429fc879fc8",
+    "runtime_identity": "Termux 0.119.0-beta.3; Python 3.14.10; Android 17/SDK 37; aarch64",
+    "signing_key_sha256": "6769c654910c990b4aa3dd42435aaa40b02db6481db89726108fa3b24d9715ba"
+  },
+  "lease_available": true,
+  "manifest_sha256": "e02850b1ccf2892d1d3752710f296f3eb68431ee2268399e2b6155afe95846f8",
+  "memory_available_mb": 2086,
+  "models": [
+    {
+      "capabilities": [
+        "intent",
+        "repo_analysis",
+        "architecture",
+        "code_generation",
+        "code_review",
+        "docs"
+      ],
+      "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+      "model": "llama3.2:3b",
+      "qualification_evidence_sha256": "0ba1c0249021e6495f52de570f33d6bbcb5365d3d774ecb92bbe953cc57d2a04",
+      "qualified": true
+    }
+  ],
+  "node": "node-alpha",
+  "nonce": "51ee417444d7ca9edc1b6766",
+  "observed_epoch_s": 1797259690,
+  "operating_system": "Android-17-aarch64-64bit-ELF",
+  "protocols": [
+    "osiris.edge-ipc/v1"
+  ],
+  "python_version": "3.14.10",
+  "schema": "osiris.capability-advertisement/v2",
+  "sequence": 3,
+  "signature_b64": "dZ69bAbvglB+aD0KhOrvyhTCt+k1weM7sp9zDJqHXqK30ONPgrXOgK7bYz7Ebb3v4DdJ5wHFH5is/RULi9l1Dw==",
+  "signature_kind": "software-ed25519",
+  "source_digest": "c8d7ea30c5f8af62e4de1f9ef7026c372091347cf116e0ba2eaf5d3b4a4d9896",
+  "source_revision": "5a5a077fcb3127b986e21ec62ab6009dcaa28e4d",
+  "substrate": "termux",
+  "workload": ""
+}

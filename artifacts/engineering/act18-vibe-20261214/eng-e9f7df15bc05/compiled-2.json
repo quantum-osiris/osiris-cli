@@ -1,0 +1,17 @@
+{
+  "artifact_sha256": "459c03452ce9a3067b330046c462244328485ba7d5fc65183fac7ac2b0ffbab5",
+  "edits": [
+    {
+      "anchor_occurrences": 1,
+      "patch_sha256": "238b56b738acf70f4582928ffe989abdaae1fb0c099457a148ee5b12b9ff0666",
+      "path": "kvparse.py",
+      "post_image_sha256": "39da3594a3272c0cd1f789d23dd4541efb6c347c82fc6dbdb9e7869deb85fbcd",
+      "preimage_sha256": "b6181985f97d12e02aaa34a4346e4d4c11e5c560fea0773804dd2ee8f772d5f0"
+    }
+  ],
+  "objective": "In kvparse.py, change only the body of load_strict so that a JSON text containing a duplicate object key raises ValueError while ordinary JSON still parses. Do not touch the docstring or imports.",
+  "proposal_sha256": "ec7179c6e44091317b3327528bdd579167e0a5f0ae359d9421604c5a5ad1148b",
+  "schema": "osiris.engineering.compiled/v1",
+  "verification_profile": "pytest-targeted",
+  "workspace": "/tmp/vibe_scratch/engws2"
+}

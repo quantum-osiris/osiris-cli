@@ -1,0 +1,25 @@
+{
+  "collected": 5211,
+  "command": "pytest -o cache_dir=/home/osiris/.cache/osiris-pytest -q",
+  "dependencies": {
+    "cryptography": "50.0.2",
+    "pytket": "2.18.5",
+    "qiskit": "2.6.2",
+    "rfc8785": "0.1.4"
+  },
+  "duration_s": 838.34,
+  "errors": 0,
+  "exit_code": 0,
+  "exit_note": "pytest summary shows no failures; the shell wrapper exit status was lost when obsolete concurrent runs were stopped",
+  "failed": 0,
+  "log": "/tmp/full-regression-phase03-release2.log",
+  "node": "node-beta",
+  "passed": 5168,
+  "pytest": "9.2.0",
+  "python": "3.14.4",
+  "schema": "osiris.full-regression-phase03/v1",
+  "skipped": 43,
+  "source_files": 240,
+  "source_manifest": "ac7168be88608d153017430700dec8d85ebf47dd52739ea7120d8e5f39bdd53a",
+  "xfail": 0
+}

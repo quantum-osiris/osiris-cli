@@ -1,0 +1,15 @@
+{
+  "path": "/data/data/com.termux/files/home/.osiris/capabilities/trust.json",
+  "rows": [
+    {
+      "authorized_by": "phase03-directive-ACT-08",
+      "node": "node-alpha",
+      "signing_key_sha256": "6769c654910c990b4aa3dd42435aaa40b02db6481db89726108fa3b24d9715ba"
+    },
+    {
+      "authorized_by": "phase03-directive-ACT-08",
+      "node": "node-beta",
+      "signing_key_sha256": "214ed119bb1f9d13c79b4cee28a729fd0df8d8d2fff08e8dccf1ea0b441f2b10"
+    }
+  ]
+}

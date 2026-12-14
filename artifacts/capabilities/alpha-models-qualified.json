@@ -1,0 +1,15 @@
+[
+  {
+    "model": "llama3.2:3b",
+    "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+    "capabilities": [
+      "intent",
+      "architecture",
+      "code_generation",
+      "code_review",
+      "docs"
+    ],
+    "qualified": false,
+    "qualification_evidence_sha256": "bfea6936802aed21c5c5a05580ce79f0b767ba7147c97845b0123343f9af0cf5"
+  }
+]
