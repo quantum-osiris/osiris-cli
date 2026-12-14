@@ -10,6 +10,8 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+import re
+import subprocess
 import time
 import urllib.request
 from typing import Any, Dict, List, Mapping, Optional, Sequence
@@ -40,6 +42,30 @@ def _sha(value: Any) -> str:
     from ..exec_kernel import canon
 
     return hashlib.sha256(canon(value).encode("utf-8")).hexdigest()
+
+
+def _source_revision() -> str:
+    try:
+        out = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+                             timeout=5, check=True).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "UNKNOWN"
+    return out if re.fullmatch(r"[0-9a-f]{40}", out) else "UNKNOWN"
+
+
+def _policy_grant_digest(graph_id: str, node: Mapping[str, Any]) -> str:
+    """Digest of the policy decision that authorized an ALLOW node (not a signed grant)."""
+    return _sha({"kind": "policy-allow", "graph_id": graph_id, "node_id": node["node_id"],
+                 "policy_sha256": node["policy_sha256"], "decision": node["policy_decision"]})
+
+
+def _approval_grant_digest(node: Mapping[str, Any], session_id: str) -> str:
+    """Digest of the operator approval and the session grant it minted."""
+    grant = node.get("grant") or {}
+    return _sha({"kind": "operator-approval", "node_id": node["node_id"],
+                 "action_digest": node["approved_action_digest"],
+                 "policy_sha256": node["policy_sha256"],
+                 "grant_id": grant.get("grant_id", ""), "session_id": session_id})
 
 
 def _tags(endpoint: str = ENDPOINT) -> Dict[str, Any]:
@@ -168,8 +194,9 @@ def run(model_name: Optional[str] = None, *, out_dir: Optional[pathlib.Path] = N
     eng = TaskGraphEngine(
         graphs_dir=root / "graphs", receipts_path=root / "receipts.jsonl",
         exec_journal_path=root / "exec.jsonl", artifacts_dir=root / "artifacts",
-        default_workdir=str(pathlib.Path.cwd()),
+        default_workdir=str(pathlib.Path.cwd()), require_leases=True,
     )
+    source_revision = _source_revision()
     epic = compile_request(
         "Inspect the repository state before a change. The check must be read-only.",
         workdir=str(pathlib.Path.cwd()),
@@ -183,11 +210,14 @@ def run(model_name: Optional[str] = None, *, out_dir: Optional[pathlib.Path] = N
         }],
         workdir=str(pathlib.Path.cwd()), origin="model",
     )
+    read_node = created["graph"]["nodes"][0]
     store = LeaseStore(root / "lease-home")
     lease = store.acquire(
         task_id=created["graph"]["graph_id"], worker_id="live-slice", agent_id="osiris-live-slice",
-        node="beta", substrate="wsl2", source_revision="31e8c1cf6eedd3a8c658fedb4bd0711210e2a020",
-        policy_sha256="a" * 64, grant_digest="b" * 64, intent_digest="c" * 64,
+        node="beta", substrate="wsl2", source_revision=source_revision,
+        policy_sha256=read_node["policy_sha256"],
+        grant_digest=_policy_grant_digest(created["graph"]["graph_id"], read_node),
+        intent_digest=read_node["action_digest"],
         worktree=str(pathlib.Path.cwd()), ttl_s=300, now_epoch_s=now,
     )["record"]
     execution = eng.execute_node(
@@ -213,11 +243,14 @@ def run(model_name: Optional[str] = None, *, out_dir: Optional[pathlib.Path] = N
         action_digest=write_node["action_digest"], actor_origin="human",
         session_id="live-slice-operator",
     )
+    write_node = eng.get_graph(write_graph["graph"]["graph_id"])["graph"]["nodes"][0]
     write_lease = store.acquire(
         task_id=write_graph["graph"]["graph_id"], worker_id="live-slice-writer",
         agent_id="osiris-live-slice", node="beta", substrate="wsl2",
-        source_revision="31e8c1cf6eedd3a8c658fedb4bd0711210e2a020",
-        policy_sha256="a" * 64, grant_digest="b" * 64, intent_digest="c" * 64,
+        source_revision=source_revision,
+        policy_sha256=write_node["policy_sha256"],
+        grant_digest=_approval_grant_digest(write_node, "live-slice-operator"),
+        intent_digest=write_node["action_digest"],
         worktree=str(workspace), ttl_s=300, now_epoch_s=now,
     )["record"]
     write_execution = eng.execute_node(
@@ -237,6 +270,20 @@ def run(model_name: Optional[str] = None, *, out_dir: Optional[pathlib.Path] = N
                         "answer": (operational.get("result") or {}).get("content"),
                         "error": operational.get("error")},
         "council": council_out,
+        "authorization": {
+            "council_authority": "NONE",
+            "council_role": "advisory proposal disposition; it cannot authorize or execute a task graph",
+            "read_node": {"basis": f"exec policy {read_node['policy_decision']} ({read_node['tier']})",
+                          "policy_sha256": read_node["policy_sha256"],
+                          "action_digest": read_node["action_digest"],
+                          "grant_digest": lease["grant_digest"]},
+            "write_node": {"basis": "human session approval (live-slice-operator)",
+                           "policy_sha256": write_node["policy_sha256"],
+                           "action_digest": write_node["action_digest"],
+                           "approved_action_digest": write_node.get("approved_action_digest"),
+                           "grant_digest": write_lease["grant_digest"]},
+            "source_revision": source_revision,
+        },
         "task_graph": {"graph_id": created["graph"]["graph_id"],
                        "node_state": execution["node"]["state"],
                        "chain_valid": execution["chain_valid"],

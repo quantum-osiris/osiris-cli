@@ -222,11 +222,13 @@ class TaskGraphEngine:
         referenced_ledgers: Optional[Mapping[str, object]] = None,
         default_workdir: Optional[str] = None,
         slice_runner: Optional[Callable[..., Dict[str, Any]]] = None,
+        require_leases: bool = False,
     ) -> None:
         self.graphs_dir = Path(graphs_dir) if graphs_dir is not None else default_task_graphs_dir()
         self.receipts = TaskReceiptLedger(receipts_path if receipts_path is not None else default_task_receipts_path())
         self.exec_journal = ExecJournal(exec_journal_path if exec_journal_path is not None else default_journal_path())
         self.artifacts_dir = Path(artifacts_dir) if artifacts_dir is not None else default_artifacts_dir()
+        self.require_leases = bool(require_leases)
         self._extra_refs: Dict[str, Path] = {}
         if referenced_ledgers:
             for k, v in referenced_ledgers.items():
@@ -903,6 +905,7 @@ class TaskGraphEngine:
         lease_id: Optional[str] = None,
         fencing_token: Optional[int] = None,
         now_epoch_s: Optional[int] = None,
+        require_lease: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """Run one AUTHORIZED node through exec_kernel + separate-process verifier."""
         with self._lock:
@@ -953,6 +956,13 @@ class TaskGraphEngine:
                     )
 
             lease_ref: Optional[Dict[str, Any]] = None
+            lease_required = self.require_leases if require_lease is None else bool(require_lease)
+            if lease_required and lease_store is None:
+                raise TaskGraphError(
+                    "LEASE_REQUIRED",
+                    f"node {node_id} may not execute without a lease on this engine",
+                    409,
+                )
             if lease_store is not None or lease_id is not None or fencing_token is not None:
                 if lease_store is None or not isinstance(lease_id, str) or not lease_id.strip() \
                         or not isinstance(fencing_token, int) or isinstance(fencing_token, bool):
@@ -963,6 +973,41 @@ class TaskGraphEngine:
                     )
                 record = lease_store.check_writer(lease_id, fencing_token=fencing_token,
                                                   now_epoch_s=now_epoch_s)
+                # REQ-AUTH-2: a lease is authority for exactly one graph node, policy and action.
+                if record.task_id not in (graph_id, f"{graph_id}:{node_id}"):
+                    raise TaskGraphError(
+                        "LEASE_TASK_MISMATCH",
+                        f"lease {record.lease_id} is bound to task {record.task_id!r}, not {graph_id!r}",
+                        409,
+                    )
+                if record.policy_sha256 != node["policy_sha256"]:
+                    raise TaskGraphError(
+                        "LEASE_POLICY_MISMATCH",
+                        f"lease {record.lease_id} policy digest does not match the node policy",
+                        409,
+                    )
+                if record.intent_digest != node["action_digest"]:
+                    raise TaskGraphError(
+                        "LEASE_INTENT_MISMATCH",
+                        f"lease {record.lease_id} intent digest does not match the node action digest",
+                        409,
+                    )
+                lease_root = Path(record.worktree).expanduser().resolve()
+                graph_root = Path(graph.get("workdir") or self.default_workdir).expanduser().resolve()
+                if lease_root != graph_root:
+                    raise TaskGraphError(
+                        "LEASE_WORKTREE_MISMATCH",
+                        f"lease {record.lease_id} is bound to {lease_root}, not {graph_root}",
+                        409,
+                    )
+                if node.get("cwd"):
+                    node_cwd = Path(node["cwd"]).resolve()
+                    if node_cwd != graph_root and graph_root not in node_cwd.parents:
+                        raise TaskGraphError(
+                            "LEASE_WORKTREE_ESCAPE",
+                            f"node {node_id} cwd {node_cwd} is outside lease workspace {graph_root}",
+                            409,
+                        )
                 lease_ref = {
                     "lease_id": record.lease_id,
                     "fencing_token": record.fencing_token,
