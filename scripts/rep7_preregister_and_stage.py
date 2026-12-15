@@ -43,6 +43,14 @@ BLOCKS_PER_CELL = 4          # 5 rounds * 2 basis seeds * 4 blocks = 40 PUBs
 SHOTS_PER_PUB = 4096         # G4-compliant per-PUB shot floor (163,840 data shots/job)
 ECHO_SENTINEL_SHOTS = 512    # 2 sentinel PUBs * 512 shots = 1,024 sentinel shots
 
+# DD-idle arm (opt-in; default "none" keeps circuits byte-identical to the baseline lock).
+# NOTE: this campaign is NO-RESET — there is no 3.344 us measure+reset window. The real idle
+# interval is the ancilla readout window (measure_duration_s = 1.660 us on ibm_fez, as modeled in
+# rep7_sim_dryrun's noise model) during which the 7 data qubits idle once per round.
+READOUT_WINDOW_NS = 1660     # ibm_fez ancilla measure duration (1.660 us)
+DD_PULSE_NS = 40             # nominal pi-pulse width for delay bookkeeping
+DD_IDLE_MODES = ("none", "staggered_xy4")
+
 
 # ---------------------------------------------------------------------------
 # 1. Contiguous 13-Qubit Chain Discovery & Calibration Scoring (Read-Only)
@@ -73,7 +81,18 @@ def find_simple_paths_of_length(adj: dict[int, set[int]], length: int = 13) -> l
     return paths
 
 
-def inspect_instance_and_pick_chain(token: str, preferred_backend: str = "ibm_fez") -> dict[str, Any]:
+def validate_forced_chain(adj: dict[int, set[int]], chain: list[int]) -> None:
+    """Fail closed unless `chain` is a contiguous 13-qubit path in the coupling graph."""
+    if len(chain) != 13 or len(set(chain)) != 13:
+        raise ValueError(f"forced chain must be 13 distinct qubits, got {chain!r}")
+    for i in range(12):
+        if chain[i + 1] not in adj.get(chain[i], ()):
+            raise ValueError(f"forced chain is not contiguous in the coupling map: "
+                             f"{chain[i]}-{chain[i + 1]} missing")
+
+
+def inspect_instance_and_pick_chain(token: str, preferred_backend: str = "ibm_fez",
+                                      forced_chain: list[int] | None = None) -> dict[str, Any]:
     """Read-only inspection of the 3 QPUs on open-instance; scores 13Q chains by live error."""
     from qiskit_ibm_runtime import QiskitRuntimeService
 
@@ -140,13 +159,20 @@ def inspect_instance_and_pick_chain(token: str, preferred_backend: str = "ibm_fe
         penalty = 10.0 if max_ro > 0.10 else 0.0
         return (penalty + 3.0 * mean_2q + mean_ro, max_ro, mean_2q)
 
-    best_chain = min(candidates, key=score_chain)
+    if forced_chain is not None:
+        validate_forced_chain(adj, [int(q) for q in forced_chain])
+        best_chain = [int(q) for q in forced_chain]
+        chain_source = "pinned"
+    else:
+        best_chain = min(candidates, key=score_chain)
+        chain_source = "auto"
     total_score, max_ro, mean_2q = score_chain(best_chain)
     return {
         "backend_obj": chosen_backend,
         "backend_name": chosen_backend.name,
         "two_q_gate": two_q_gate,
         "inventory": inventory,
+        "chain_source": chain_source,
         "best_13q_chain": best_chain,
         "chain_metrics": {
             "composite_score": round(total_score, 6),
@@ -161,18 +187,44 @@ def inspect_instance_and_pick_chain(token: str, preferred_backend: str = "ibm_fe
 # 2. d=7 Repetition Code (7 Data + 6 Ancilla = 13Q) & Sub-Chain Decoder
 # ---------------------------------------------------------------------------
 
-def build_rep7_circuit(num_rounds: int, init_bits: tuple[int, ...]) -> QuantumCircuit:
+def _staggered_xy4_window(qc: QuantumCircuit, qubit, *, window_ns: int, pulse_ns: int,
+                          half_offset: bool) -> None:
+    """Fill one idle readout window on a data qubit with a parity-enforced staggered XY4.
+
+    XY4 = X-Y-X-Y: four pi pulses per window (even pulse parity, matching dnalang's
+    `enforce_dd_parity` contract) spread across the ancilla readout window. Odd-sublattice
+    data qubits are shifted by half a slot (window_ns // 8 lead-in) — the half-slot
+    odd-sublattice offset that dd_evolve rediscovered against static ZZ / 1/f phase noise.
+    Delay bookkeeping is exact integer ns and sums to `window_ns`."""
+    lead = window_ns // 8 if half_offset else 0
+    body = window_ns - lead - 4 * pulse_ns
+    seg, extra = divmod(body, 4)
+    delays = [seg + (1 if i < extra else 0) for i in range(4)]
+    delays[0] += lead
+    for d, gate in zip(delays, ("x", "y", "x", "y")):
+        if d:
+            qc.delay(d, qubit, unit="ns")
+        getattr(qc, gate)(qubit)
+
+
+def build_rep7_circuit(num_rounds: int, init_bits: tuple[int, ...], idle_dd: str = "none") -> QuantumCircuit:
     """
     Build a 13Q d=7 bit-flip repetition code without mid-circuit reset overhead:
       - Even chain positions: 7 data qubits d[0..6] initialized to |init_bits>
       - Odd chain positions:  6 ancilla qubits a[0..5]
       - No-reset syndrome parity at round r: s_r = m_r XOR m_{r-1} (m_0 = 0)
+      - idle_dd="staggered_xy4" fills each round's ancilla readout window (the only idle
+        interval in this no-reset design) on every data qubit with a parity-enforced
+        staggered XY4; default "none" is byte-identical to the baseline preregistered arm.
     """
+    if idle_dd not in DD_IDLE_MODES:
+        raise ValueError(f"idle_dd must be one of {DD_IDLE_MODES}, got {idle_dd!r}")
     assert len(init_bits) == 7
     q = QuantumRegister(13, "q")
     syn_regs = [ClassicalRegister(6, f"syn_r{r}") for r in range(num_rounds)]
     data_reg = ClassicalRegister(7, "data")
-    qc = QuantumCircuit(q, *syn_regs, data_reg, name=f"rep7_R{num_rounds}_{''.join(map(str, init_bits))}")
+    tag = "" if idle_dd == "none" else f"dd_{idle_dd}_"
+    qc = QuantumCircuit(q, *syn_regs, data_reg, name=f"rep7_{tag}R{num_rounds}_{''.join(map(str, init_bits))}")
 
     data_idx = [2 * k for k in range(7)]     # [0, 2, 4, 6, 8, 10, 12]
     anc_idx = [2 * k + 1 for k in range(6)]  # [1, 3, 5, 7, 9, 11]
@@ -191,6 +243,12 @@ def build_rep7_circuit(num_rounds: int, init_bits: tuple[int, ...]) -> QuantumCi
         for k in range(6):
             qc.cx(q[data_idx[k + 1]], q[anc_idx[k]])
         qc.barrier()
+        if idle_dd == "staggered_xy4":
+            # Data qubits idle while the ancillas are being read out (READOUT_WINDOW_NS);
+            # these delay/pulse sequences run concurrently with the ancilla measurements.
+            for k, dq in enumerate(data_idx):
+                _staggered_xy4_window(qc, q[dq], window_ns=READOUT_WINDOW_NS, pulse_ns=DD_PULSE_NS,
+                                      half_offset=(k % 2 == 1))
         for k in range(6):
             qc.measure(q[anc_idx[k]], syn_regs[r][k])
         qc.barrier()
@@ -198,6 +256,37 @@ def build_rep7_circuit(num_rounds: int, init_bits: tuple[int, ...]) -> QuantumCi
     for k in range(7):
         qc.measure(q[data_idx[k]], data_reg[k])
     return qc
+
+
+def group_pubs_by_shots(circuits: list[QuantumCircuit], meta: list[dict[str, Any]]) -> dict[int, list[tuple]]:
+    """Group (circuit, None, shots) PUBs by shot count: SamplerV2 accepts one shot count per run()."""
+    groups: dict[int, list[tuple]] = {}
+    for c, m in zip(circuits, meta):
+        shots = int(m["shots"])
+        groups.setdefault(shots, []).append((c, None, shots))
+    return groups
+
+
+def write_submission_receipt(out_path: str, lock_payload: dict[str, Any], submitted: list[dict[str, Any]],
+                             backend_name: str, chain: list[int]) -> dict[str, Any]:
+    """Write `<out>.submission.json` after a successful submit. The write-ahead lock itself is left
+    untouched; this receipt binds the preregistration hash to the provider job ids (append-only evidence)."""
+    receipt = {
+        "schema": "osiris.rep7.submission.v1",
+        "arm": lock_payload["arm"],
+        "backend": backend_name,
+        "chain": [int(q) for q in chain],
+        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "hardware_submitted": True,
+        "jobs": submitted,
+        "preregistration_lock": Path(out_path).name,
+        "preregistration_rfc8785_sha256": lock_payload["preregistration_rfc8785_sha256"],
+        "qpy_sha256": lock_payload["qpy_sha256"],
+    }
+    receipt_path = Path(str(out_path) + ".submission.json")
+    receipt_path.write_bytes(rfc8785.dumps(receipt))
+    receipt["_receipt_path"] = receipt_path.name
+    return receipt
 
 
 def build_echo_16cz_sentinel(name: str) -> QuantumCircuit:
@@ -214,8 +303,15 @@ def build_echo_16cz_sentinel(name: str) -> QuantumCircuit:
     return qc
 
 
-def build_rep7_manifest(seed: int = 20261130) -> tuple[list[QuantumCircuit], list[dict[str, Any]]]:
-    """Generate 40 randomized-frame REP7 PUBs + 2 bracketing ECHO_16CZ sentinels."""
+def build_rep7_manifest(seed: int = 20261130, idle_dd: str = "none") -> tuple[list[QuantumCircuit], list[dict[str, Any]]]:
+    """Generate 40 randomized-frame REP7 PUBs + 2 bracketing ECHO_16CZ sentinels.
+
+    `idle_dd` selects the DD-idle arm; the default "none" consumes the RNG identically to the
+    baseline lock, so baseline QPY SHA-256 is unchanged. The DD arm changes only the PUB circuit
+    bodies (staggered XY4 inside each round's ancilla readout window), never the PUB schedule.
+    """
+    if idle_dd not in DD_IDLE_MODES:
+        raise ValueError(f"idle_dd must be one of {DD_IDLE_MODES}, got {idle_dd!r}")
     rng = random.Random(seed)
     circuits: list[QuantumCircuit] = [build_echo_16cz_sentinel("echo_pre_16cz")]
     meta: list[dict[str, Any]] = [{"kind": "echo_sentinel", "name": "echo_pre_16cz", "shots": ECHO_SENTINEL_SHOTS}]
@@ -228,7 +324,7 @@ def build_rep7_manifest(seed: int = 20261130) -> tuple[list[QuantumCircuit], lis
                 else:
                     # Randomized gauge bit-string preserving known initial state (eliminates T1 bias)
                     init_bits = tuple(rng.randint(0, 1) for _ in range(7))
-                qc = build_rep7_circuit(num_rounds=r, init_bits=init_bits)
+                qc = build_rep7_circuit(num_rounds=r, init_bits=init_bits, idle_dd=idle_dd)
                 circuits.append(qc)
                 meta.append({
                     "kind": "rep7_pub",
@@ -238,6 +334,7 @@ def build_rep7_manifest(seed: int = 20261130) -> tuple[list[QuantumCircuit], lis
                     "block": blk,
                     "init_bits": list(init_bits),
                     "shots": SHOTS_PER_PUB,
+                    "idle_dd": idle_dd,
                 })
 
     circuits.append(build_echo_16cz_sentinel("echo_post_16cz"))
@@ -327,15 +424,37 @@ def run_local_noisy_verification(circuits: list[QuantumCircuit], meta: list[dict
     return {"simulated_logical_error_rates": rates, "lambda_3_to_5": lam_35, "lambda_5_to_7": lam_57}
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["sim-only", "stage", "submit-job1"], default="stage")
     ap.add_argument("--backend", default="ibm_fez")
-    ap.add_argument("--out", default="rep7_preregistration_lock.json")
+    ap.add_argument("--out", default=None,
+                    help="Lock output path; defaults to rep7_preregistration_lock.json (baseline arm) or "
+                         "rep7_preregistration_lock_dd_<mode>.json (DD-idle arm), keeping the arms isolated")
+    ap.add_argument("--dd-arm", choices=DD_IDLE_MODES, default="none",
+                    help="Opt-in DD-idle arm: staggered XY4 in each round's ancilla readout idle window. "
+                         "Default 'none' reproduces the baseline arm byte-for-byte")
+    ap.add_argument("--chain", default=None,
+                    help="Comma-separated 13 physical qubits to pin instead of auto-selecting, e.g. the "
+                         "frozen-snapshot chain 111,110,109,108,107,106,105,117,125,124,123,122,121 so the "
+                         "pre-committed SoftDrift priors in the qec001 snapshot apply to the run")
     ap.add_argument("--arm-hardware-submit", action="store_true", help="Required safety interlock for Job 1")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+    forced_chain = None
+    if args.chain:
+        try:
+            forced_chain = [int(x) for x in args.chain.split(",")]
+        except ValueError:
+            raise SystemExit("--chain must be comma-separated integers") from None
 
-    circuits, meta = build_rep7_manifest()
+    if QuantumCircuit is None or qpy is None:
+        raise SystemExit("qiskit is not importable under this interpreter, so circuit building is disabled; "
+                         "run this script with the project environment's python (the one with qiskit, "
+                         "rfc8785 and qiskit_ibm_runtime installed), e.g. "
+                         "/home/osiris/.venvs/osiris/bin/python rep7_preregister_and_stage.py ...")
+    out_path = args.out or ("rep7_preregistration_lock.json" if args.dd_arm == "none"
+                            else f"rep7_preregistration_lock_dd_{args.dd_arm}.json")
+    circuits, meta = build_rep7_manifest(idle_dd=args.dd_arm)
     buf = io.BytesIO()
     qpy.dump(circuits, buf)
     qpy_sha256 = hashlib.sha256(buf.getvalue()).hexdigest()
@@ -348,11 +467,13 @@ def main() -> None:
         token = os.environ.get("IBM_QUANTUM_TOKEN", "").strip()
         if not token:
             raise SystemExit("Export rotated IBM_QUANTUM_TOKEN in shell before --mode stage/submit-job1")
-        inspected = inspect_instance_and_pick_chain(token=token, preferred_backend=args.backend)
+        inspected = inspect_instance_and_pick_chain(token=token, preferred_backend=args.backend,
+                                                     forced_chain=forced_chain)
         backend_obj = inspected.pop("backend_obj")
         qpu_info = inspected
 
     lock_payload = {
+        "arm": "baseline" if args.dd_arm == "none" else f"dd_idle_{args.dd_arm}",
         "campaign": "OSIRIS-QEC-REP7-PROSPECTIVE",
         "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "decoder_and_harness_sha256": script_sha256,
@@ -369,10 +490,30 @@ def main() -> None:
         "simulated_precheck": sim_summary,
         "total_shots_per_job": 40 * SHOTS_PER_PUB + 2 * ECHO_SENTINEL_SHOTS,
     }
+    if args.dd_arm != "none":
+        lock_payload["idle_dd_arm"] = {
+            "half_slot_odd_sublattice_offset_ns": READOUT_WINDOW_NS // 8,
+            "mode": args.dd_arm,
+            "note": ("No-reset design: the only idle interval is the ancilla readout window per round "
+                     "(measure_duration_s = 1.660 us); there is no 3.344 us measure+reset window. The "
+                     "staggered XY4 fills that window on all 7 data qubits. Aer precheck noise model does "
+                     "not model DD pulses, so this arm's sim summary is a structural sanity check only "
+                     "(SIMULATED); the out-of-sample comparison is the operator-run QPU A/B against the "
+                     "baseline arm with the pre-committed SoftDriftBlossomDecoder."),
+            "pulse_ns": DD_PULSE_NS,
+            "pulse_parity": "even",
+            "pulses_per_data_qubit_per_round": 4,
+            "window_ns": READOUT_WINDOW_NS,
+        }
+        lock_payload["hypotheses"]["primary_3_dd_arm"] = (
+            "DD-idle arm per-round logical error slope <= baseline arm across R in {1,3,5,7,9}, decoded "
+            "with the pre-committed SoftDriftBlossomDecoder (zero look-ahead: decoder SHA-256 frozen in "
+            "the lock before any hardware submission)"
+        )
     lock_jcs = rfc8785.dumps(lock_payload)
     lock_payload["preregistration_rfc8785_sha256"] = hashlib.sha256(lock_jcs).hexdigest()
-    Path(args.out).write_bytes(rfc8785.dumps(lock_payload))
-    print(f"[STAGE PASS] Wrote RFC 8785 preregistration lock -> {args.out}")
+    Path(out_path).write_bytes(rfc8785.dumps(lock_payload))
+    print(f"[STAGE PASS] Wrote RFC 8785 preregistration lock -> {out_path}")
     print(json.dumps(lock_payload, indent=2, sort_keys=True))
 
     if args.mode == "submit-job1":
@@ -381,10 +522,17 @@ def main() -> None:
         from qiskit_ibm_runtime import SamplerV2
         chain = qpu_info["best_13q_chain"]
         isa_circuits = transpile(circuits, backend=backend_obj, initial_layout=chain, optimization_level=1)
-        pubs = [(isa_c, None, m["shots"]) for isa_c, m in zip(isa_circuits, meta)]
+        # SamplerV2 requires a uniform shot count per run() call, so the 40 data PUBs (4096 shots)
+        # and the 2 ECHO sentinels (512 shots) go in as two separate jobs of the same campaign.
         sampler = SamplerV2(mode=backend_obj)
-        job = sampler.run(pubs)
-        print(f"[SUBMITTED JOB 1/3] job_id={job.job_id()} on {backend_obj.name} | layout={chain}")
+        submitted = []
+        for shots, group in sorted(group_pubs_by_shots(isa_circuits, meta).items()):
+            job = sampler.run(group)
+            submitted.append({"shots": shots, "pubs": len(group), "job_id": job.job_id()})
+        receipt = write_submission_receipt(out_path, lock_payload, submitted, backend_obj.name, chain)
+        print(f"[SUBMITTED JOB 1/3] jobs={submitted} on {backend_obj.name} | layout={chain}")
+        print(f"[SUBMISSION RECEIPT] wrote {receipt['_receipt_path']} "
+              f"(binds preregistration {lock_payload['preregistration_rfc8785_sha256'][:12]}... to job ids)")
 
 
 if __name__ == "__main__":

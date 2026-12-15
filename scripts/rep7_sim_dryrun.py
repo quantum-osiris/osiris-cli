@@ -82,11 +82,54 @@ def load_frozen_fez_snapshot(snapshot_path: Path = DEFAULT_SNAPSHOT_PATH) -> Dic
     return snap
 
 
-def build_softdrift_priors(snapshot: Mapping[str, Any], d_start: int, distance: int) -> Dict[str, Any]:
-    """Derive per-data-qubit and per-ancilla-check SoftDrift fault probabilities from frozen ibm_fez priors."""
-    chain = PINNED_FEZ_13Q_CHAIN
+def resolve_run_chain(chain: Any = None) -> Tuple[int, ...]:
+    """The physical 13Q chain a run actually used. Defaults to the frozen snapshot's pinned chain."""
+    if chain is None:
+        return PINNED_FEZ_13Q_CHAIN
+    chain_t = tuple(int(q) for q in chain)
+    if len(chain_t) != 13 or len(set(chain_t)) != 13:
+        raise ValueError(f"run chain must be 13 distinct qubits, got {chain!r}")
+    return chain_t
+
+
+def check_chain_covered_by_snapshot(snapshot: Mapping[str, Any], chain: Tuple[int, ...]) -> None:
+    """Fail closed when the frozen calibration snapshot has no priors for this chain's qubits/edges.
+
+    The qec001 snapshot only covers its pinned 13Q chain; running on any other physical chain with these
+    priors would silently mis-weight the decoder, so this raises instead."""
     q_cal = snapshot["qubit_calibration"]
     e_cal = snapshot["edge_calibration"]
+    missing = [q for q in chain if str(q) not in q_cal]
+    missing += [f"{min(a, b)}-{max(a, b)}" for a, b in zip(chain, chain[1:])
+                if f"{min(a, b)}-{max(a, b)}" not in e_cal]
+    if missing:
+        raise ValueError(f"frozen snapshot lacks calibration for run-chain entries: {missing}")
+
+
+def run_chain_from_lock(lock_path: Path) -> Tuple[int, ...]:
+    """Read and verify a stage lock (RFC 8785 self-hash) and return the physical chain the arm ran on."""
+    raw = lock_path.read_bytes()
+    lock = json.loads(raw.decode("utf-8"))
+    claimed = lock.pop("preregistration_rfc8785_sha256")
+    if canonical_jcs_sha256(lock) != claimed:
+        raise ValueError(f"lock {lock_path} fails its own preregistration hash")
+    chain = tuple(int(q) for q in lock["qpu_selection"]["best_13q_chain"])
+    if len(chain) != 13:
+        raise ValueError(f"lock {lock_path} has no 13Q chain")
+    return chain
+
+
+def build_softdrift_priors(snapshot: Mapping[str, Any], d_start: int, distance: int,
+                           chain: Any = None) -> Dict[str, Any]:
+    """Derive per-data-qubit and per-ancilla-check SoftDrift fault probabilities from frozen ibm_fez priors.
+
+    `chain` is the physical 13Q chain the hardware run used (from the arm's stage lock); it must be covered
+    by the frozen snapshot, otherwise this raises rather than silently using the wrong qubits' priors."""
+    chain_t = resolve_run_chain(chain)
+    check_chain_covered_by_snapshot(snapshot, chain_t)
+    q_cal = snapshot["qubit_calibration"]
+    e_cal = snapshot["edge_calibration"]
+    chain = chain_t
 
     data_phys = [chain[2 * (d_start + k)] for k in range(distance)]
     anc_phys = [chain[2 * (d_start + j) + 1] for j in range(distance - 1)]
@@ -367,12 +410,18 @@ def build_rep7_job_pubs(job_seed: int) -> Tuple[List[QuantumCircuit], List[Dict[
     return circuits, meta
 
 
-def build_fez_calibrated_aer_noise(snapshot: Mapping[str, Any], noise_scale: float = 1.8) -> NoiseModel:
-    """Construct an offline stress-tested Aer NoiseModel from `qec001_fez_calibration_snapshot.json` priors."""
+def build_fez_calibrated_aer_noise(snapshot: Mapping[str, Any], noise_scale: float = 1.8,
+                                   chain: Any = None) -> NoiseModel:
+    """Construct an offline stress-tested Aer NoiseModel from `qec001_fez_calibration_snapshot.json` priors.
+
+    `chain` is the physical 13Q chain to model (default: the snapshot's pinned chain); it must be covered
+    by the snapshot."""
+    chain_t = resolve_run_chain(chain)
+    check_chain_covered_by_snapshot(snapshot, chain_t)
     noise = NoiseModel()
     q_cal = snapshot["qubit_calibration"]
     e_cal = snapshot["edge_calibration"]
-    chain = PINNED_FEZ_13Q_CHAIN
+    chain = chain_t
 
     for wire_idx, phys_q in enumerate(chain):
         entry = q_cal[str(phys_q)]
