@@ -798,6 +798,25 @@ class GovernedQpuGateway:
             lifecycle_state=lifecycle,
         )
 
+    def _grant_consumed(self, grant_sha256: str) -> Optional[str]:
+        """None if the grant was never used; GRANT_REPLAY_DETECTED if this gateway or any earlier
+        process authorized it (the ledger is the durable record); LEDGER_UNREADABLE if a ledger
+        line does not parse, since single use cannot then be shown (fail closed)."""
+        if grant_sha256 in self._consumed_grants:
+            return "GRANT_REPLAY_DETECTED"
+        if not self._ledger_path.exists():
+            return None
+        for line in self._ledger_path.read_text("utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                return "LEDGER_UNREADABLE"
+            if row.get("disposition") == "AUTHORIZED_STAGED" and row.get("grant_sha256") == grant_sha256:
+                return "GRANT_REPLAY_DETECTED"
+        return None
+
     def submit(self, request: QpuJobRequest, *, now_epoch_s: Optional[int] = None) -> QpuSubmissionReceipt:
         with _exclusive_ledger_handle(self._ledger_path) as fh:
             fh.seek(0)
