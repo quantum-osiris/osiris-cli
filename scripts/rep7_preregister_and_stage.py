@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import io
 import json
+import math
 import os
 import random
 from collections import deque
@@ -49,7 +50,15 @@ ECHO_SENTINEL_SHOTS = 512    # 2 sentinel PUBs * 512 shots = 1,024 sentinel shot
 # rep7_sim_dryrun's noise model) during which the 7 data qubits idle once per round.
 READOUT_WINDOW_NS = 1660     # ibm_fez ancilla measure duration (1.660 us)
 DD_PULSE_NS = 40             # nominal pi-pulse width for delay bookkeeping
-DD_IDLE_MODES = ("none", "staggered_xy4")
+# Strict dt-quantized arm (native Heron r2 ISA): dt = 2/9 ns, pulse_alignment = 16 dt.
+# T_MEAS_DT is the 1.660 us readout window quantized UP to the 16-dt pulse grid (1660 ns = 7470 dt
+# -> 7472 dt = 1660.44 ns), exactly what the pulse scheduler rounds to anyway.
+HERON_DT_NS = 2.0 / 9.0
+PULSE_ALIGNMENT_DT = 16
+X_GATE_DT = 180              # 40 ns pi pulse on Heron r2
+T_MEAS_DT = 7472             # readout window in dt, a multiple of PULSE_ALIGNMENT_DT
+XY4_SLOT_WEIGHTS = (1, 2, 2, 2, 1)  # 5 delay slots around the 4 pi pulses, eighths of the body
+DD_IDLE_MODES = ("none", "staggered_xy4", "none_dt", "staggered_xy4_dt")
 
 
 # ---------------------------------------------------------------------------
@@ -207,6 +216,106 @@ def _staggered_xy4_window(qc: QuantumCircuit, qubit, *, window_ns: int, pulse_ns
         getattr(qc, gate)(qubit)
 
 
+def quantize_xy4_window_delays(window_dt: int, *, x_gate_dt: int = X_GATE_DT,
+                                alignment: int = PULSE_ALIGNMENT_DT,
+                                weights: tuple[int, ...] = XY4_SLOT_WEIGHTS) -> list[int]:
+    """Five delay slots (each a multiple of `alignment` dt) around 4 pi pulses (`x_gate_dt` each) that
+    fill `window_dt` EXACTLY: sum(delays) + 4*x_gate_dt == window_dt, zero residual drift.
+
+    Fail closed (ValueError) when the window cannot host the aligned pulses — this is what prevents
+    Qiskit's PadDynamicalDecoupling from silently inserting zero pulses into an unalignable window."""
+    window_dt, x_gate_dt, alignment = int(window_dt), int(x_gate_dt), int(alignment)
+    if window_dt <= 0 or x_gate_dt <= 0 or alignment <= 0:
+        raise ValueError("window_dt / x_gate_dt / alignment must be positive integers")
+    n_pulses = 4
+    pulse_total = n_pulses * x_gate_dt
+    remaining = window_dt - pulse_total
+    if remaining < len(weights) * alignment:
+        raise ValueError(f"T_MEAS_DT={window_dt} too short for {n_pulses}*{x_gate_dt} dt of pulses plus "
+                         f"{len(weights)} aligned delay slots (needs >= {pulse_total + len(weights) * alignment} dt)")
+    if remaining % alignment != 0:
+        raise ValueError(f"readout window {window_dt} dt leaves {remaining} dt of delay, not a multiple of "
+                         f"pulse_alignment={alignment} dt; quantize the window to the alignment grid first")
+    units = remaining // alignment
+    w_total = sum(weights)
+    base = [units * w // w_total for w in weights]
+    leftover = units - sum(base)
+    # largest-remainder distribution keeps every slot >= 1 unit and the sum exact
+    order = sorted(range(len(weights)), key=lambda i: (-(units * weights[i] / w_total - base[i]), i))
+    for i in order[:leftover]:
+        base[i] += 1
+    delays = [u * alignment for u in base]
+    if sum(delays) + pulse_total != window_dt:
+        raise ValueError("internal: delay quantization failed exact conservation")
+    return delays
+
+
+def _xy4_window_dt(qc: QuantumCircuit, qubit, delays_dt: list[int], *, stagger_shift: int = 0) -> int:
+    """Emit one XY4 (X-Y-X-Y) idle window in the native Heron basis {x, rz, delay}.
+
+    Y is decomposed as rz(-pi/2) -> x -> rz(pi/2) (equal to Y up to global phase), so the four pi
+    pulses compose to the identity up to global phase and leave noiseless Stim/Clifford detector
+    parities unchanged. `stagger_shift` rotates the 5 slot values (a permutation, so the exact
+    window sum is conserved) to realize the odd-sublattice half-slot stagger. Returns the number
+    of physical x pi pulses inserted (4 per window)."""
+    if len(delays_dt) != 5:
+        raise ValueError(f"XY4 needs exactly 5 delay slots, got {len(delays_dt)}")
+    if any(d % PULSE_ALIGNMENT_DT != 0 or d < 0 for d in delays_dt):
+        raise ValueError("every delay slot must be a non-negative multiple of pulse_alignment dt")
+    slots = list(delays_dt)
+    if stagger_shift:
+        s = stagger_shift % 5
+        slots = slots[s:] + slots[:s]
+    inserted = 0
+    for d, pulse in zip(slots, ("x", "y", "x", "y")):
+        if d:
+            qc.delay(d, qubit, unit="dt")
+        if pulse == "x":
+            qc.x(qubit)
+            inserted += 1
+        else:  # Y = rz(-pi/2) -> x -> rz(pi/2) in the native Heron ISA
+            qc.rz(-math.pi / 2, qubit)
+            qc.x(qubit)
+            qc.rz(math.pi / 2, qubit)
+            inserted += 1
+    if slots[-1]:  # trailing 5th slot: delay after the last pulse closes the window
+        qc.delay(slots[-1], qubit, unit="dt")
+    return inserted
+
+
+def dd_staging_metadata(qc_none: QuantumCircuit, qc_dd: QuantumCircuit, *, sequence: str,
+                        window_dt: int, num_rounds: int, x_gate_dt: int = X_GATE_DT,
+                        alignment: int = PULSE_ALIGNMENT_DT) -> dict[str, Any]:
+    """G5/G8 provenance telemetry for the staged DD A/B arms (zero QPU submissions during staging)."""
+    def _qpy_sha(c: QuantumCircuit) -> str:
+        buf = io.BytesIO()
+        qpy.dump([c], buf)
+        return hashlib.sha256(buf.getvalue()).hexdigest()
+
+    ops_none, ops_dd = qc_none.count_ops(), qc_dd.count_ops()
+    meta: dict[str, Any] = {
+        "schema": "osiris.rep7.dd-staging.v1",
+        "dd_sequence": sequence,
+        "t_meas_dt": int(window_dt),
+        "pulse_alignment_dt": int(alignment),
+        "x_gate_dt": int(x_gate_dt),
+        "num_rounds": int(num_rounds),
+        "logical_depth": qc_dd.depth(),
+        "physical_depth": qc_dd.depth(),
+        "physical_2q_gates": ops_dd.get("cx", 0),
+        "swap_count": ops_dd.get("swap", 0),
+        "dd_windows_injected": 7 * int(num_rounds),
+        "delta_n_1q": ops_dd.get("x", 0) - ops_none.get("x", 0),          # 28*R physical x pi pulses
+        "delta_rz": ops_dd.get("rz", 0) - ops_none.get("rz", 0),
+        "baseline_dd_sequence": "NONE (explicit Delay(T_MEAS_DT) on the 7 data qubits)",
+        "qpy_sha256_none": _qpy_sha(qc_none),
+        "qpy_sha256_dd": _qpy_sha(qc_dd),
+        "hardware_submitted": False,
+    }
+    meta["staging_rfc8785_sha256"] = hashlib.sha256(rfc8785.dumps(meta)).hexdigest()
+    return meta
+
+
 def build_rep7_circuit(num_rounds: int, init_bits: tuple[int, ...], idle_dd: str = "none") -> QuantumCircuit:
     """
     Build a 13Q d=7 bit-flip repetition code without mid-circuit reset overhead:
@@ -216,6 +325,11 @@ def build_rep7_circuit(num_rounds: int, init_bits: tuple[int, ...], idle_dd: str
       - idle_dd="staggered_xy4" fills each round's ancilla readout window (the only idle
         interval in this no-reset design) on every data qubit with a parity-enforced
         staggered XY4; default "none" is byte-identical to the baseline preregistered arm.
+      - idle_dd="none_dt" is the matched control for the dt arm: explicit Delay(T_MEAS_DT)
+        on every data qubit in each readout window, identical chain/CZ/barrier structure.
+      - idle_dd="staggered_xy4_dt" fills each window with a native-basis ({x, rz, delay}),
+        16-dt-aligned staggered XY4 with exact window conservation; fails closed if the
+        window cannot host the aligned pulses or if zero pulses would be injected.
     """
     if idle_dd not in DD_IDLE_MODES:
         raise ValueError(f"idle_dd must be one of {DD_IDLE_MODES}, got {idle_dd!r}")
@@ -249,12 +363,32 @@ def build_rep7_circuit(num_rounds: int, init_bits: tuple[int, ...], idle_dd: str
             for k, dq in enumerate(data_idx):
                 _staggered_xy4_window(qc, q[dq], window_ns=READOUT_WINDOW_NS, pulse_ns=DD_PULSE_NS,
                                       half_offset=(k % 2 == 1))
+        elif idle_dd == "none_dt":
+            # Matched control: same chain/CZ/barrier structure, data qubits explicitly idle.
+            for dq in data_idx:
+                qc.delay(T_MEAS_DT, q[dq], unit="dt")
+        elif idle_dd == "staggered_xy4_dt":
+            # Strict dt arm: quantize once per window shape, then inject on all 7 data qubits.
+            delays = quantize_xy4_window_delays(T_MEAS_DT, x_gate_dt=X_GATE_DT)
+            injected = 0
+            for k, dq in enumerate(data_idx):
+                injected += _xy4_window_dt(qc, q[dq], delays, stagger_shift=(2 if k % 2 == 1 else 0))
+            if injected != 4 * len(data_idx):
+                raise ValueError(f"non-vacuous DD check failed: injected {injected} pi pulses this window, "
+                                 f"expected {4 * len(data_idx)}")
         for k in range(6):
             qc.measure(q[anc_idx[k]], syn_regs[r][k])
         qc.barrier()
 
     for k in range(7):
         qc.measure(q[data_idx[k]], data_reg[k])
+    if idle_dd == "staggered_xy4_dt":
+        # 28*R physical x pi pulses total (4 per data qubit per window, incl. the x inside each
+        # Y decomposition); fail closed if a pass produced fewer (silent null-DD guard).
+        n_x = qc.count_ops().get("x", 0) - sum(1 for b in init_bits if b == 1)
+        if n_x != 28 * num_rounds:
+            raise ValueError(f"non-vacuous DD check failed: expected 28*R={28 * num_rounds} physical x "
+                             f"pulses across the DD arm, got {n_x}")
     return qc
 
 
@@ -510,6 +644,20 @@ def main(argv: list[str] | None = None) -> None:
             "with the pre-committed SoftDriftBlossomDecoder (zero look-ahead: decoder SHA-256 frozen in "
             "the lock before any hardware submission)"
         )
+        # Pin the pre-committed decoder hash into the DD-arm lock (baseline lock stays byte-stable).
+        decoder_path = (Path(__file__).resolve().parents[1] / "experiments" / "qec_card_c"
+                        / "qec_soft_drift_mwpm.py")
+        if decoder_path.exists():
+            lock_payload["soft_drift_decoder_sha256"] = hashlib.sha256(decoder_path.read_bytes()).hexdigest()
+        if args.dd_arm.endswith("_dt"):
+            # G5/G8 staging telemetry for the strict dt arm (R=1 structural probe; zero QPU seconds).
+            qc_none = build_rep7_circuit(num_rounds=1, init_bits=(0,) * 7, idle_dd="none_dt")
+            qc_dd = build_rep7_circuit(num_rounds=1, init_bits=(0,) * 7, idle_dd=args.dd_arm)
+            lock_payload["idle_dd_arm"]["staging_metadata"] = dd_staging_metadata(
+                qc_none, qc_dd, sequence=args.dd_arm, window_dt=T_MEAS_DT, num_rounds=1)
+            lock_payload["idle_dd_arm"]["t_meas_dt"] = T_MEAS_DT
+            lock_payload["idle_dd_arm"]["pulse_alignment_dt"] = PULSE_ALIGNMENT_DT
+            lock_payload["idle_dd_arm"]["x_gate_dt"] = X_GATE_DT
     lock_jcs = rfc8785.dumps(lock_payload)
     lock_payload["preregistration_rfc8785_sha256"] = hashlib.sha256(lock_jcs).hexdigest()
     Path(out_path).write_bytes(rfc8785.dumps(lock_payload))
