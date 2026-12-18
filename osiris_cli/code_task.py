@@ -53,7 +53,7 @@ from osiris_cli.code_agent import (
     run_acceptance,
     verify_applied,
 )
-from osiris_cli.code_runs import DEFAULT_DIR, TERMINAL, RunError, RunStore, source_snapshot
+from osiris_cli.code_runs import DEFAULT_DIR, TERMINAL, RunError, RunStore, osiris_home, source_snapshot
 from osiris_cli.orchestration.lease_contract import FencingViolation, LeaseError
 from osiris_cli.orchestration.lease_runtime import FencedFileWriter, LeaseStore
 from osiris_cli.pqc_enclave import (
