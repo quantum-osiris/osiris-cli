@@ -16,6 +16,8 @@ import json
 from pathlib import Path
 
 import pytest
+
+pytest.importorskip("qiskit")  # 3.9 CI does not install qiskit (see .github/workflows/ci.yml)
 import rfc8785
 from qiskit import qpy
 
