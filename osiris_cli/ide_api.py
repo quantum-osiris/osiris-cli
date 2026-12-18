@@ -408,13 +408,14 @@ class Backend:
                           "before_sha256": p.get("before_sha256"), "after_sha256": p.get("after_sha256")})
             budget = max(0, budget - len(d))
         s["diffs"] = diffs
-        if isinstance(s.get("verification"), dict):
-            home = os.path.expanduser("~")
-            v = {k: x for k, x in s["verification"].items() if k != "argv"}
-            for k in ("command", "output_tail"):
-                if isinstance(v.get(k), str):
-                    v[k] = v[k].replace(home + os.sep, "~" + os.sep)
-            s["verification"] = v
+        for section in ("verification", "baseline"):  # baseline: the fail-before run
+            if isinstance(s.get(section), dict):
+                home = os.path.expanduser("~")
+                v = {k: x for k, x in s[section].items() if k != "argv"}
+                for k in ("command", "output_tail"):
+                    if isinstance(v.get(k), str):
+                        v[k] = v[k].replace(home + os.sep, "~" + os.sep)
+                s[section] = v
         rpath = run.get("receipts_path")
         receipts: Dict[str, Any] = {"available": False, "chain_valid": None, "rows": []}
         if self._receipts_allowed(rpath) and os.path.isfile(rpath):

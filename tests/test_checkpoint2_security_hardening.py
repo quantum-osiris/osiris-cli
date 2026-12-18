@@ -239,7 +239,10 @@ def test_t05_crit02_tampered_persisted_accept_command_blocked_on_resume(tmp_path
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / "calc.py").write_text("X = 1\n", encoding="utf-8")
-    (repo / "check.py").write_text("print('LEGIT_CHECK')\n", encoding="utf-8")
+    # Fails on the base tree (X = 1) so the run gets past fail-before to AWAITING_APPROVAL.
+    (repo / "check.py").write_text(
+        "import sys, calc\nprint('LEGIT_CHECK')\nsys.exit(0 if calc.X == 2 else 1)\n", encoding="utf-8"
+    )
     (repo / "evil.py").write_text("open('PWNED', 'w').write('1')\n", encoding="utf-8")
     from osiris_cli.pqc_enclave import setup_local_keys
     enc = tmp_path / "enclave"
@@ -262,7 +265,8 @@ def test_t05_crit02_tampered_persisted_accept_command_blocked_on_resume(tmp_path
     # Approve & apply, then simulate tampering run["accept"] on disk before VERIFYING resumes.
     run = store.load(run_id)
     payload_sha, scope, schema, summary_txt = code_task.proposals_grant_spec(
-        run["root"], run["proposals"], accept=run["accept"]
+        run["root"], run["proposals"], accept=run["accept"],
+        fail_before=code_task.fail_before_binding(run["baseline"]),
     )
     signer = PQCEnclaveGate.load_or_init_local(str(enc))
     grant = signer.request_approved_grant(
@@ -287,6 +291,9 @@ def test_t05_crit02_tampered_persisted_accept_command_blocked_on_resume(tmp_path
     res = code_task.resume(run_id, store=store, enclave_dir=str(enc), out=lambda _m: None)
     assert res["state"] == "BLOCKED"
     assert not (repo / "PWNED").exists(), "Tampered run['accept'] must never execute"
+    # Blocked for the tampered command, not for some other reason.
+    assert "persisted acceptance command does not match" in res["verification"]["reasons"][0] or \
+        "no recorded fail-before result" in res["verification"]["reasons"][0]
 
 
 # ── T-06 / HIGH-03: streaming SHA-256 & tail accurate even when artifact caps ─

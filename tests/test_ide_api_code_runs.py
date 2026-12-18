@@ -6,6 +6,7 @@ Runs are produced by the real headless runner with a scripted model; nothing rea
 import http.client
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -72,6 +73,10 @@ def test_empty_store_lists_nothing(tmp_path):
 
 def test_list_newest_first_without_contents(env):
     ok = env["make"](call("write_file", path="calc.py", content=FIXED), approve_writes=True)
+    # Put the bug back so the second run's acceptance still fails on its base tree (fail-before).
+    (env["repo"] / "calc.py").write_text("def add(a, b):\n    return a - b\n")
+    # Same size, same second as the fixed file: drop its bytecode so Python cannot reuse it.
+    shutil.rmtree(env["repo"] / "__pycache__", ignore_errors=True)
     bad = env["make"](call("write_file", path="test_calc.py", content="def test_add():\n    pass\n"),
                       approve_writes=True)
     out = env["backend"].code_runs()
@@ -92,8 +97,8 @@ def test_detail_has_lifecycle_diff_and_bound_receipts(env):
     check("POST /api/v1/code/run", d)
     assert [h["state"] for h in d["history"] if "state" in h][-1] == "SUCCEEDED"
     assert d["diffs"][0]["path"] == "calc.py" and "+    return a + b" in d["diffs"][0]["diff"]
-    assert [r["kind"] for r in d["receipts"]["rows"]] == ["code.agent.run", "code.agent.apply_write",
-                                                           "code.agent.verify"]
+    assert [r["kind"] for r in d["receipts"]["rows"]] == ["code.agent.fail_before", "code.agent.run",
+                                                           "code.agent.apply_write", "code.agent.verify"]
     assert d["receipts"]["chain_valid"] is True
     assert d["verification"]["receipt_hash"] == d["receipts"]["rows"][-1]["hash"]
     blob = json.dumps(d)
@@ -103,14 +108,17 @@ def test_detail_has_lifecycle_diff_and_bound_receipts(env):
 def test_home_directory_is_not_exposed_in_command_or_output(env):
     store = RunStore(str(env["runs"]))
     (env["repo"] / "emit_home.py").write_text(
-        f"print({str(env['home']) + '/secret/path'!r})\n", encoding="utf-8"
+        f"import sys\nfrom calc import add\nprint({str(env['home']) + '/secret/path'!r})\n"
+        "sys.exit(0 if add(2, 3) == 5 else 1)\n", encoding="utf-8"
     )
-    s = run_task("x", root=str(env["repo"]), chat=scripted(), out=lambda m: None, store=store,
-                 receipts=str(env["receipts"]), accept=f"{sys.executable} emit_home.py",
-                 require_change=False)
+    s = run_task("x", root=str(env["repo"]), chat=scripted(call("write_file", path="calc.py", content=FIXED)),
+                 out=lambda m: None, store=store, receipts=str(env["receipts"]),
+                 accept=f"{sys.executable} emit_home.py", approve_writes=True)
+    assert s["disposition"] == "VERIFIED", s["verification"]
     d = env["backend"].code_run({"run_id": s["run_id"]})
     assert str(env["home"]) not in json.dumps(d), d["verification"]
     assert "~/secret/path" in d["verification"]["output_tail"]
+    assert "~/secret/path" in d["baseline"]["output_tail"] and "argv" not in d["baseline"]
 
 
 def test_tampered_receipts_report_invalid_chain(env):
