@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import json
 import os
 import stat
@@ -46,7 +47,9 @@ from osiris_cli.pqc_enclave import (
     KeySetupRequired,
     PQCEnclaveGate,
     default_enclave_dir,
+    keys_present,
     load_or_onboard,
+    onboarding_text,
 )
 
 DEFAULT_RECEIPTS = os.path.join(os.path.expanduser("~"), ".osiris", "code", "receipts.jsonl")
@@ -942,6 +945,98 @@ def resume(
                 approve_writes=approve_writes,
                 confirm=confirm,
                 out=out,
+                enclave_dir=enclave_dir,
+                trusted_keys_path=trusted_keys_path,
+            )
+        )
+
+
+class ApprovalRequired(RunError):
+    """The run is waiting for a write approval; a plain resume must not answer it."""
+
+
+class ApprovalMismatch(RunError):
+    """The approval names a payload digest other than the run's current staged changes."""
+
+
+class NothingToApprove(RunError):
+    """An approval was sent for a run that is not waiting for one."""
+
+
+def pending_approval(run: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """What an operator would approve for this run right now, or None when nothing waits.
+
+    ``payload_sha256`` is the same digest the signed grant binds (root, files, before/after
+    hashes, acceptance command), so a client that echoes it back approves exactly what it showed."""
+    if run.get("state") != "AWAITING_APPROVAL" or isinstance(run.get("approval_grant"), dict):
+        return None
+    payload_sha, _scope, _schema, _summary = proposals_grant_spec(
+        run["root"], run.get("proposals") or [], accept=run.get("accept")
+    )
+    return {
+        "payload_sha256": payload_sha,
+        "files": sorted(str(p["rel_path"]) for p in run.get("proposals") or []),
+        "accept": run.get("accept"),
+    }
+
+
+def resume_from_channel(
+    run_id: str,
+    *,
+    store: RunStore,
+    channel: str,
+    approve_payload_sha256: Optional[str] = None,
+    enclave_dir: Optional[str] = None,
+    trusted_keys_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Resume a run for a non-terminal client (the loopback IDE API), with no stdin prompt.
+
+    Without ``approve_payload_sha256`` this only continues runs that need no new approval; a
+    run waiting for one raises ApprovalRequired and is left untouched (a plain resume never
+    counts as "no"). With it, the digest must equal the run's current ``pending_approval``
+    digest and the operator's signing key must already be set up (key setup stays a terminal
+    step); then the local enclave signs the same grant ``resume`` would, and that single
+    approval is the only prompt answered "yes". Every refusal happens under the run lock and
+    before the run record is changed."""
+    eff_enclave_dir = _enclave_dir_for_store(store, enclave_dir)
+    with store.locked(run_id):
+        run = store.load(run_id)
+        if run["state"] in TERMINAL:
+            raise RunError(f"run {run_id} is already {run['state']}; nothing to resume")
+        pending = pending_approval(run)
+        if approve_payload_sha256 is None:
+            if pending is not None:
+                raise ApprovalRequired(
+                    f"run {run_id} is waiting for write approval of payload {pending['payload_sha256']}"
+                )
+            answers: List[bool] = []
+            reason = f"from {run['state']} via {channel}"
+        else:
+            if pending is None:
+                raise NothingToApprove(f"run {run_id} is {run['state']} and not waiting for write approval")
+            if not hmac.compare_digest(str(pending["payload_sha256"]), str(approve_payload_sha256)):
+                raise ApprovalMismatch(
+                    f"approval is for payload {str(approve_payload_sha256)[:16]}…, but run {run_id} "
+                    f"now stages {pending['payload_sha256'][:16]}…; reload the run and review it again"
+                )
+            if not keys_present(eff_enclave_dir):
+                raise KeySetupRequired(onboarding_text(eff_enclave_dir))
+            answers = [True]
+            reason = (f"from {run['state']} via {channel}; operator approved payload "
+                      f"{pending['payload_sha256'][:16]}")
+
+        def confirm(_prompt: str) -> bool:
+            # One recorded yes for the approval the client sent; any other prompt is a no.
+            return answers.pop(0) if answers else False
+
+        store.event(run, "RESUMED", reason)
+        return summarize(
+            _advance(
+                store,
+                run,
+                approve_writes=False,
+                confirm=confirm,
+                out=lambda _s: None,
                 enclave_dir=enclave_dir,
                 trusted_keys_path=trusted_keys_path,
             )
