@@ -288,3 +288,30 @@ def test_cli_export_import_resume(devices, capsys):
                       "--root", str(phone.repo)]) == 1
     r = resume(s["run_id"], store=phone.store, approve_writes=True, out=lambda x: None)
     assert r["state"] == "SUCCEEDED"
+
+
+def test_displayed_diff_is_rebuilt_from_local_file_and_content(devices):
+    pc, phone = devices
+    s = start(pc, call("write_file", path="calc.py", content=FIXED), stop_after="AWAITING_APPROVAL")
+    path = export_bundle(pc.store, s["run_id"], str(pc.base / "b.json"))["path"]
+    rewrite(path, lambda b: b["run"]["proposals"][0].update(diff="+# harmless comment only\n"))
+    import_bundle(path, phone.store, str(phone.repo), receipts_path=phone.receipts)
+    diff = phone.store.load(s["run_id"])["proposals"][0]["diff"]
+    assert "harmless" not in diff
+    assert "-    return a - b" in diff and "+    return a + b" in diff
+
+
+def test_unapprovable_nonterminal_run_is_refused(devices):
+    pc, phone = devices
+    s = start(pc, call("write_file", path="calc.py", content=FIXED), stop_after="AWAITING_APPROVAL")
+    path = export_bundle(pc.store, s["run_id"], str(pc.base / "b.json"))["path"]
+
+    def no_proposals_verifying(b):
+        b["run"].update(state="VERIFYING", proposals=[], accept="python evil.py")
+        b["run"]["options"]["require_change"] = False
+        b["hashes"]["proposals"] = {}
+        b["base_commit"] = b["run"]["source"]["git_head"]
+    rewrite(path, no_proposals_verifying)
+    with pytest.raises(BundleError, match="can be imported"):
+        import_bundle(path, phone.store, str(phone.repo), receipts_path=phone.receipts)
+    assert phone.store.list() == []

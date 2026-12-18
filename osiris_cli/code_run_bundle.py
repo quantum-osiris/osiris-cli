@@ -208,7 +208,15 @@ def import_bundle(path: str, store: RunStore, root: str, *, receipts_path: Optio
     run_id = bundle["run_id"]
     real_root = os.path.realpath(os.path.expanduser(root))
     proposals = origin_run.get("proposals") or []
-    can_write = origin_run.get("state") not in TERMINAL and bool(proposals)
+    origin_state = origin_run.get("state")
+    can_write = origin_state not in TERMINAL and bool(proposals)
+    # A bundle is hash-checked, not signed: anything in it may be attacker-chosen. Only runs whose
+    # next step is a fresh local approval (which binds the files and the acceptance command) or
+    # that are finished may be imported. A non-terminal run without proposals would go straight to
+    # its acceptance command on resume with no local approval, so it is refused.
+    if origin_state not in TERMINAL and not (can_write and origin_state in ("AWAITING_APPROVAL", "VERIFYING")):
+        raise BundleError(f"run {run_id} is {origin_state} with {len(proposals)} proposal(s); only a run awaiting "
+                          "approval, a run with proposals in VERIFYING, or a finished run can be imported")
     if can_write:
         ident = code_workspace.git_identity(real_root)
         here = (ident or {}).get("base_commit")
@@ -250,7 +258,11 @@ def import_bundle(path: str, store: RunStore, root: str, *, receipts_path: Optio
         opts["enclave_dir"] = None
         opts["trusted_keys_path"] = None
         run["options"] = opts
-        origin_state = origin_run.get("state")
+        if can_write:
+            # The bundle's diff text is not bound to the content that would be written; rebuild
+            # what the operator reviews from this device's file and the hash-checked content.
+            for p in run["proposals"]:
+                p["diff"] = _local_diff(real_root, p)
         run["history"].append({"event": "IMPORTED", "ts": _now(),
                                "reason": f"from {run['imported_from']['origin_node']}:{origin_run.get('root')} "
                                          f"in {origin_state}; bundle {bundle['bundle_sha256'][:12]}"[:500]})
@@ -273,6 +285,25 @@ def import_bundle(path: str, store: RunStore, root: str, *, receipts_path: Optio
         })
     return {"run_id": run_id, "state": run["state"], "origin_state": origin_state, "result": "IMPORTED",
             "bundle_sha256": bundle["bundle_sha256"], "files": files}
+
+
+def _local_diff(root: str, proposal: Dict[str, Any]) -> str:
+    import difflib
+
+    from osiris_cli.code_task import _resolve_confined_target
+
+    status = _file_status(root, proposal)
+    if status == "ALREADY_APPLIED":
+        return "(already applied on this device: the file matches the approved content)"
+    if status != "PENDING":
+        return f"({status}: this device's file is not the proposal-time content; resume will refuse it)"
+    target = _resolve_confined_target(root, proposal["rel_path"])
+    existed = os.path.isfile(target)
+    old = open(target, "rb").read().decode("utf-8", errors="replace") if existed else ""
+    rel = proposal["rel_path"]
+    return "".join(difflib.unified_diff(
+        old.splitlines(keepends=True), proposal["content"].splitlines(keepends=True),
+        fromfile=f"a/{rel}" if existed else "/dev/null", tofile=f"b/{rel}"))
 
 
 def _statuses(run: Dict[str, Any]) -> Dict[str, str]:
