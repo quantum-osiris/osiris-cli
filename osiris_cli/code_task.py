@@ -2,6 +2,7 @@
 
     python -m osiris_cli.code_task --root REPO --accept "python -m pytest -q" "fix the failing test"
     python -m osiris_cli.code_task --list | --status RUN | --resume RUN | --cancel RUN
+    python -m osiris_cli.code_task --export RUN --out FILE | --import-bundle FILE --root REPO
 
 Stages, each a state in the durable run record (``osiris_cli.code_runs``) and receipted:
 
@@ -37,7 +38,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from osiris_cli import code_critic, code_workspace, session_approval, task_context
 from osiris_cli.code_agent import CodeAgent, append_receipt, edit_claims, verify_applied
-from osiris_cli.code_runs import DEFAULT_DIR, TERMINAL, RunError, RunStore, source_snapshot
+from osiris_cli.code_runs import DEFAULT_DIR, TERMINAL, RunError, RunStore, osiris_home, source_snapshot
 from osiris_cli.orchestration.lease_contract import FencingViolation, LeaseError
 from osiris_cli.orchestration.lease_runtime import FencedFileWriter, LeaseStore
 from osiris_cli.pqc_enclave import (
@@ -49,7 +50,7 @@ from osiris_cli.pqc_enclave import (
     load_or_onboard,
 )
 
-DEFAULT_RECEIPTS = os.path.join(os.path.expanduser("~"), ".osiris", "code", "receipts.jsonl")
+DEFAULT_RECEIPTS = os.path.join(osiris_home(), "code", "receipts.jsonl")
 NO_ACCEPT = "no --accept command: nothing checks this work"
 
 
@@ -1001,6 +1002,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     g.add_argument("--cancel", metavar="RUN_ID")
     g.add_argument("--status", metavar="RUN_ID")
     g.add_argument("--list", action="store_true")
+    g.add_argument("--export", metavar="RUN_ID",
+                   help="write the run, its proposals, receipts, base commit and hashes to --out")
+    g.add_argument("--import-bundle", metavar="FILE",
+                   help="record a run exported on another device, bound to --root (writes no files; "
+                        "then --resume it, which asks for a local approval)")
+    ap.add_argument("--out", help="bundle path for --export (never overwritten)")
     a = ap.parse_args(argv)
     store = RunStore(a.runs_dir)
     try:
@@ -1009,6 +1016,23 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
         if a.status:
             print(json.dumps(summarize(store.load(a.status)), indent=2, default=str))
+            return 0
+        if a.export:
+            from osiris_cli.code_run_bundle import export_bundle
+
+            if not a.out:
+                ap.error("--export needs --out FILE")
+            print(json.dumps(export_bundle(store, a.export, a.out), indent=2))
+            return 0
+        if a.import_bundle:
+            from osiris_cli.code_run_bundle import import_bundle
+
+            try:
+                root = code_workspace.select_workspace(a.root, require_git=True).root
+            except code_workspace.WorkspaceError as exc:
+                _err(f"[code_task] not imported: {exc}")
+                return 2
+            print(json.dumps(import_bundle(a.import_bundle, store, root, receipts_path=a.receipts), indent=2))
             return 0
         if a.cancel:
             store.request_cancel(a.cancel)

@@ -43,7 +43,21 @@ ALLOWED: Dict[str, frozenset] = {
     "AWAITING_APPROVAL": frozenset({"VERIFYING"} | _END),
     "VERIFYING": frozenset({"SUCCEEDED"} | _END),
 }
-DEFAULT_DIR = os.path.join(os.path.expanduser("~"), ".osiris", "code", "runs")
+
+
+def osiris_home() -> str:
+    """``$OSIRIS_HOME`` (AGENTS.md section 3), falling back to ``~/.osiris``, resolved."""
+    raw = os.environ.get("OSIRIS_HOME", "").strip()
+    base = raw if raw else os.path.join(os.path.expanduser("~"), ".osiris")
+    return os.path.realpath(os.path.expanduser(base))
+
+
+def default_runs_dir() -> str:
+    """``$OSIRIS_HOME/code/runs``, the run store every device keeps at the same relative path."""
+    return os.path.join(osiris_home(), "code", "runs")
+
+
+DEFAULT_DIR = default_runs_dir()
 
 
 class RunError(Exception):

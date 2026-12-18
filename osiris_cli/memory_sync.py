@@ -37,7 +37,13 @@ LEDGERS = (
     "bench/results.ledger.jsonl",
     "receipts/vertical_slice.jsonl",
     "authorization_ledger.jsonl",
+    "code/receipts.jsonl",
+    "code/runs/",
 )
+# An entry ending in "/" names a directory of per-record JSON files (one run per file, as
+# ``osiris_cli.code_runs`` writes them). ``snapshot`` lists each top-level ``*.json`` in it as
+# its own shard, so two devices are compared run by run and a run that advanced on both is a
+# per-run conflict. Lock, cancel and temp files and subdirectories are never listed.
 _SECRET_PATTERNS = re.compile(
     r"(^|/)(\.env(\..*)?|apikey.*\.json|.*credential(s)?.*\.(json|ya?ml|toml|txt)|"
     r".*secret(s)?.*\.(json|ya?ml|toml|txt)|.*token(s)?.*\.(json|ya?ml|txt)|"
@@ -86,10 +92,31 @@ class Shard:
         return {f.name: getattr(self, f.name) for f in fields(self)}
 
 
+def _expand_ledgers(base: Path, ledgers: Sequence[str]) -> List[str]:
+    out: List[str] = []
+    for rel in ledgers:
+        if not rel.endswith("/"):
+            out.append(rel)
+            continue
+        directory = base / rel
+        if directory.is_symlink() or not directory.is_dir():
+            continue
+        for child in sorted(directory.iterdir()):
+            if child.name.startswith(".") or child.suffix != ".json":
+                continue
+            if child.is_symlink() or not child.is_file() or is_secret_path(rel + child.name):
+                continue
+            out.append(rel + child.name)
+    return out
+
+
 def snapshot(root: Path | str, *, ledgers: Sequence[str] = LEDGERS) -> Dict[str, Any]:
     base = Path(root).expanduser().resolve()
     shards: List[Shard] = []
     for rel in ledgers:
+        if is_secret_path(rel):
+            raise MemorySyncError("SECRET_PATH", f"refusing to snapshot {rel!r}")
+    for rel in _expand_ledgers(base, ledgers):
         if is_secret_path(rel):
             raise MemorySyncError("SECRET_PATH", f"refusing to snapshot {rel!r}")
         path = base / rel
