@@ -9,8 +9,6 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("qiskit")  # 3.9 CI does not install qiskit (see .github/workflows/ci.yml)
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
