@@ -14,6 +14,9 @@ Exposure rules, all enforced here:
   * the Host header must be the loopback address the server is bound to (DNS-rebinding defence);
     a present Origin header must match it;
   * POST bodies must be application/json and at most 256 KiB;
+  * the two /code run routes that change state (resume, approve) additionally refuse any peer that is
+    not a loopback address, and approval must echo the run's current payload digest; the grant is
+    signed by the operator's existing local key (osiris_cli.pqc_enclave), never created here;
   * there is deliberately no endpoint that executes a GitHub write. The console can only propose and
     dry-run; execution needs the owner's SYS-021 grant at a terminal (osiris_cli.github_gateway).
 """
@@ -38,7 +41,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 from urllib.parse import urlparse
 
-API_VERSION = "1.8.0"
+API_VERSION = "1.9.0"
 MAX_BODY = 256 * 1024
 TOKEN_HEADER = "X-OSIRIS-Token"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -435,7 +438,75 @@ class Backend:
         elif rpath:
             receipts["reason"] = "receipt file is outside the configured locations"
         s["receipts"] = receipts
+        from osiris_cli.code_runs import TERMINAL
+        s["resumable"] = run["state"] not in TERMINAL
+        s["approval"] = self._approval_view(run)
         return s
+
+    @classmethod
+    def _approval_view(cls, run: Dict[str, Any]) -> Dict[str, Any]:
+        """What the browser must show and echo back to approve this run's staged writes."""
+        from osiris_cli.code_task import pending_approval
+        from osiris_cli.pqc_enclave import GrantVerificationError
+        try:
+            pending = pending_approval(run)
+        except (GrantVerificationError, KeyError, TypeError, ValueError) as e:
+            return {"required": False, "payload_sha256": None, "files": [], "accept": None,
+                    "reason": f"staged proposals are not approvable: {type(e).__name__}"}
+        if pending is None:
+            return {"required": False, "payload_sha256": None, "files": [], "accept": None}
+        home = os.path.expanduser("~")
+        accept = pending["accept"]
+        if isinstance(accept, str):
+            accept = accept.replace(home + os.sep, "~" + os.sep)
+        return {"required": True, "payload_sha256": pending["payload_sha256"], "files": pending["files"],
+                "accept": accept}
+
+    def _code_resume(self, body: Dict[str, Any], approve: bool) -> Dict[str, Any]:
+        from osiris_cli import code_task
+        from osiris_cli.code_runs import RunError
+        from osiris_cli.pqc_enclave import GrantVerificationError, KeySetupRequired
+        run_id = body.get("run_id")
+        if not isinstance(run_id, str) or not re.fullmatch(r"code-[0-9a-f]{12}", run_id):
+            raise ApiError(400, "BAD_RUN_ID", "run_id must look like code-<12 hex>")
+        digest = None
+        if approve:
+            digest = body.get("payload_sha256")
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ApiError(400, "BAD_DIGEST", "payload_sha256 must be the 64-hex digest from POST /api/v1/code/run")
+        store = self._code_store()
+        if store is None:
+            raise ApiError(404, "NO_RUN", f"no run {run_id}")
+        try:
+            store.load(run_id)
+        except RunError:
+            raise ApiError(404, "NO_RUN", f"no run {run_id}")
+        home = os.path.expanduser("~")
+        try:
+            code_task.resume_from_channel(run_id, store=store, channel="ide-api", approve_payload_sha256=digest)
+        except code_task.ApprovalRequired as e:
+            raise ApiError(409, "APPROVAL_REQUIRED", f"{e}; review it and use POST /api/v1/code/run/approve")
+        except code_task.ApprovalMismatch as e:
+            raise ApiError(409, "APPROVAL_DIGEST_MISMATCH", str(e))
+        except code_task.NothingToApprove as e:
+            raise ApiError(409, "NOTHING_TO_APPROVE", str(e))
+        except KeySetupRequired as e:
+            raise ApiError(409, "SIGNING_KEY_REQUIRED", str(e).replace(home + os.sep, "~" + os.sep))
+        except GrantVerificationError as e:
+            raise ApiError(409, "PROPOSALS_NOT_APPROVABLE", str(e))
+        except RunError as e:
+            raise ApiError(409, "RUN_NOT_RESUMABLE", str(e))
+        return self.code_run({"run_id": run_id})
+
+    def code_run_resume(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        """Continue a run from its last committed state, as ``code_task --resume`` does, but never answer
+        a pending write approval: that is ``code_run_approve``."""
+        return self._code_resume(body, approve=False)
+
+    def code_run_approve(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        """Approve the run's staged writes and continue it. The operator's local key signs the same grant
+        the terminal prompt would, bound to the payload digest the browser echoes back."""
+        return self._code_resume(body, approve=True)
 
     def agent_tasks(self) -> Dict[str, Any]:
         from osiris_cli.orchestration import council
@@ -875,6 +946,8 @@ ROUTES = {
     ("GET", "/api/v1/agents/tasks"): "agent_tasks",
     ("GET", "/api/v1/code/runs"): "code_runs",
     ("POST", "/api/v1/code/run"): "code_run",
+    ("POST", "/api/v1/code/run/resume"): "code_run_resume",
+    ("POST", "/api/v1/code/run/approve"): "code_run_approve",
     ("GET", "/api/v1/store/status"): "store_status",
     ("GET", "/api/v1/store/projects"): "store_projects",
     ("POST", "/api/v1/store/projects"): "store_create_project",
@@ -914,6 +987,8 @@ ROUTES = {
 # (osiris_cli/qiskit_worker.py explains the crash and the policy).
 # assist is not listed: only its compile step runs on the worker (Backend.assist), so a slow model
 # cannot hold up simulations. dnalang_info is listed because it imports qiskit/qiskit_aer.
+# Routes that change a run on disk: served only to a loopback peer, whatever address the server is bound to.
+LOOPBACK_PEER_OPERATIONS = frozenset({"code_run_resume", "code_run_approve"})
 QISKIT_OPERATIONS = frozenset({"compile", "run_slice", "organism", "files_run", "notebook_run", "dnalang_info"})
 QISKIT_WORKER = None
 
@@ -937,6 +1012,15 @@ def on_qiskit_thread(call):
         return qiskit_worker().submit(call)
     except Busy as e:
         raise ApiError(503, "SIMULATOR_BUSY", str(e))
+
+
+def _is_loopback_peer(client_address: Any) -> bool:
+    try:
+        addr = ipaddress.ip_address(str(client_address[0]).split("%", 1)[0])
+    except (ValueError, IndexError, TypeError):
+        return False
+    mapped = getattr(addr, "ipv4_mapped", None)
+    return bool((mapped or addr).is_loopback)
 
 
 def make_handler(backend: Backend, token: str, console_dir: Optional[str], allowed_hosts: Tuple[str, ...]):
@@ -1011,6 +1095,8 @@ def make_handler(backend: Backend, token: str, console_dir: Optional[str], allow
                 if name is None:
                     raise ApiError(404 if not any(p == path for _, p in ROUTES) else 405, "NO_ROUTE",
                                    f"{method} {path} is not part of API v1")
+                if name in LOOPBACK_PEER_OPERATIONS and not _is_loopback_peer(self.client_address):
+                    raise ApiError(403, "LOOPBACK_ONLY", f"{path} is served only to this machine")
                 body: Dict[str, Any] = {}
                 if method == "POST":
                     if (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/json":

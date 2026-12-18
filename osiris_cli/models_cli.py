@@ -773,7 +773,7 @@ def _parser() -> argparse.ArgumentParser:
 
     # 12. ide
     ide_p = sub.add_parser("ide", help="Quantum IDE worker contract and connection status").add_subparsers(dest="action", required=True)
-    common(ide_p.add_parser("status", help="verify IDE API contract version (1.8.0) and worker availability"))
+    common(ide_p.add_parser("status", help="verify IDE API contract version (1.9.0) and worker availability"))
 
     # 13. skills: per-skill model routing (osiris_cli.skill_router)
     from osiris_cli import skill_router as sr

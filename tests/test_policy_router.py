@@ -214,7 +214,7 @@ def test_section14_cli_commands_and_governance_invariants(capsys, monkeypatch, t
 
     assert models_cli.main(["ide", "status", "--json"]) == 0
     ide_st = json.loads(capsys.readouterr().out)
-    assert ide_st["api_version"] == "1.8.0"
+    assert ide_st["api_version"] == "1.9.0"
 
     assert models_cli.main(["doctor", "--json"]) == 0
     doc_st = json.loads(capsys.readouterr().out)
