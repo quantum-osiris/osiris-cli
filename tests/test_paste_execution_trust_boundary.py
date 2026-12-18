@@ -295,4 +295,5 @@ def test_end_to_end_disposable_repo_paste_spec_to_scoped_fix_and_verified_gate(t
     # Verify tamper-evident receipt chain
     assert Receipts.verify(str(receipts_path))
     rows = [json.loads(line) for line in receipts_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    assert [r["kind"] for r in rows] == ["code.agent.run", "code.agent.apply_write", "code.agent.verify"]
+    assert [r["kind"] for r in rows] == ["code.agent.fail_before", "code.agent.run", "code.agent.apply_write",
+                                         "code.agent.verify"]

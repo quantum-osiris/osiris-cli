@@ -67,7 +67,8 @@ def test_verified_only_after_applied_edit_and_passing_test(repo):
     assert v["exit_code"] == 0 and v["files"][0]["disk_sha256"] == v["files"][0]["applied_sha256"]
     assert s["applied"][0]["decision"] == "GRANTED" and s["applied"][0]["receipt_hash"]
     rows = [json.loads(line) for line in open(repo.parent / "receipts.jsonl")]
-    assert [r["kind"] for r in rows] == ["code.agent.run", "code.agent.apply_write", "code.agent.verify"]
+    assert [r["kind"] for r in rows] == ["code.agent.fail_before", "code.agent.run", "code.agent.apply_write",
+                                         "code.agent.verify"]
     assert rows[-1]["payload"]["run_id"] == s["run_id"] == rows[0]["payload"]["run_id"]
     assert Receipts.verify(str(repo.parent / "receipts.jsonl"))
 
@@ -132,7 +133,11 @@ def test_verify_before_run_is_blocked(repo):
 
 
 def test_acceptance_timeout_kills_and_fails(repo):
-    (repo / "slow_accept.py").write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
+    # Fails fast on the base tree (fail-before), hangs once the fix is in: the post-apply timeout path.
+    (repo / "slow_accept.py").write_text(
+        "import sys, time\nfrom calc import add\nif add(2, 3) != 5:\n    sys.exit(1)\ntime.sleep(30)\n",
+        encoding="utf-8",
+    )
     s = summary(repo, call("write_file", path="calc.py", content=FIXED), approve_writes=True,
                 accept=f"{sys.executable} slow_accept.py", accept_timeout=1.0)
     assert s["disposition"] == "FAILED" and s["verification"]["timed_out"] is True
@@ -192,13 +197,16 @@ def test_model_run_command_does_not_see_secrets(repo, monkeypatch):
 
 def test_acceptance_command_does_not_see_secrets(repo, monkeypatch):
     monkeypatch.setenv("OSIRIS_FAKE_API_KEY", "sk-should-not-leak")
+    # Fails on the base tree because add() is wrong; must not see the secret in either run.
     (repo / "check_env.py").write_text(
-        "import os, sys\nsys.exit(1 if 'OSIRIS_FAKE_API_KEY' in os.environ else 0)\n",
+        "import os, sys\nfrom calc import add\nleak = 'OSIRIS_FAKE_API_KEY' in os.environ\n"
+        "print('LEAK' if leak else 'CLEAN')\nsys.exit(1 if leak or add(2, 3) != 5 else 0)\n",
         encoding="utf-8",
     )
-    s = summary(repo, require_change=False,
+    s = summary(repo, call("write_file", path="calc.py", content=FIXED), approve_writes=True,
                 accept=f"{sys.executable} check_env.py")
     assert s["disposition"] == "VERIFIED", s["verification"]
+    assert "CLEAN" in s["baseline"]["output_tail"] and "LEAK" not in s["baseline"]["output_tail"]
 
 
 # ── claim detection ──────────────────────────────────────────────────────────────

@@ -17,6 +17,13 @@ Stages, each a state in the durable run record (``osiris_cli.code_runs``) and re
    verifies that grant against explicitly trusted operator public keys before any write;
 5. VERIFYING: the runner, not the model, runs the ``--accept`` command and checks hashes.
 
+Fail before, pass after: when ``--accept`` is given, the runner first runs it on the base tree
+(after CONTEXT_READY, before the model is called) and requires it to FAIL. A command that already
+passes, times out, cannot start, or is refused blocks the run before anything is proposed, since a
+pass afterwards would prove nothing. That baseline is receipted (``code.agent.fail_before``),
+stored on the run as ``baseline``, bound into the signed approval grant, and linked from the
+verify receipt; VERIFIED needs the recorded failure on the base tree and exit 0 after the change.
+
 Every run is issued a task context (``osiris_cli.task_context``) before the tool loop starts:
 its run ID, the risk tier and cost class of the task's words, which tools the loop may use, and
 its budget. The loop is stopped at any cap (STOPPED_BUDGET) and nothing it staged is applied.
@@ -38,7 +45,14 @@ import uuid
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from osiris_cli import code_critic, code_workspace, session_approval, task_context
-from osiris_cli.code_agent import CodeAgent, append_receipt, edit_claims, verify_applied
+from osiris_cli.code_agent import (
+    CodeAgent,
+    Denied,
+    append_receipt,
+    edit_claims,
+    run_acceptance,
+    verify_applied,
+)
 from osiris_cli.code_runs import DEFAULT_DIR, TERMINAL, RunError, RunStore, osiris_home, source_snapshot
 from osiris_cli.orchestration.lease_contract import FencingViolation, LeaseError
 from osiris_cli.orchestration.lease_runtime import FencedFileWriter, LeaseStore
@@ -55,6 +69,11 @@ from osiris_cli.pqc_enclave import (
 
 DEFAULT_RECEIPTS = os.path.join(osiris_home(), "code", "receipts.jsonl")
 NO_ACCEPT = "no --accept command: nothing checks this work"
+FAIL_BEFORE_PASSED = (
+    "acceptance command already passes on the base tree, so a pass after the change "
+    "would not show that the change repaired anything"
+)
+NO_FAIL_BEFORE = "no recorded fail-before result for this acceptance command; a pass now would prove nothing"
 
 
 def _stdin_confirm(prompt: str) -> bool:
@@ -191,14 +210,125 @@ def _base_commit_moved(root: str, base_commit: Optional[str]) -> Optional[str]:
     return f"repository HEAD moved from {base_commit[:12]} to {(now or 'nothing')[:12]} since the proposal"
 
 
+def _bytecode_files(root: str) -> set:
+    """Regular ``*.pyc`` files under ``__pycache__`` directories in ``root`` (``.git`` skipped)."""
+    found = set()
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = [d for d in dirnames if d != ".git"]
+        if os.path.basename(dirpath) != "__pycache__":
+            continue
+        for name in filenames:
+            path = os.path.join(dirpath, name)
+            try:
+                if name.endswith(".pyc") and stat.S_ISREG(os.lstat(path).st_mode):
+                    found.add(path)
+            except OSError:
+                continue
+    return found
+
+
+def _remove_new_bytecode(root: str, before: set) -> int:
+    """Remove ``*.pyc`` files the baseline run created, so none can stand in for the changed source.
+
+    CPython checks a ``.pyc`` against its source's mtime in whole seconds and its size, so a
+    same-size edit applied within the same second as the baseline would otherwise run the old
+    bytecode. Only files that did not exist before the baseline run are removed.
+    """
+    removed = 0
+    for path in sorted(_bytecode_files(root) - before):
+        try:
+            os.unlink(path)
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+def run_fail_before(
+    root: str,
+    accept: str,
+    *,
+    timeout: float,
+    run_id: str,
+    receipts_path: Optional[str],
+    source: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Run the acceptance command on the untouched base tree and classify the result.
+
+    ``decision`` is FAILED (nonzero exit: the expected baseline), PASSED (exit 0: the command
+    cannot show a repair) or BLOCKED (refused, could not start, or timed out: inconclusive).
+    Only FAILED lets the run continue. The record is receipted when ``receipts_path`` is set.
+    """
+    src = source or {}
+    rec: Dict[str, Any] = {
+        "tool": "fail_before",
+        "run_id": run_id,
+        "command": accept,
+        "git_head": src.get("git_head"),
+        "git_status_sha256": src.get("git_status_sha256"),
+        "git_dirty": src.get("git_dirty"),
+    }
+    reasons: List[str] = []
+    bytecode_before = _bytecode_files(root)
+    try:
+        res = run_acceptance(root, accept, timeout)
+    except Denied as exc:
+        decision = "BLOCKED"
+        reasons.append(f"acceptance command refused: {exc}")
+    else:
+        rec.update(res)
+        if "start_error" in res:
+            decision = "BLOCKED"
+            reasons.append(f"acceptance command could not start on the base tree: {res['start_error']}")
+        elif res.get("timed_out"):
+            decision = "BLOCKED"
+            reasons.append(
+                f"acceptance command timed out on the base tree after {timeout:.0f}s; "
+                "a baseline that never finishes is not a failure"
+            )
+        elif res.get("exit_code") == 0:
+            decision = "PASSED"
+            reasons.append(FAIL_BEFORE_PASSED)
+        else:
+            decision = "FAILED"
+    rec["bytecode_removed"] = _remove_new_bytecode(root, bytecode_before)
+    rec.update(decision=decision, reasons=reasons)
+    if receipts_path:
+        rec["receipt_hash"] = append_receipt(
+            receipts_path, "code.agent.fail_before", {k: x for k, x in rec.items() if k != "output_tail"}
+        )
+    return rec
+
+
+def fail_before_binding(baseline: Any) -> Optional[Dict[str, Any]]:
+    """The part of a fail-before record that the approval grant and verify receipt carry."""
+    if not isinstance(baseline, dict):
+        return None
+    return {
+        "command": baseline.get("command"),
+        "decision": baseline.get("decision"),
+        "exit_code": baseline.get("exit_code"),
+        "output_sha256": baseline.get("output_sha256"),
+        "receipt_hash": baseline.get("receipt_hash"),
+    }
+
+
+def _grant_fail_before(run: Dict[str, Any], grant_schema: Any) -> Optional[Dict[str, Any]]:
+    """The fail-before binding to expect when re-deriving a grant spec for ``run``."""
+    if isinstance(grant_schema, dict) and "fail_before" in grant_schema:
+        return fail_before_binding(run.get("baseline"))
+    return None
+
+
 def proposals_grant_spec(
     root: str,
     proposals: Sequence[Dict[str, Any]],
     *,
     accept: Optional[str] = None,
+    fail_before: Optional[Dict[str, Any]] = None,
 ) -> Tuple[str, List[str], Dict[str, Any], str]:
     """Build deterministic `(payload_sha256, scope, operation_schema, summary)` for staged writes
-    and (when supplied) the bound acceptance command."""
+    and (when supplied) the bound acceptance command and its fail-before result."""
     real_root = os.path.realpath(root)
     ordered = sorted(proposals, key=lambda p: str(p["rel_path"]))
     seen_paths = set()
@@ -223,6 +353,8 @@ def proposals_grant_spec(
     }
     if accept is not None:
         schema["accept_command"] = str(accept)
+    if fail_before is not None:
+        schema["fail_before"] = dict(fail_before)
     canon = json.dumps(schema, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     payload_sha256 = hashlib.sha256(canon.encode("utf-8")).hexdigest()
     scope = ["code.apply_writes", real_root, *[p["rel_path"] for p in ordered]]
@@ -233,6 +365,8 @@ def proposals_grant_spec(
     summary = f"Apply {len(ordered)} staged file change(s): {file_parts}"
     if accept is not None:
         summary += f" | verify: {accept}"
+    if fail_before is not None:
+        summary += f" (failed before: exit {fail_before.get('exit_code')})"
     return payload_sha256, scope, schema, summary
 
 
@@ -284,7 +418,7 @@ def apply_idempotent(
     grant_schema = grant.get("operation_schema")
     bound_accept = run.get("accept") if (isinstance(grant_schema, dict) and "accept_command" in grant_schema) else None
     expected_sha, expected_scope, _schema, _summary = proposals_grant_spec(
-        root, run["proposals"], accept=bound_accept
+        root, run["proposals"], accept=bound_accept, fail_before=_grant_fail_before(run, grant_schema)
     )
     # Verify actual staged content bytes match signed after_sha256 and paths stay confined
     # (no traversal, no symlinks, no directory collisions) BEFORE consuming the grant.
@@ -452,7 +586,10 @@ def _advance(
                 out(f"\n--- proposed change to {p['rel_path']} ---\n{p['diff'] or '(no textual change)'}")
             if not isinstance(run.get("approval_grant"), dict):
                 payload_sha, scope, schema, summary_text = proposals_grant_spec(
-                    run["root"], run["proposals"], accept=run.get("accept")
+                    run["root"],
+                    run["proposals"],
+                    accept=run.get("accept"),
+                    fail_before=fail_before_binding(run.get("baseline")),
                 )
                 try:
                     signer = load_or_onboard(eff_enclave_dir, confirm=confirm, out=out)
@@ -528,6 +665,13 @@ def _advance(
                 run["verification"] = {"decision": "UNVERIFIED", "reasons": [NO_ACCEPT]}
                 store.transition(run, "BLOCKED", NO_ACCEPT)
                 break
+            baseline = run.get("baseline") if isinstance(run.get("baseline"), dict) else None
+            if opts.get("require_fail_before") and not (
+                baseline and baseline.get("decision") == "FAILED" and baseline.get("command") == run.get("accept")
+            ):
+                run["verification"] = {"decision": "BLOCKED", "reasons": [NO_FAIL_BEFORE]}
+                store.transition(run, "BLOCKED", NO_FAIL_BEFORE)
+                break
             # Re-verify signed approval_grant binding before executing persisted run["accept"]
             # so tampering run["accept"] in <run_id>.json on disk fails closed before spawn.
             if isinstance(run.get("approval_grant"), dict):
@@ -540,8 +684,13 @@ def _advance(
                     if not isinstance(g_schema, dict):
                         raise GrantVerificationError("approval_grant missing operation_schema")
                     bind_acc = run.get("accept") if "accept_command" in g_schema else None
+                    if opts.get("require_fail_before") and "fail_before" not in g_schema:
+                        raise GrantVerificationError("approval grant does not bind the fail-before result")
                     exp_sha, exp_scope, _sch, _sum = proposals_grant_spec(
-                        run["root"], run["proposals"], accept=bind_acc
+                        run["root"],
+                        run["proposals"],
+                        accept=bind_acc,
+                        fail_before=_grant_fail_before(run, g_schema),
                     )
                     ok_v, why_v = v_gate.verify_grant_integrity(
                         g_doc,
@@ -586,6 +735,8 @@ def _advance(
                 run_id=run["run_id"],
                 unbacked=[] if applied else edit_claims(run.get("answer", "")),
             )
+            if baseline:
+                v["fail_before"] = fail_before_binding(baseline)
             lease_lost_exc: Optional[Exception] = None
             if lease_info and lease_store:
                 try:
@@ -695,6 +846,7 @@ def summarize(run: Dict[str, Any]) -> Dict[str, Any]:
         "write_approval": run.get("write_approval"),
         "grant_id": grant.get("grant_id"),
         "key_fingerprint": grant.get("key_fingerprint"),
+        "baseline": run.get("baseline"),
         "verification": v,
         "source": run.get("source"),
         "history": run["history"],
@@ -730,8 +882,12 @@ def run_task(
     context: Optional[task_context.TaskRunContext] = None,
     task_ledger: Optional[str] = None,
     clock: Optional[Callable[[], float]] = None,
+    require_fail_before: bool = True,
 ) -> Dict[str, Any]:
     """Run one task through every stage and return its summary.
+
+    With ``accept`` set and ``require_fail_before`` (the default), the acceptance command is run
+    on the base tree before the model is called and must fail; see the module docstring.
 
     ``context`` is the run's task context. When none is given one is minted here, by code, from
     the task's words (risk tier, cost class) and the operator's flags (what the loop may do); it
@@ -794,6 +950,7 @@ def run_task(
             "allow_test_edits": allow_test_edits,
             "enclave_dir": eff_enclave_dir,
             "trusted_keys_path": trusted_keys_path,
+            "require_fail_before": bool(accept) and bool(require_fail_before),
         },
     )
     if session_grant is not None:
@@ -807,6 +964,29 @@ def run_task(
         if store.cancel_requested(run_id):
             store.transition(run, "CANCELLED", "cancel requested")
             return summarize(run)
+        if run["options"]["require_fail_before"]:
+            baseline = run_fail_before(
+                agent.root,
+                accept,
+                timeout=accept_timeout,
+                run_id=run_id,
+                receipts_path=receipts,
+                source=run["source"],
+            )
+            run["baseline"] = baseline
+            store.event(
+                run,
+                "FAIL_BEFORE",
+                f"{baseline['decision']} (exit {baseline.get('exit_code')}) on git HEAD {run['source']['git_head']}",
+            )
+            if baseline["decision"] != "FAILED":
+                reasons = [f"fail-before: {r}" for r in baseline["reasons"]]
+                run["verification"] = {"decision": "BLOCKED", "reasons": reasons}
+                store.transition(run, "BLOCKED", "; ".join(reasons) + "; model not called, nothing written")
+                return summarize(run)
+            if store.cancel_requested(run_id):
+                store.transition(run, "CANCELLED", "cancel requested")
+                return summarize(run)
         store.transition(run, "RUNNING", f"model {agent.model}")
         if stop_after == "RUNNING":
             return summarize(run)
@@ -1056,7 +1236,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                          "which must be inside a git work tree and not the home directory)")
     ap.add_argument(
         "--accept",
-        help="acceptance command the runner executes after applying, e.g. "
+        help="acceptance command the runner executes on the base tree (it must fail) and again "
+        "after applying (it must pass), e.g. "
         "'python -m pytest -q tests/test_x.py' (one program, no shell)",
     )
     ap.add_argument("--model", help="pin an installed Ollama model (no substitution)")

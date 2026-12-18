@@ -89,7 +89,7 @@ def test_retry_is_a_recorded_event(repo, store):
     s = go(repo, store, {"content": "```diff\n+ return a + b\n```"},
            call("write_file", path="calc.py", content=FIXED), approve_writes=True)
     assert s["state"] == "SUCCEEDED"
-    assert [h["event"] for h in s["history"] if "event" in h] == ["RETRYING"]
+    assert [h["event"] for h in s["history"] if "event" in h] == ["FAIL_BEFORE", "RETRYING"]
 
 
 def test_illegal_transition_refused(repo, store):
@@ -110,7 +110,7 @@ def test_resume_after_crash_awaiting_approval(repo, store):
     assert s["state"] == "AWAITING_APPROVAL" and (repo / "calc.py").read_text() == BUGGY
     r = resume(s["run_id"], store=store, approve_writes=True, out=lambda x: None)
     assert r["state"] == "SUCCEEDED" and (repo / "calc.py").read_text() == FIXED
-    assert [h["event"] for h in r["history"] if "event" in h] == ["RESUMED"]
+    assert [h["event"] for h in r["history"] if "event" in h] == ["FAIL_BEFORE", "RESUMED"]
 
 
 def test_resume_mid_apply_does_not_rewrite_or_double_receipt(repo, store):
