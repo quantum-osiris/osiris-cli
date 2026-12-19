@@ -92,7 +92,8 @@ def test_archived_hqc_and_bposd_receipt_integrity() -> None:
 
 
 def test_track_a_and_track_b_submissions_pass_claims_and_open_science_firewalls() -> None:
-    track_a = (_PROPOSALS_DIR / "track_a_quantinuum_startup_partner" / "QUANTINUUM_STARTUP_PARTNER_SUBMISSION.md").read_text(
+    # Track A was withdrawn on 2026-12-19 and kept unchanged in attic/ for the record.
+    track_a = (_REPO_ROOT / "attic" / "quantinuum-startup-partner-2026" / "QUANTINUUM_STARTUP_PARTNER_SUBMISSION.md").read_text(
         encoding="utf-8"
     )
     track_b = (_PROPOSALS_DIR / "track_b_olcf_qcup_open_science" / "OLCF_QCUP_PROJECT_PROPOSAL_V2.md").read_text(

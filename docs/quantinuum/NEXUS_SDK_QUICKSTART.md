@@ -1,5 +1,8 @@
 # Quantinuum Nexus with osiris-cli (qnexus SDK)
 
+> **Legacy research tooling (2026-12-19):** kept for the research record only; not an offered service, reviewed integration or partnership. Not affiliated with or endorsed by Quantinuum. See `docs/legacy/QUANTINUUM_TOOLING.md`.
+
+
 `osiris nexus` drives Quantinuum Nexus through the official `qnexus` SDK, pinned to 0.51.4. Every call it makes is tested against that version's real function signatures (`tests/test_nexus_sdk.py`).
 
 The older `QuantinuumNexusClient` in `providers/quantinuum_nexus.py` sends hand-written REST calls to `/api/v1/backends`, `/api/v1/targets` and `/api/v1/jobs`. Those paths are not part of the Nexus API, so use `osiris nexus` for real runs.

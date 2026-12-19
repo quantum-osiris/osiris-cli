@@ -1,5 +1,8 @@
 # Quantinuum Nexus & QCCD Examples
 
+> **Legacy research tooling (2026-12-19):** kept for the research record only; not an offered service, reviewed integration or partnership. Not affiliated with or endorsed by Quantinuum. See `docs/legacy/QUANTINUUM_TOOLING.md`.
+
+
 Runnable OpenQASM 2.0 quantum error-correction and syndrome-extraction circuits designed for Quantinuum H2 (`H2-1`, `H2-2`) and `Helios` QCCD trapped-ion architectures.
 
 Each circuit exercises capabilities where QCCD ion transport has a structural hardware advantage over fixed nearest-neighbor planar lattices:
