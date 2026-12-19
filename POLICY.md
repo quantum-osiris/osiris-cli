@@ -28,24 +28,29 @@ tests, evidence record, and human approval establish a narrower capability:
 - Deletion, recursive cleanup, filesystem mounts, host sockets, and access outside
   an explicit workspace or job root.
 
-## Tiered quantum execution & HQC governance
+## Tiered quantum execution governance
 
 Quantum circuit verification and hardware submission follow a strict three-tier gate:
 
-- **Tier 1 (Static Syntax & Resource Gate)**: Local OpenQASM / Guppy validation against
-  `H2-1SC`, `H2-2SC`, and `Helios-SC` resource ceilings. Emits `disposition: "SIMULATED"`
+- **Tier 1 (Local syntax, resource and simulation gate)**: Local OpenQASM validation,
+  resource ceilings and statevector / Aer simulation. Emits `disposition: "SIMULATED"`
   with `hardware: false`.
-- **Tier 2 (Local QCCD & Noise Emulation)**: Deterministic local trajectory or density-matrix
-  simulation bounded by `OSIRIS_MAX_SHOTS`. Preserves unmutated `G-14` raw integer shot
-  counts and SHA-256 digests (`disposition: "SIMULATED"`, `hardware: false`).
-- **Tier 3 (Live QPU via Quantinuum Nexus / IBM Quantum)**: Fails closed unless:
-  1. Mandatory Tier 1 syntax-checker pre-flight (`H2-1SC` / `Helios-SC`) succeeds,
-  2. Exact `Decimal` HQC estimate satisfies both `--budget-hqc` and `OSIRIS_MAX_HQC`,
+- **Tier 2 (Cloud simulation)**: Managed simulators (for example BlueQubit) bounded by
+  `OSIRIS_MAX_SHOTS`. Preserves unmutated `G-14` raw integer shot counts and SHA-256
+  digests (`disposition: "SIMULATED"`, `hardware: false`).
+- **Tier 3 (Live QPU, IBM Quantum)**: This is the policy for the planned CLI submission path;
+  today's per-experiment IBM scripts submit only when run with `--submit`. It fails closed unless:
+  1. Tier 1 pre-flight succeeds,
+  2. The shot count satisfies both the per-run cap and `OSIRIS_MAX_SHOTS`,
   3. An operator-signed approval token (`Ed25519` or `OSIRIS_TIER3_HMAC_SECRET`) matches the
-     exact `(circuit_sha256, target, max_shots, max_hqc)` tuple prior to expiry, and
-  4. Live submission is explicitly enabled (`OSIRIS_ALLOW_LIVE_NEXUS_SUBMIT=1` + valid
-     provider credentials). Dry-run pre-flight receipts record `PREVIEW_COMPLETE` with
-     `hardware: false` and never claim `HARDWARE_ATTESTED`.
+     exact circuit hash, target and shot count prior to expiry, and
+  4. Live submission is explicitly enabled with valid provider credentials. Dry-run
+     pre-flight receipts record `PREVIEW_COMPLETE` with `hardware: false` and never claim
+     `HARDWARE_ATTESTED`.
+
+The legacy Quantinuum-targeted modules (H2-1SC syntax checks, HQC budgets, Nexus
+submission) keep their own fail-closed gates. They are kept for the research record and
+are not an offered or supported integration; see `docs/legacy/QUANTINUUM_TOOLING.md`.
 
 ## Artifact handling
 

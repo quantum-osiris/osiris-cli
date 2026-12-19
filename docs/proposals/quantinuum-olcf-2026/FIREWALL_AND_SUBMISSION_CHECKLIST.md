@@ -1,5 +1,8 @@
 # Dual-Track Firewall & Pre-Submission Checklist (`quantinuum-olcf-2026`)
 
+> **2026-12-19:** Track A (Quantinuum Startup Partner) is withdrawn. Its file moved unchanged to `attic/quantinuum-startup-partner-2026/`. The Track B rows below are unaffected.
+
+
 ## 1. Mandatory Separation of Scope (Commercial vs. DOE Open Science)
 
 | Policy Dimension | Track A: Quantinuum Startup Partner Program | Track B: DOE OLCF QCUP Open-Science Proposal |
