@@ -1,3 +1,4 @@
+> **Withdrawn, December 2026.** The tau-phase result below is not supported. See [the correction](../paper/CORRECTION_TAU_PHASE.md).
 
 ╔══════════════════════════════════════════════════════════════════════════════╗
 ║           DEFINITIVE NOBEL TERRITORY ASSESSMENT (CORRECTED)                   ║
