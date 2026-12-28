@@ -16,6 +16,14 @@ Agile Defense Systems, LLC}
 
 \maketitle
 
+\begin{quote}
+\textbf{Correction, December 2026. The claim in this paper is withdrawn.}
+The values analysed here were not Bell-state fidelities. They were computed from compressed measurement
+arrays, many job files were counted several times, and the phase was the job's start time modulo
+$46\,\mu$s. A tomography run on \texttt{ibm\_fez} in October 2026 found no revival at $46\,\mu$s.
+See \texttt{paper/CORRECTION\_TAU\_PHASE.md}. The original text follows unchanged.
+\end{quote}
+
 \begin{abstract}
 We report a statistically significant anomaly in quantum coherence measurements from 580 IBM Quantum jobs: Bell state fidelity varies periodically with job execution time modulo a characteristic period $\tau_0 = 46\,\mu$s. Jobs executed at ``$\tau$-aligned'' phases show $1.81\times$ higher mean fidelity than anti-aligned phases ($p < 10^{-14}$, Cohen's $d = 1.65$). This effect cannot be explained by standard Markovian decoherence. We present a phenomenological Lagrangian incorporating a non-Markovian memory field that predicts $F(T) = F_0 e^{-\Gamma T}(1 + \varepsilon\cos(\omega_\tau T - \theta_{\mathrm{lock}}))$, consistent with observations. Bayesian model comparison yields strong evidence (BF = 28) for the oscillatory model over exponential decay. We propose definitive discriminating experiments and call for independent replication.
 \end{abstract}
