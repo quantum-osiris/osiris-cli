@@ -8,6 +8,8 @@ This correction applies to:
 - `paper/arxiv_tau_phase_anomaly_v2.tex`
 - `paper/statistical_summary_table.tex`
 - `documentation/DEFINITIVE_NOBEL_ASSESSMENT_CORRECTED.md`
+- `theoretical/6dCRSM_THEORETICAL_FOUNDATIONS.md`, for the 580-job results it cites. The rest of its theory is not
+  assessed here
 - the statistics in `data/` that these files quote
 
 ## What is withdrawn

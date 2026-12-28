@@ -6,6 +6,14 @@
 **Date:** December 2025
 **DOI:** [Pending Zenodo Assignment]
 
+> **Experimental support withdrawn, December 2026.** The tau-phase results from 580 IBM Quantum jobs that this
+> document cites are withdrawn. That covers the abstract's last sentence, all of section 7, and the statement in
+> section 10 that the framework is consistent with those jobs. The values were computed from compressed
+> measurement arrays, not from measurements. Those jobs therefore give no support to the τ₀ timing and
+> τ-phase-aware methods suggested in sections 8.1 and 9. See
+> [the correction](../paper/CORRECTION_TAU_PHASE.md). This notice does not assess the rest of the theory. The
+> original text follows unchanged.
+
 ---
 
 ## Abstract
